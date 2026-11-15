@@ -13,8 +13,8 @@ fn pinned_corpus_runs_all_reviewed_variants() {
     .unwrap();
     assert!(report.is_success(), "{report:#?}");
     assert_eq!(report.revision, "7ab7fafa0003f73fc85c1b95d88094d33f7eb8bd");
-    assert_eq!(report.tests.len(), 42889);
-    assert_eq!(report.counts()["passed"], 82574);
+    assert_eq!(report.tests.len(), 42887);
+    assert_eq!(report.counts()["passed"], 82570);
     assert!(
         report
             .counts()

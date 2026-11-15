@@ -1637,6 +1637,8 @@ outside-edition17:await-dictionary	test/built-ins/Promise/allSettledKeyed/resolv
 outside-edition17:await-dictionary	test/built-ins/Promise/allSettledKeyed/resolves-empty-object.js
 outside-edition17:await-dictionary	test/built-ins/Promise/allSettledKeyed/result-property-descriptors.js
 outside-edition17:await-dictionary	test/built-ins/Promise/allSettledKeyed/symbol-keys.js
+post-publication-assertion	test/built-ins/Promise/try/avoids-wrap-for-subclass.js
+post-publication-assertion	test/built-ins/Promise/try/avoids-wrap.js
 unicode-version-difference	test/built-ins/RegExp/property-escapes/generated/Alphabetic.js
 unicode-version-difference	test/built-ins/RegExp/property-escapes/generated/Assigned.js
 unicode-version-difference	test/built-ins/RegExp/property-escapes/generated/Bidi_Mirrored.js

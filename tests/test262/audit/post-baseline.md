@@ -43,3 +43,17 @@ The private-element comparison follows
 [PrivateMethodOrAccessorAdd](https://262.ecma-international.org/17.0/#sec-privatemethodoraccessoradd).
 Neither checks `[[Extensible]]`; installing a distinct private name succeeds.
 Tests requiring a `TypeError` for non-extensibility assert a different algorithm.
+
+## Promise.try result identity
+
+Published [Promise.try](https://262.ecma-international.org/17.0/#sec-promise.try)
+creates and validates a new promise capability before invoking the callback. It
+passes the callback's return value to that capability's resolve function and
+returns the new promise, including when the callback returns a native promise or
+a promise subclass instance.
+
+The upstream `Promise/try/avoids-wrap.js` and
+`Promise/try/avoids-wrap-for-subclass.js` originals require returning the callback's
+promise unchanged. Their identity assertions contradict the published algorithm,
+so they are recorded as `post-publication-assertion` exclusions. The remaining
+Promise.try originals exercise behavior shared with the published edition.

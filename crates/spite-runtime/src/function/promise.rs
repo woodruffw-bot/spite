@@ -850,8 +850,8 @@ impl Realm {
         mut arguments: std::vec::IntoIter<Value>,
         span: Span,
     ) -> Result<Value, Error> {
-        // Edition 17 sec-promise.try checks only the receiver's type before
-        // invoking the callback. Capability construction follows that Call.
+        // Promise.try (27.2.4.8) constructs and validates the capability before
+        // invoking the callback, even when the callback returns a native Promise.
         if !matches!(constructor, Value::Object(_)) {
             return Err(Self::exception(
                 ExceptionKind::TypeError,
@@ -859,15 +859,14 @@ impl Realm {
                 "Promise.try requires an object receiver",
             ));
         }
+        let capability = self.new_promise_capability(constructor, span)?;
         let callback = arguments.next().unwrap_or(Value::Undefined);
-        match self.call(callback, Value::Undefined, arguments.collect(), span) {
-            Ok(value) => self.promise_resolve(constructor, value, span),
-            Err(error) => {
-                let value = self.language_exception_value(error)?;
-                let capability = self.new_promise_capability(constructor, span)?;
-                self.call(capability.reject, Value::Undefined, vec![value], span)?;
-                Ok(capability.promise)
-            }
-        }
+        let (settle, value) = match self.call(callback, Value::Undefined, arguments.collect(), span)
+        {
+            Ok(value) => (capability.resolve, value),
+            Err(error) => (capability.reject, self.language_exception_value(error)?),
+        };
+        self.call(settle, Value::Undefined, vec![value], span)?;
+        Ok(capability.promise)
     }
 }

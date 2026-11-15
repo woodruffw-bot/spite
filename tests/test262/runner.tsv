@@ -8635,8 +8635,6 @@ test/built-ins/Promise/withResolvers/ctx-ctor.js	-	-	-
 test/built-ins/Promise/withResolvers/promise.js	-	-	-
 test/built-ins/Promise/withResolvers/resolvers.js	-	-	-
 test/built-ins/Promise/withResolvers/result.js	-	-	-
-test/built-ins/Promise/try/avoids-wrap-for-subclass.js	-	-	-
-test/built-ins/Promise/try/avoids-wrap.js	-	-	-
 test/built-ins/Promise/try/ctx-ctor.js	-	-	-
 test/built-ins/Promise/try/promise.js	-	-	-
 test/built-ins/Promise/reject/capability-invocation-error.js	-	-	-

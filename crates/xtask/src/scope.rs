@@ -207,6 +207,8 @@ fn valid_disposition(reason: &str, path: &str) -> bool {
         "post-publication-assertion" => &[
             "test/built-ins/Iterator/prototype/take/",
             "test/built-ins/Iterator/prototype/drop/",
+            "test/built-ins/Promise/try/avoids-wrap.js",
+            "test/built-ins/Promise/try/avoids-wrap-for-subclass.js",
         ],
         "allocation-assumption" => &[
             "test/built-ins/ArrayBuffer/",

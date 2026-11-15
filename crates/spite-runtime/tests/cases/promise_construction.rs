@@ -86,7 +86,7 @@ fn resolution_identity_requires_the_brand_and_constructor_identity_before_constr
                     throw 1
                 }
             });
-            Promise.resolve(p) === p && Promise.try(() => p) === p
+            Promise.resolve(p) === p
         "#,
     );
     assert_true(
@@ -94,7 +94,7 @@ fn resolution_identity_requires_the_brand_and_constructor_identity_before_constr
             let p = Promise.resolve(7),
                 C = {};
             p.constructor = C;
-            Promise.resolve.call(C, p) === p && Promise.try.call(C, () => p) === p
+            Promise.resolve.call(C, p) === p
         "#,
     );
     assert_true(
@@ -124,12 +124,7 @@ fn resolution_identity_requires_the_brand_and_constructor_identity_before_constr
             } catch (e) {
                 if (e === marker) caught++
             }
-            try {
-                Promise.try(() => p)
-            } catch (e) {
-                if (e === marker) caught++
-            }
-            caught === 2
+            caught === 1
         "#,
     );
 }

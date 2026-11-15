@@ -1,6 +1,7 @@
 //! Generic NewPromiseCapability initialization and Promise static method ordering.
 
 use spite_runtime::{Error, Realm, Value};
+use test_case::test_case;
 
 use crate::common::assert_true;
 
@@ -35,7 +36,7 @@ fn capability_executor_has_native_metadata_and_single_initialization() {
 }
 
 #[test]
-fn receiver_type_precedes_callback_but_constructor_and_capability_validation_follow_it() {
+fn capability_construction_and_validation_precede_the_callback() {
     assert_true(
         r#"
             let calls = 0;
@@ -50,7 +51,7 @@ fn receiver_type_precedes_callback_but_constructor_and_capability_validation_fol
                 }
                 if (!caught) throw 1;
             }
-            calls === 2
+            calls === 0
         "#,
     );
     assert_true(
@@ -75,7 +76,7 @@ fn receiver_type_precedes_callback_but_constructor_and_capability_validation_fol
                 }
                 if (!caught) throw 1;
             }
-            calls === 4
+            calls === 0
         "#,
     );
     assert_true(
@@ -94,7 +95,7 @@ fn receiver_type_precedes_callback_but_constructor_and_capability_validation_fol
             } catch (e) {
                 caught = e === marker
             }
-            caught && called
+            caught && !called
         "#,
     );
 }
@@ -180,7 +181,7 @@ fn reject_and_try_call_exact_callbacks_with_undefined_receiver_and_original_valu
                 log += 'f';
                 return result
             }, first, second);
-            out === p && log === 'fcr'
+            out === p && log === 'cfr'
         "#,
     );
 }
@@ -252,18 +253,43 @@ fn callback_errors_are_rejected_but_resolver_errors_propagate_unchanged() {
     assert_eq!(realm.eval("!rejected&&flag===0"), Ok(Value::Boolean(true)));
 }
 
-#[test]
-fn intrinsic_try_runs_the_callback_and_preserves_native_promise_identity() {
-    assert_true(
-        r#"
-            let calls = 0,
-                sentinel = Promise.resolve(7),
-                result = Promise.try(() => {
-                    calls++;
-                    return sentinel
+#[test_case("Promise"; "intrinsic constructor")]
+#[test_case("(class extends Promise {})"; "subclass constructor")]
+fn try_wraps_returned_promises_and_observes_their_then_method(constructor: &str) {
+    let mut realm = Realm::default();
+    realm.eval(&format!("const C = {constructor};")).unwrap();
+    realm
+        .eval(
+            r#"
+                const events = [];
+                const sentinel = C.resolve(7);
+                const then = sentinel.then;
+                Object.defineProperty(sentinel, 'then', {
+                    get() {
+                        events.push('get then');
+                        return then;
+                    }
                 });
-            calls === 1 && result === sentinel
-        "#,
+                const result = C.try(() => {
+                    events.push('callback');
+                    return sentinel;
+                });
+                if (result === sentinel || !(result instanceof C)) {
+                    throw new Error('Promise.try must create a fresh promise of the receiver');
+                }
+                result.then(value => events.push('value: ' + value));
+                events.push('outside');
+            "#,
+        )
+        .unwrap();
+    assert_eq!(
+        realm.eval("events.join(',')"),
+        Ok(Value::String("callback,get then,outside".into()))
+    );
+    crate::common::drain_promise_jobs(&mut realm);
+    assert_eq!(
+        realm.eval("events.join(',')"),
+        Ok(Value::String("callback,get then,outside,value: 7".into()))
     );
 }
 
