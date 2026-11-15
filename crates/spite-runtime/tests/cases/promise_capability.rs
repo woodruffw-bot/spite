@@ -1,6 +1,6 @@
 //! Generic NewPromiseCapability initialization and Promise static method ordering.
 
-use spite_runtime::{Error, Realm, Value};
+use spite_runtime::{Error, PromiseJobOutcome, Realm, Value};
 use test_case::test_case;
 
 use crate::common::assert_true;
@@ -286,11 +286,29 @@ fn try_wraps_returned_promises_and_observes_their_then_method(constructor: &str)
         realm.eval("events.join(',')"),
         Ok(Value::String("callback,get then,outside".into()))
     );
-    crate::common::drain_promise_jobs(&mut realm);
+    // Assimilation and forwarding each take a job before the observer can run.
+    for _ in 0..2 {
+        assert!(matches!(
+            realm.run_next_promise_job().unwrap(),
+            PromiseJobOutcome::Completed
+        ));
+    }
+    assert_eq!(
+        realm.eval("events.join(',')"),
+        Ok(Value::String("callback,get then,outside".into()))
+    );
+    assert!(matches!(
+        realm.run_next_promise_job().unwrap(),
+        PromiseJobOutcome::Completed
+    ));
     assert_eq!(
         realm.eval("events.join(',')"),
         Ok(Value::String("callback,get then,outside,value: 7".into()))
     );
+    assert!(matches!(
+        realm.run_next_promise_job().unwrap(),
+        PromiseJobOutcome::NoJob
+    ));
 }
 
 #[test]

@@ -438,6 +438,8 @@ mod promise_catch;
 mod promise_construction;
 #[path = "cases/promise_finally.rs"]
 mod promise_finally;
+#[path = "cases/promise_ordering.rs"]
+mod promise_ordering;
 #[path = "cases/promise_race.rs"]
 mod promise_race;
 #[path = "cases/promise_reactions.rs"]

@@ -4,49 +4,6 @@ use crate::common::{assert_true, drain_promise_jobs};
 use spite_runtime::{Error, PromiseJobOutcome, Realm, Value};
 
 #[test]
-fn pending_reactions_run_asynchronously_in_registration_order_and_append_children() {
-    let mut realm = Realm::default();
-    realm
-        .eval(
-            r#"
-                let log = '',
-                    resolve, p = new Promise(r => {
-                        resolve = r
-                    }),
-                    a = p.then(function(v) {
-                        'use strict';
-                        if (this !== undefined || arguments.length !== 1 || v !== 7) throw 1;
-                        log += 'a';
-                        return v + 1
-                    });
-                p.then(v => {
-                    log += 'b';
-                    return v
-                });
-                a.then(v => {
-                    if (v !== 8) throw 2;
-                    log += 'c'
-                });
-                resolve(7);
-            "#,
-        )
-        .unwrap();
-    assert_eq!(realm.eval("log"), Ok(Value::String("".into())));
-    for expected in ["a", "ab", "abc"] {
-        realm.collect(usize::MAX).unwrap();
-        assert!(matches!(
-            realm.run_next_promise_job(),
-            Ok(PromiseJobOutcome::Completed)
-        ));
-        assert_eq!(realm.eval("log"), Ok(Value::String(expected.into())));
-    }
-    assert!(matches!(
-        realm.run_next_promise_job(),
-        Ok(PromiseJobOutcome::NoJob)
-    ));
-}
-
-#[test]
 fn absent_handlers_propagate_values_and_reasons_and_catch_recovers() {
     let mut realm = Realm::default();
     realm

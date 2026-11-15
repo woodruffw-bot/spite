@@ -1,7 +1,5 @@
 //! Promise construction, branded resolution and host-scheduled thenables (27.2).
 
-use spite_runtime::{PromiseJobOutcome, Realm, Value};
-
 use crate::common::assert_true;
 
 #[test]
@@ -127,46 +125,4 @@ fn resolution_identity_requires_the_brand_and_constructor_identity_before_constr
             caught === 1
         "#,
     );
-}
-
-#[test]
-fn thenable_jobs_run_one_at_a_time_and_append_nested_jobs_in_fifo_order() {
-    let mut realm = Realm::default();
-    realm
-        .eval(
-            r#"
-                let log = '';
-                Promise.resolve({
-                    then(resolve) {
-                        log += 'a';
-                        resolve({
-                            then(resolve) {
-                                log += 'c';
-                                resolve(1)
-                            }
-                        })
-                    }
-                });
-                Promise.resolve({
-                    then(resolve) {
-                        log += 'b';
-                        resolve(2)
-                    }
-                });
-            "#,
-        )
-        .unwrap();
-    assert_eq!(realm.eval("log"), Ok(Value::String("".into())));
-    for expected in ["a", "ab", "abc"] {
-        assert!(matches!(
-            realm.run_next_promise_job(),
-            Ok(PromiseJobOutcome::Completed)
-        ));
-        realm.collect(usize::MAX).unwrap();
-        assert_eq!(realm.eval("log"), Ok(Value::String(expected.into())));
-    }
-    assert!(matches!(
-        realm.run_next_promise_job(),
-        Ok(PromiseJobOutcome::NoJob)
-    ));
 }

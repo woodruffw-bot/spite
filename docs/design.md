@@ -105,6 +105,14 @@ An agent owns a heap, realm records, kept objects, and FIFO jobs. Hosts explicit
 advance Promise, timeout, and cleanup jobs. Suspended async functions, generators,
 and module evaluations retain traced continuation state.
 
+Promise jobs run in enqueue order and each job runs to completion. A resolving
+function reads an object's `then` synchronously and queues its invocation when
+callable. `await` uses `PromiseResolve(%Promise%, value)`, which reuses a native
+promise only when its constructor matches the intrinsic Promise constructor.
+[Promise.try](https://262.ecma-international.org/17.0/#sec-promise.try) constructs
+and validates a new result capability before calling the callback, then resolves
+or rejects that promise with the callback's completion.
+
 The host supplies module sources and their identities. Linking and evaluation
 preserve live bindings, namespaces, graph cycles, and cached evaluation Promises.
 Dynamic import uses the same graph machinery. A JavaScript rejection remains
