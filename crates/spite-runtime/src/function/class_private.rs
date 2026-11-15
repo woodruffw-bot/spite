@@ -156,7 +156,7 @@ mod tests {
                 name: methods[0].name.clone(),
                 kind: PrivateMethodKind::Accessor {
                     get: Some(get.clone()),
-                    set: Some(bad.clone()),
+                    set: Some(bad),
                 },
             }]
             .into();

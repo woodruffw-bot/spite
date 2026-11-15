@@ -260,7 +260,7 @@ mod tests {
         for bad in [stale, foreign] {
             for (key, value) in [
                 (Value::Object(bad.clone()), Value::Null),
-                (Value::Null, Value::Object(bad.clone())),
+                (Value::Null, Value::Object(bad)),
             ] {
                 assert!(matches!(
                     objects.map_set(&map, key, value, &mut Budget::with_work_limit(None)),

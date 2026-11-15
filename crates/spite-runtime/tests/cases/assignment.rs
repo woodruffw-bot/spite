@@ -80,10 +80,7 @@ fn logical_assignments_short_circuit_both_rhs_and_put_value() {
         ("false", "??=", Value::Boolean(false)),
         ("NaN", "??=", Value::Number(f64::NAN)),
     ] {
-        result(
-            &format!("const x = {initial}; x {op} missing"),
-            expected.clone(),
-        );
+        result(&format!("const x = {initial}; x {op} missing"), expected);
         result(
             &format!("const x = {initial}; let effect = 0; x {op} (effect = 99); effect"),
             Value::Number(0.0),
