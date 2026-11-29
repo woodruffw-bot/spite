@@ -7,8 +7,8 @@ use crate::object::DataDescriptor;
 use crate::{BindingState, Error, ObjectHandle, Realm, Value};
 use spite_core::{JsString, Span};
 use spite_parser::ast::{
-    ArrowBody, BindingPattern, BindingPatternKind, Function, FunctionBody, FunctionSource,
-    Parameter,
+    ArrowBody, BindingPattern, BindingPatternKind, Function, FunctionBody, FunctionKind,
+    FunctionSource, Parameter,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -37,35 +37,27 @@ impl Realm {
             })
     }
 
-    pub(super) fn call_ordinary(
+    pub(super) fn call_source_function(
         &mut self,
-        code: ScriptFunction,
-        callee: ObjectHandle,
-        this: Value,
-        context: crate::environment::FunctionContext,
-        arguments: std::vec::IntoIter<Value>,
+        invocation: OrdinaryInvocation,
         span: Span,
-    ) -> Result<Value, Error> {
-        let outcome = self.call_ordinary_outcome(code, callee, this, context, arguments, span)?;
-        self.finish_call_outcome(outcome)
+    ) -> Result<super::CallOutcome, Error> {
+        match invocation.code.kind {
+            FunctionKind::Generator | FunctionKind::AsyncGenerator => self
+                .call_generator_ordinary(invocation, span)
+                .map(super::CallOutcome::Value),
+            FunctionKind::Async => self
+                .call_async_ordinary(invocation, span)
+                .map(super::CallOutcome::Value),
+            FunctionKind::Ordinary => self.call_ordinary_outcome(invocation, span),
+        }
     }
 
     pub(super) fn call_ordinary_outcome(
         &mut self,
-        code: ScriptFunction,
-        callee: ObjectHandle,
-        this: Value,
-        context: crate::environment::FunctionContext,
-        arguments: std::vec::IntoIter<Value>,
+        invocation: OrdinaryInvocation,
         span: Span,
     ) -> Result<super::CallOutcome, Error> {
-        let invocation = OrdinaryInvocation {
-            code,
-            callee,
-            this,
-            context,
-            arguments,
-        };
         let (outcome, constructor_environment) =
             self.with_ordinary_call(invocation, span, |realm, body| {
                 realm.function_body(body, span)

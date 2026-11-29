@@ -78,7 +78,8 @@ intrinsics and restore the caller after language exceptions or host failures.
 Ordinary and arrow calls finish parameter and declaration instantiation in a
 separate native frame before executing the body. A shared call context restores
 the caller's scopes, variable environment, strictness, and module on completion
-or failure.
+or failure. Source invocations dispatch separately from native algorithms so
+their bodies do not retain the native dispatch frame.
 
 Call setup can omit the implicit `arguments` binding when the retained function
 source has no possible reference to it. An occurrence of `arguments` or `eval`,

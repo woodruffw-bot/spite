@@ -3,8 +3,10 @@
 use super::{
     Builtin, CallOutcome, Callable, TailCall, async_native, iterator, method, ordinary, proxy,
 };
+use crate::environment::FunctionContext;
 use crate::{Error, ExceptionKind, Realm, Value};
 use spite_core::Span;
+use spite_parser::ast::FunctionKind;
 
 impl Realm {
     fn forward_call(
@@ -97,6 +99,68 @@ impl Realm {
     }
 
     fn call_concrete(
+        &mut self,
+        function: Value,
+        callable: Callable,
+        this: Value,
+        arguments: std::vec::IntoIter<Value>,
+        span: Span,
+    ) -> Result<CallOutcome, Error> {
+        // Source recursion does not need the native algorithm dispatch frame.
+        match callable {
+            Callable::Arrow(code) => {
+                if code.kind == FunctionKind::Async {
+                    return self
+                        .call_async_arrow(code, arguments, span)
+                        .map(CallOutcome::Value);
+                }
+                self.call_arrow(code, arguments, span)
+            }
+            Callable::Ordinary(code) => {
+                let Value::Object(callee) = function else {
+                    unreachable!("callable object")
+                };
+                self.call_source_function(
+                    ordinary::OrdinaryInvocation {
+                        code,
+                        callee,
+                        this,
+                        context: Default::default(),
+                        arguments,
+                    },
+                    span,
+                )
+            }
+            Callable::Method(method) => {
+                let Value::Object(callee) = function else {
+                    unreachable!("callable object")
+                };
+                let method::MethodFunction { code, home_object } = *method;
+                self.call_source_function(
+                    ordinary::OrdinaryInvocation {
+                        code,
+                        callee,
+                        this,
+                        context: FunctionContext {
+                            home_object: Some(home_object),
+                            ..Default::default()
+                        },
+                        arguments,
+                    },
+                    span,
+                )
+            }
+            Callable::ClassConstructor(_) => Err(Self::exception(
+                ExceptionKind::TypeError,
+                span,
+                "class constructor requires new",
+            )),
+            Callable::Bound(_) => unreachable!("bound calls forward before concrete dispatch"),
+            callable => self.call_native(function, callable, this, arguments, span),
+        }
+    }
+
+    fn call_native(
         &mut self,
         function: Value,
         callable: Callable,
@@ -200,112 +264,11 @@ impl Realm {
                 })?;
                 return Ok(CallOutcome::Value(Value::Undefined));
             }
-            Callable::ClassConstructor(_) => {
-                return Err(Self::exception(
-                    ExceptionKind::TypeError,
-                    span,
-                    "class constructor requires new",
-                ));
-            }
-            Callable::Arrow(arrow) => {
-                if arrow.kind == spite_parser::ast::FunctionKind::Async {
-                    return self
-                        .call_async_arrow(arrow, arguments, span)
-                        .map(CallOutcome::Value);
-                }
-                return self.call_arrow(arrow, arguments, span);
-            }
-            Callable::Ordinary(code) => {
-                let Value::Object(callee) = function else {
-                    unreachable!("callable object")
-                };
-                if matches!(
-                    code.kind,
-                    spite_parser::ast::FunctionKind::Generator
-                        | spite_parser::ast::FunctionKind::AsyncGenerator
-                ) {
-                    return self
-                        .call_generator_ordinary(
-                            ordinary::OrdinaryInvocation {
-                                code,
-                                callee,
-                                this,
-                                context: Default::default(),
-                                arguments,
-                            },
-                            span,
-                        )
-                        .map(CallOutcome::Value);
-                }
-                if code.kind == spite_parser::ast::FunctionKind::Async {
-                    return self
-                        .call_async_ordinary(
-                            ordinary::OrdinaryInvocation {
-                                code,
-                                callee,
-                                this,
-                                context: Default::default(),
-                                arguments,
-                            },
-                            span,
-                        )
-                        .map(CallOutcome::Value);
-                }
-                return self.call_ordinary_outcome(
-                    code,
-                    callee,
-                    this,
-                    Default::default(),
-                    arguments,
-                    span,
-                );
-            }
-            Callable::Method(method) => {
-                let Value::Object(callee) = function else {
-                    unreachable!("callable object")
-                };
-                let method::MethodFunction { code, home_object } = *method;
-                let context = crate::environment::FunctionContext {
-                    new_target: None,
-                    home_object: Some(home_object),
-                    derived_constructor: None,
-                    class_field_initializer: false,
-                };
-                if matches!(
-                    code.kind,
-                    spite_parser::ast::FunctionKind::Generator
-                        | spite_parser::ast::FunctionKind::AsyncGenerator
-                ) {
-                    return self
-                        .call_generator_ordinary(
-                            ordinary::OrdinaryInvocation {
-                                code,
-                                callee,
-                                this,
-                                context,
-                                arguments,
-                            },
-                            span,
-                        )
-                        .map(CallOutcome::Value);
-                }
-                if code.kind == spite_parser::ast::FunctionKind::Async {
-                    return self
-                        .call_async_ordinary(
-                            ordinary::OrdinaryInvocation {
-                                code,
-                                callee,
-                                this,
-                                context,
-                                arguments,
-                            },
-                            span,
-                        )
-                        .map(CallOutcome::Value);
-                }
-                return self.call_ordinary_outcome(code, callee, this, context, arguments, span);
-            }
-            Callable::Bound(_) => unreachable!("bound calls forward before concrete dispatch"),
+            Callable::Arrow(_)
+            | Callable::Ordinary(_)
+            | Callable::Method(_)
+            | Callable::ClassConstructor(_)
+            | Callable::Bound(_) => unreachable!("source and bound calls dispatch separately"),
         };
         let result = match builtin {
             // Eval compiles and executes more Script code. Do not retain
