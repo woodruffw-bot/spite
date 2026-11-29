@@ -1,6 +1,6 @@
 //! Statement evaluation, loop environments and catch completions.
 
-use crate::declaration::block_needs_environment;
+use crate::declaration::needs_lexical_environment;
 use crate::environment::{BindingState, EnvironmentHandle};
 use crate::{Completion, CompletionKind, Error, Realm, Value};
 use spite_parser::ast::{
@@ -123,7 +123,9 @@ impl Realm {
                 self.evaluate_var_bindings(bindings)?;
                 Ok(Completion::normal(None))
             }
-            StatementKind::Block(body) if !block_needs_environment(body) => self.statements(body),
+            StatementKind::Block(body) if !needs_lexical_environment(body.iter()) => {
+                self.statements(body)
+            }
             StatementKind::Block(body) => {
                 self.push_scope(BTreeMap::new(), statement.span)?;
                 let environment = self.scopes.last().expect("block environment").clone();
@@ -182,13 +184,15 @@ impl Realm {
                 // ECMA-262 14.12.4 evaluates the discriminant before creating
                 // the shared case-block environment. Selectors use that new scope.
                 let input = self.expression(discriminant)?;
+                let statements = clauses.iter().flat_map(|clause| clause.statements.iter());
+                if !needs_lexical_environment(statements.clone()) {
+                    return self
+                        .case_block(clauses, &input)
+                        .map(Completion::consume_unlabelled_break);
+                }
                 self.push_scope(BTreeMap::new(), statement.span)?;
                 let result = self
-                    .instantiate(
-                        clauses.iter().flat_map(|clause| clause.statements.iter()),
-                        false,
-                        true,
-                    )
+                    .instantiate(statements, false, true)
                     .and_then(|()| self.case_block(clauses, &input));
                 self.scopes.pop();
                 result.map(Completion::consume_unlabelled_break)

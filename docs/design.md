@@ -85,10 +85,10 @@ abrupt control transfers. Statement lists, loops, and `finally` clauses apply th
 specification's completion rules. Host failures leave evaluation directly rather
 than following JavaScript `catch` or `finally` control flow.
 
-A block without direct lexical declarations can use the surrounding environment
-because its own declarative environment would contain no bindings. Suspended
-blocks retain their statement cursor and completion even when they can reuse the
-surrounding environment.
+A block or switch without direct lexical declarations can use the surrounding
+environment because its own declarative environment would contain no bindings.
+Suspended blocks and switches retain their statement cursors and completions
+even when they can reuse the surrounding environment.
 
 ## Memory and resource accounting
 

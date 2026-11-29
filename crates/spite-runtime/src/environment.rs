@@ -194,7 +194,7 @@ mod tests {
     }
 
     #[test]
-    fn blocks_without_lexical_declarations_preserve_completions_at_a_full_heap() {
+    fn statements_without_lexical_declarations_preserve_completions_at_a_full_heap() {
         for prefix in ["", "'use strict';"] {
             let mut realm = Realm::new(Limits {
                 max_heap_entries: Some(crate::test_support::REALM_ENTRIES),
@@ -208,17 +208,27 @@ mod tests {
                 ),
                 Ok(Value::Number(64.0))
             );
-            assert!(matches!(
-                realm.eval("{ let local = 17; local; }"),
-                Err(Error::Limit { .. })
-            ));
+            assert_eq!(
+                realm.eval("switch (0) { case 0: 42; break; default: 3; }"),
+                Ok(Value::Number(42.0))
+            );
+            for source in [
+                "{ let local = 17; local; }",
+                "switch (0) { case 0: let local = 17; local; }",
+            ] {
+                assert!(matches!(realm.eval(source), Err(Error::Limit { .. })));
+            }
         }
     }
 
     #[test]
-    fn suspended_blocks_without_lexical_declarations_allocate_no_environment() {
+    fn suspended_blocks_and_switches_without_bindings_allocate_no_environment() {
         let mut reclaimed = Vec::new();
-        for statement in ["await 0;", "{ await 0; }"] {
+        for statement in [
+            "await 0;",
+            "{ await 0; }",
+            "switch (0) { case await 0: break; }",
+        ] {
             let mut realm = Realm::default();
             realm
                 .eval(&format!(
@@ -242,7 +252,7 @@ mod tests {
             assert_eq!(realm.eval("result"), Ok(Value::Number(17.0)));
             reclaimed.push(realm.collect(usize::MAX).unwrap().reclaimed);
         }
-        assert_eq!(reclaimed[0], reclaimed[1]);
+        assert_eq!(reclaimed, [reclaimed[0]; 3]);
     }
 
     #[test]

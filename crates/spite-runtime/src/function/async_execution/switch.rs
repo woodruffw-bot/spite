@@ -4,6 +4,7 @@ use super::{
     AsyncAwaitAction, AsyncExecutionData, FrameStep, Step, active_statement, child_location,
     expression,
 };
+use crate::declaration::needs_lexical_environment;
 use crate::object::async_execution::{AsyncStatementFrame, AsyncSwitchCursor, StatementChild};
 use crate::object::async_expression::ExprRoot;
 use crate::{Completion, CompletionKind, Error, Realm, Value};
@@ -25,8 +26,14 @@ impl Realm {
             span: statement.span,
             message: "async switch continuation allocation failed".into(),
         })?;
-        self.push_scope(BTreeMap::new(), statement.span)?;
-        let environment = self.scopes.last().expect("switch environment").clone();
+        let statements = clauses.iter().flat_map(|clause| clause.statements.iter());
+        let instantiate = needs_lexical_environment(statements.clone());
+        let environment = if instantiate {
+            self.push_scope(BTreeMap::new(), statement.span)?;
+            Some(self.scopes.last().expect("switch environment").clone())
+        } else {
+            None
+        };
         data.frames
             .push(AsyncStatementFrame::Switch(AsyncSwitchCursor {
                 location,
@@ -37,11 +44,9 @@ impl Realm {
                 input: Some(input),
                 value: Value::Undefined,
             }));
-        self.instantiate(
-            clauses.iter().flat_map(|clause| clause.statements.iter()),
-            false,
-            true,
-        )?;
+        if instantiate {
+            self.instantiate(statements, false, true)?;
+        }
         Ok(Step::Continue)
     }
 
@@ -180,8 +185,10 @@ impl Realm {
             unreachable!("switch completion cursor")
         };
         let result = result.map(|completion| completion.update_empty(Some(cursor.value)));
-        let environment = self.scopes.pop().expect("active switch environment");
-        debug_assert_eq!(environment, cursor.environment);
+        if let Some(environment) = cursor.environment {
+            let active = self.scopes.pop().expect("active switch environment");
+            debug_assert_eq!(active, environment);
+        }
         result.map(Completion::consume_unlabelled_break)
     }
 }

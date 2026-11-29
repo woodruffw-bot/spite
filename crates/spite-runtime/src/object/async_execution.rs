@@ -151,7 +151,7 @@ pub(crate) struct AsyncForInCursor {
 #[derive(Debug)]
 pub(crate) struct AsyncSwitchCursor {
     pub location: StatementLocation,
-    pub environment: EnvironmentHandle,
+    pub environment: Option<EnvironmentHandle>,
     pub clause: usize,
     pub statement: usize,
     pub default: Option<usize>,
@@ -188,7 +188,7 @@ impl AsyncStatementFrame {
     fn environment(&self) -> Option<&EnvironmentHandle> {
         match self {
             Self::Block(block) => block.environment.as_ref(),
-            Self::Switch(cursor) => Some(&cursor.environment),
+            Self::Switch(cursor) => cursor.environment.as_ref(),
             Self::With(environment) => Some(environment),
             Self::CatchBinding { environment, .. } => Some(environment),
             Self::If => None,

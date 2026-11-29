@@ -1,7 +1,7 @@
 //! Nested source BlockStatement cursors and lexical disposal (14.2.3).
 
 use super::{AsyncExecutionData, Step, active_statement, child_location};
-use crate::declaration::block_needs_environment;
+use crate::declaration::needs_lexical_environment;
 use crate::object::async_execution::{
     AsyncBlockCursor, AsyncStatementFrame, StatementChild, StatementLocation,
 };
@@ -97,7 +97,7 @@ impl Realm {
         data.frames
             .try_reserve(1)
             .map_err(|_| allocation_error(span))?;
-        let instantiate = block_needs_environment(body);
+        let instantiate = needs_lexical_environment(body.iter());
         let environment = if instantiate {
             self.push_scope(BTreeMap::new(), span)?;
             Some(self.scopes.last().expect("block environment").clone())
