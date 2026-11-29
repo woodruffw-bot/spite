@@ -78,6 +78,24 @@ fn capacity_failures_preserve_live_values_and_free_slots_are_reused() {
 }
 
 #[test]
+fn slots_across_page_boundaries_keep_their_handles_and_reuse_removed_slots() {
+    let mut heap = Heap::new(1025);
+    let handles: Vec<_> = (0..1025).map(|value| heap.insert(value).unwrap()).collect();
+    assert_eq!(heap.insert(1025), Err(Error::Capacity));
+
+    for index in [0, 255, 256, 1024] {
+        assert_eq!(heap.remove(&handles[index]), Ok(index));
+        let replacement = heap.insert(index + 2000).unwrap();
+        assert_eq!(heap.get(&handles[index]), Err(Error::StaleHandle));
+        assert_eq!(heap.get(&replacement), Ok(&(index + 2000)));
+    }
+
+    assert_eq!(heap.allocated_slots(), 1025);
+    assert_eq!(heap.len(), 1025);
+    assert_eq!(heap.get(&handles[257]), Ok(&257));
+}
+
+#[test]
 fn handles_own_only_identity_tokens_not_values() {
     struct DropCount(Rc<Cell<usize>>);
     impl Drop for DropCount {

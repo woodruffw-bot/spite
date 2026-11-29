@@ -9,6 +9,8 @@ use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
+mod slots;
+use slots::SlotTable;
 mod sweep;
 #[doc(hidden)]
 pub use sweep::SweepSession;
@@ -140,7 +142,7 @@ struct Slot<T> {
 #[derive(Debug)]
 pub struct Heap<T> {
     owner: Rc<Identity>,
-    slots: Vec<Slot<T>>,
+    slots: SlotTable<T>,
     free: Vec<usize>,
     live: usize,
     max_slots: Option<usize>,
@@ -157,7 +159,7 @@ impl<T> Heap<T> {
     pub fn with_capacity_limit(max_slots: Option<usize>) -> Self {
         Self {
             owner: Rc::new(Identity),
-            slots: Vec::new(),
+            slots: SlotTable::new(),
             free: Vec::new(),
             live: 0,
             max_slots,
@@ -192,12 +194,11 @@ impl<T> Heap<T> {
             {
                 return Err(Error::Capacity);
             }
-            self.slots.try_reserve(1).map_err(|_| Error::Capacity)?;
             let index = self.slots.len();
-            self.slots.push(Slot {
+            self.slots.try_push(Slot {
                 generation: 0,
                 value: Some(value),
-            });
+            })?;
             index
         };
         self.live += 1;

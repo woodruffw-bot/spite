@@ -97,6 +97,10 @@ suspended continuations, and queued jobs retain their reachable values. The
 embedding host registers roots for values it needs to keep across collection;
 native evaluation frames are not implicitly scanned.
 
+Heap slots use numbered pages. Growth can allocate a new page or extend the
+last page without moving every existing slot. Handle validation and slot reuse
+use the same global slot numbers across pages.
+
 Collection and kept-object checkpoints run only while execution is idle.
 Finalization callbacks run as separate host jobs after tracing has queued them.
 The [embedding guide](embedding.md#rooting-values-and-collecting-garbage)
