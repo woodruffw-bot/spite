@@ -17,13 +17,10 @@ pub struct SweepSession<'heap, T> {
 impl<T> Heap<T> {
     /// Prepares every potentially reclaimed slot, independently of current marks.
     ///
-    /// Allocation failure changes no value or generation. The reserved free
-    /// list covers late-mark retries and the final sweep without further growth.
+    /// Allocation failure changes no value or generation. The marks cover
+    /// late-mark retries, and the final sweep links free slots in place.
     #[doc(hidden)]
     pub fn prepare_sweep(&mut self) -> Result<SweepSession<'_, T>, Error> {
-        self.free
-            .try_reserve(self.live)
-            .map_err(|_| Error::Capacity)?;
         let mut marked = Vec::new();
         marked
             .try_reserve_exact(self.slots.len())
@@ -41,14 +38,14 @@ impl<T> SweepSession<'_, T> {
 
     /// Borrows an occupied slot without exposing insertion or generation edits.
     pub fn entry(&self, index: usize) -> Option<&T> {
-        self.heap.slots.get(index)?.value.as_ref()
+        self.heap.slots.get(index)?.value()
     }
 
     /// Borrows an occupied value for the closed collector's prepared cleanup.
     ///
     /// Call only after all fallible planning and outside any Symbol commit gate.
     pub fn entry_mut(&mut self, index: usize) -> Option<&mut T> {
-        self.heap.slots.get_mut(index)?.value.as_mut()
+        self.heap.slots.get_mut(index)?.value_mut()
     }
 
     /// Resolves a live handle with the heap's existing identity/generation checks.
@@ -81,7 +78,7 @@ impl<T> SweepSession<'_, T> {
     pub fn finish(self, work_used: usize) -> Collection {
         let before = self.heap.live;
         for (index, reached) in self.marked.iter().copied().enumerate() {
-            if !reached && self.heap.slots[index].value.is_some() {
+            if !reached && self.heap.slots[index].value().is_some() {
                 drop(self.heap.take(index));
             }
         }

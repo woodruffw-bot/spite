@@ -7,6 +7,7 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::hash::{Hash, Hasher};
+use std::num::NonZeroUsize;
 use std::rc::Rc;
 
 mod slots;
@@ -132,7 +133,31 @@ pub struct Collection {
 #[derive(Debug)]
 struct Slot<T> {
     generation: u64,
-    value: Option<T>,
+    state: SlotState<T>,
+}
+
+#[derive(Debug)]
+enum SlotState<T> {
+    Occupied(T),
+    // Links store the next slot index plus one, leaving zero for the end.
+    Free(Option<NonZeroUsize>),
+    Retired,
+}
+
+impl<T> Slot<T> {
+    fn value(&self) -> Option<&T> {
+        match &self.state {
+            SlotState::Occupied(value) => Some(value),
+            SlotState::Free(_) | SlotState::Retired => None,
+        }
+    }
+
+    fn value_mut(&mut self) -> Option<&mut T> {
+        match &mut self.state {
+            SlotState::Occupied(value) => Some(value),
+            SlotState::Free(_) | SlotState::Retired => None,
+        }
+    }
 }
 
 /// Heap-owned values addressed by generation-checked handles.
@@ -143,7 +168,7 @@ struct Slot<T> {
 pub struct Heap<T> {
     owner: Rc<Identity>,
     slots: SlotTable<T>,
-    free: Vec<usize>,
+    free_head: Option<NonZeroUsize>,
     live: usize,
     max_slots: Option<usize>,
 }
@@ -160,7 +185,7 @@ impl<T> Heap<T> {
         Self {
             owner: Rc::new(Identity),
             slots: SlotTable::new(),
-            free: Vec::new(),
+            free_head: None,
             live: 0,
             max_slots,
         }
@@ -183,9 +208,14 @@ impl<T> Heap<T> {
 
     /// Stores a value and returns an unrooted handle, without collecting garbage.
     pub fn insert(&mut self, value: T) -> Result<Handle, Error> {
-        let index = if let Some(index) = self.free.pop() {
-            debug_assert!(self.slots[index].value.is_none());
-            self.slots[index].value = Some(value);
+        let index = if let Some(head) = self.free_head {
+            let index = head.get() - 1;
+            let slot = &mut self.slots[index];
+            let SlotState::Free(next) = &slot.state else {
+                unreachable!("available slot on free list");
+            };
+            self.free_head = *next;
+            slot.state = SlotState::Occupied(value);
             index
         } else {
             if self
@@ -197,7 +227,7 @@ impl<T> Heap<T> {
             let index = self.slots.len();
             self.slots.try_push(Slot {
                 generation: 0,
-                value: Some(value),
+                state: SlotState::Occupied(value),
             })?;
             index
         };
@@ -212,19 +242,13 @@ impl<T> Heap<T> {
     /// Borrows a live value after validating its handle.
     pub fn get(&self, handle: &Handle) -> Result<&T, Error> {
         let index = self.index(handle)?;
-        Ok(self.slots[index]
-            .value
-            .as_ref()
-            .expect("validated occupancy"))
+        Ok(self.slots[index].value().expect("validated occupancy"))
     }
 
     /// Mutably borrows a live value after validating its handle.
     pub fn get_mut(&mut self, handle: &Handle) -> Result<&mut T, Error> {
         let index = self.index(handle)?;
-        Ok(self.slots[index]
-            .value
-            .as_mut()
-            .expect("validated occupancy"))
+        Ok(self.slots[index].value_mut().expect("validated occupancy"))
     }
 
     /// Removes a value and invalidates all handles for its old generation.
@@ -238,7 +262,7 @@ impl<T> Heap<T> {
             return Err(Error::ForeignHandle);
         }
         let slot = self.slots.get(handle.slot).ok_or(Error::StaleHandle)?;
-        if slot.generation != handle.generation || slot.value.is_none() {
+        if slot.generation != handle.generation || slot.value().is_none() {
             return Err(Error::StaleHandle);
         }
         Ok(handle.slot)
@@ -246,13 +270,22 @@ impl<T> Heap<T> {
 
     fn take(&mut self, index: usize) -> T {
         let slot = &mut self.slots[index];
-        let value = slot.value.take().expect("removing an occupied slot");
-        self.live -= 1;
-        if let Some(generation) = slot.generation.checked_add(1) {
+        let next_generation = slot.generation.checked_add(1);
+        // A free slot stores its own next link. Releasing a value never needs
+        // additional storage, including during the final sweep.
+        let replacement = if next_generation.is_some() {
+            SlotState::Free(self.free_head)
+        } else {
+            SlotState::Retired
+        };
+        let SlotState::Occupied(value) = std::mem::replace(&mut slot.state, replacement) else {
+            unreachable!("removing an occupied slot");
+        };
+        if let Some(generation) = next_generation {
             slot.generation = generation;
-            self.free.push(index);
+            self.free_head = NonZeroUsize::new(index + 1);
         }
-        // A slot at u64::MAX is retired, never returned to the free list.
+        self.live -= 1;
         value
     }
 }
@@ -277,11 +310,6 @@ impl<T: Trace> Heap<T> {
             &mut remaining,
             self.slots.len().checked_mul(2).ok_or(Error::Limit)?,
         )?;
-        // Every live slot could become free. Reserve that growth before any
-        // removal so the final sweep needs no allocator calls.
-        self.free
-            .try_reserve(self.live)
-            .map_err(|_| Error::Capacity)?;
         let mut marked = Vec::new();
         marked
             .try_reserve_exact(self.slots.len())
@@ -309,10 +337,7 @@ impl<T: Trace> Heap<T> {
                     self.mark(value, &mut marked, &mut pending)?;
                 }
             }
-            let value = self.slots[index]
-                .value
-                .as_ref()
-                .expect("marked slot is occupied");
+            let value = self.slots[index].value().expect("marked slot is occupied");
             for field in value.trace() {
                 charge(&mut remaining, 1)?;
                 if let Some(edge) = field {
@@ -355,8 +380,7 @@ impl<T: Trace> Heap<T> {
         drop(waiting);
         for index in containers {
             let value = self.slots[index]
-                .value
-                .as_mut()
+                .value_mut()
                 .expect("marked container is occupied");
             value.retain_ephemerons(|key| {
                 Rc::ptr_eq(&self.owner, &key.owner)
@@ -366,7 +390,7 @@ impl<T: Trace> Heap<T> {
         }
         let before = self.live;
         for (index, reached) in marked.into_iter().enumerate() {
-            if !reached && self.slots[index].value.is_some() {
+            if !reached && self.slots[index].value().is_some() {
                 drop(self.take(index));
             }
         }

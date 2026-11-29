@@ -83,10 +83,13 @@ fn slots_across_page_boundaries_keep_their_handles_and_reuse_removed_slots() {
     let handles: Vec<_> = (0..1025).map(|value| heap.insert(value).unwrap()).collect();
     assert_eq!(heap.insert(1025), Err(Error::Capacity));
 
-    for index in [0, 255, 256, 1024] {
+    let removed = [0, 255, 256, 1024];
+    for index in removed {
         assert_eq!(heap.remove(&handles[index]), Ok(index));
-        let replacement = heap.insert(index + 2000).unwrap();
         assert_eq!(heap.get(&handles[index]), Err(Error::StaleHandle));
+    }
+    for index in removed {
+        let replacement = heap.insert(index + 2000).unwrap();
         assert_eq!(heap.get(&replacement), Ok(&(index + 2000)));
     }
 
