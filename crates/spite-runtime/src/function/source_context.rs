@@ -1,10 +1,41 @@
-//! Shared capture and caller restoration for resumable source functions.
+//! Caller restoration for source calls and resumed execution.
 
+use crate::environment::EnvironmentHandle;
 use crate::object::source_context::SourceExecutionContext;
-use crate::{Error, Realm};
+use crate::{Error, ObjectHandle, Realm};
 use spite_core::Span;
 
+pub(super) struct SourceCallContext {
+    scope_depth: usize,
+    variable_environment: Option<EnvironmentHandle>,
+    strict: bool,
+    module: Option<ObjectHandle>,
+}
+
 impl Realm {
+    pub(super) fn enter_source_call_context(
+        &mut self,
+        environment: EnvironmentHandle,
+        strict: bool,
+        module: Option<ObjectHandle>,
+    ) -> SourceCallContext {
+        let caller = SourceCallContext {
+            scope_depth: self.scopes.len(),
+            variable_environment: self.variable_environment.replace(environment.clone()),
+            strict: std::mem::replace(&mut self.strict, strict),
+            module: std::mem::replace(&mut self.active_module, module),
+        };
+        self.scopes.push(environment);
+        caller
+    }
+
+    pub(super) fn leave_source_call_context(&mut self, caller: SourceCallContext) {
+        self.active_module = caller.module;
+        self.strict = caller.strict;
+        self.variable_environment = caller.variable_environment;
+        self.scopes.truncate(caller.scope_depth);
+    }
+
     pub(super) fn capture_source_execution_context(
         &mut self,
         base: usize,

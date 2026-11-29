@@ -75,10 +75,10 @@ imports, `this`, `new.target`, and method home objects. Direct eval inherits onl
 the specified caller context. Cross-realm calls use the function's creation-realm
 intrinsics and restore the caller after language exceptions or host failures.
 
-Ordinary calls finish parameter and declaration instantiation in a separate
-native frame before executing the body. The saved call context restores the
-caller's scopes, variable environment, strictness, and module on completion or
-failure.
+Ordinary and arrow calls finish parameter and declaration instantiation in a
+separate native frame before executing the body. A shared call context restores
+the caller's scopes, variable environment, strictness, and module on completion
+or failure.
 
 Call setup can omit the implicit `arguments` binding when the retained function
 source has no possible reference to it. An occurrence of `arguments` or `eval`,

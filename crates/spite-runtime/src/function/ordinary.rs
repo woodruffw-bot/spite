@@ -1,6 +1,7 @@
 //! Ordinary function allocation, prototype properties, and declaration instantiation.
 
 use super::ScriptFunction;
+use super::source_context::SourceCallContext;
 use crate::environment::EnvironmentHandle;
 use crate::object::DataDescriptor;
 use crate::{BindingState, Error, ObjectHandle, Realm, Value};
@@ -20,11 +21,9 @@ pub(super) struct OrdinaryInvocation {
     pub arguments: std::vec::IntoIter<Value>,
 }
 
-struct OrdinaryCallContext {
-    caller_depth: usize,
-    caller_module: Option<ObjectHandle>,
-    caller_strict: bool,
-    caller_variable: Option<EnvironmentHandle>,
+struct OrdinaryCall {
+    body: FunctionBody,
+    caller: SourceCallContext,
     constructor_environment: Option<EnvironmentHandle>,
 }
 
@@ -85,10 +84,10 @@ impl Realm {
         span: Span,
         evaluate_body: impl FnOnce(&mut Self, &FunctionBody) -> Result<T, Error>,
     ) -> Result<(T, Option<EnvironmentHandle>), Error> {
-        let (body, context) = self.enter_ordinary_call(invocation, span)?;
-        let result = evaluate_body(self, &body);
-        let constructor_environment = self.leave_ordinary_call(context);
-        result.map(|value| (value, constructor_environment))
+        let call = self.enter_ordinary_call(invocation, span)?;
+        let result = evaluate_body(self, &call.body);
+        self.leave_source_call_context(call.caller);
+        result.map(|value| (value, call.constructor_environment))
     }
 
     // Declaration instantiation's native storage is gone before evaluating a
@@ -98,7 +97,7 @@ impl Realm {
         &mut self,
         invocation: OrdinaryInvocation,
         span: Span,
-    ) -> Result<(FunctionBody, OrdinaryCallContext), Error> {
+    ) -> Result<OrdinaryCall, Error> {
         let OrdinaryInvocation {
             code,
             callee,
@@ -182,15 +181,8 @@ impl Realm {
         let environment = self.object_work(span, |objects, budget| {
             objects.create_function_environment(code.environment, bindings, this, context, budget)
         })?;
-        let call = OrdinaryCallContext {
-            caller_depth: self.scopes.len(),
-            caller_module: std::mem::replace(&mut self.active_module, code.module),
-            caller_strict: self.strict,
-            caller_variable: self.variable_environment.replace(environment.clone()),
-            constructor_environment: derived.then(|| environment.clone()),
-        };
-        self.scopes.push(environment);
-        self.strict = code.strict;
+        let constructor_environment = derived.then(|| environment.clone());
+        let caller = self.enter_source_call_context(environment, code.strict, code.module);
         let result = (|| {
             if separate_parameters {
                 self.push_scope(parameters, span)?;
@@ -220,18 +212,14 @@ impl Realm {
             self.instantiate_function_vars(&code.parameters, Some(&body), span)
         })();
         if let Err(error) = result {
-            self.leave_ordinary_call(call);
+            self.leave_source_call_context(caller);
             return Err(error);
         }
-        Ok((body, call))
-    }
-
-    fn leave_ordinary_call(&mut self, call: OrdinaryCallContext) -> Option<EnvironmentHandle> {
-        self.active_module = call.caller_module;
-        self.strict = call.caller_strict;
-        self.variable_environment = call.caller_variable;
-        self.scopes.truncate(call.caller_depth);
-        call.constructor_environment
+        Ok(OrdinaryCall {
+            body,
+            caller,
+            constructor_environment,
+        })
     }
 
     pub(crate) fn this_value(&mut self, span: Span) -> Result<Value, Error> {

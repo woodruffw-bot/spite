@@ -1,5 +1,6 @@
 //! Arrow closures, shared formal binding initialization, and function name inference.
 
+use super::source_context::SourceCallContext;
 use crate::environment::EnvironmentHandle;
 use crate::{BindingState, CompletionKind, Error, Realm, Value};
 use spite_core::{JsString, Span};
@@ -88,10 +89,23 @@ impl Realm {
     pub(super) fn with_arrow_call<T>(
         &mut self,
         arrow: ScriptFunction,
-        mut arguments: std::vec::IntoIter<Value>,
+        arguments: std::vec::IntoIter<Value>,
         span: Span,
         evaluate_body: impl FnOnce(&mut Self, ArrowBody) -> Result<T, Error>,
     ) -> Result<T, Error> {
+        let (body, caller) = self.enter_arrow_call(arrow, arguments, span)?;
+        let result = evaluate_body(self, body);
+        self.leave_source_call_context(caller);
+        result
+    }
+
+    #[inline(never)]
+    fn enter_arrow_call(
+        &mut self,
+        arrow: ScriptFunction,
+        mut arguments: std::vec::IntoIter<Value>,
+        span: Span,
+    ) -> Result<(ArrowBody, SourceCallContext), Error> {
         let bindings = self.pattern_bindings(
             arrow
                 .parameters
@@ -110,12 +124,7 @@ impl Realm {
         let environment = self.object_work(span, |objects, budget| {
             objects.create_environment(Some(arrow.environment), bindings, budget)
         })?;
-        let caller_module = std::mem::replace(&mut self.active_module, arrow.module);
-        let caller_strict = self.strict;
-        let caller_depth = self.scopes.len();
-        let caller_variable = self.variable_environment.replace(environment.clone());
-        self.scopes.push(environment);
-        self.strict = arrow.strict;
+        let caller = self.enter_source_call_context(environment, arrow.strict, arrow.module);
         let result = (|| {
             if separate_parameters {
                 // 10.2.11: defaults' eval vars go outside parameter bindings.
@@ -126,14 +135,13 @@ impl Realm {
                 ArrowBody::Block(body) => Some(body),
                 ArrowBody::Expression(_) => None,
             };
-            self.instantiate_function_vars(&arrow.parameters, body, span)?;
-            evaluate_body(self, arrow.body)
+            self.instantiate_function_vars(&arrow.parameters, body, span)
         })();
-        self.active_module = caller_module;
-        self.strict = caller_strict;
-        self.variable_environment = caller_variable;
-        self.scopes.truncate(caller_depth);
-        result
+        if let Err(error) = result {
+            self.leave_source_call_context(caller);
+            return Err(error);
+        }
+        Ok((arrow.body, caller))
     }
 
     pub(super) fn initialize_parameters(
