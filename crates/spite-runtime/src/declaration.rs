@@ -206,6 +206,21 @@ impl Realm {
     }
 }
 
+// ECMA-262 14.2.2–3. With no direct lexical declarations the block's
+// declarative environment has no bindings of its own. Nested statements supply
+// their own environments when they have declarations to instantiate.
+pub(crate) fn block_needs_environment(statements: &[Statement]) -> bool {
+    statements.iter().any(|statement| {
+        matches!(
+            statement.kind,
+            StatementKind::Lexical { .. }
+                | StatementKind::Using(_)
+                | StatementKind::Function(_)
+                | StatementKind::Class(_)
+        )
+    })
+}
+
 fn lexical_declarations(
     statement: &Statement,
     functions: bool,

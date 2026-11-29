@@ -1,5 +1,6 @@
 //! Statement evaluation, loop environments and catch completions.
 
+use crate::declaration::block_needs_environment;
 use crate::environment::{BindingState, EnvironmentHandle};
 use crate::{Completion, CompletionKind, Error, Realm, Value};
 use spite_parser::ast::{
@@ -122,8 +123,7 @@ impl Realm {
                 self.evaluate_var_bindings(bindings)?;
                 Ok(Completion::normal(None))
             }
-            // 14.2.2: an empty Block returns an empty completion directly.
-            StatementKind::Block(body) if body.is_empty() => Ok(Completion::normal(None)),
+            StatementKind::Block(body) if !block_needs_environment(body) => self.statements(body),
             StatementKind::Block(body) => {
                 self.push_scope(BTreeMap::new(), statement.span)?;
                 let environment = self.scopes.last().expect("block environment").clone();

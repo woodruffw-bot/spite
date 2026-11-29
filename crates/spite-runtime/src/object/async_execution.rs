@@ -63,7 +63,7 @@ pub(crate) struct StatementLocation {
 pub(crate) struct AsyncBlockCursor {
     pub location: StatementLocation,
     pub index: usize,
-    pub environment: EnvironmentHandle,
+    pub environment: Option<EnvironmentHandle>,
     pub span: Span,
     pub normal: Option<Value>,
 }
@@ -187,7 +187,7 @@ pub(crate) enum AsyncStatementFrame {
 impl AsyncStatementFrame {
     fn environment(&self) -> Option<&EnvironmentHandle> {
         match self {
-            Self::Block(block) => Some(&block.environment),
+            Self::Block(block) => block.environment.as_ref(),
             Self::Switch(cursor) => Some(&cursor.environment),
             Self::With(environment) => Some(environment),
             Self::CatchBinding { environment, .. } => Some(environment),

@@ -1,6 +1,7 @@
 //! Nested source BlockStatement cursors and lexical disposal (14.2.3).
 
 use super::{AsyncExecutionData, Step, active_statement, child_location};
+use crate::declaration::block_needs_environment;
 use crate::object::async_execution::{
     AsyncBlockCursor, AsyncStatementFrame, StatementChild, StatementLocation,
 };
@@ -85,9 +86,10 @@ impl Realm {
         span: Span,
     ) -> Result<Step, Error> {
         let location = data.statement.as_ref().expect("block source location");
-        if let StatementKind::Block(body) = &active_statement(&data.body, Some(location)).kind
-            && body.is_empty()
-        {
+        let StatementKind::Block(body) = &active_statement(&data.body, Some(location)).kind else {
+            unreachable!("block entry");
+        };
+        if body.is_empty() {
             // 14.2.2's empty production needs neither a scope nor a cursor.
             data.statement = None;
             return Ok(Step::Complete(Completion::normal(None)));
@@ -95,12 +97,14 @@ impl Realm {
         data.frames
             .try_reserve(1)
             .map_err(|_| allocation_error(span))?;
-        self.push_scope(BTreeMap::new(), span)?;
-        let environment = self.scopes.last().expect("block environment").clone();
-        let location = data.statement.take().expect("block source location");
-        let StatementKind::Block(body) = &active_statement(&data.body, Some(&location)).kind else {
-            unreachable!("block entry");
+        let instantiate = block_needs_environment(body);
+        let environment = if instantiate {
+            self.push_scope(BTreeMap::new(), span)?;
+            Some(self.scopes.last().expect("block environment").clone())
+        } else {
+            None
         };
+        let location = data.statement.take().expect("block source location");
         // Record the scope before instantiation so every abrupt completion can
         // unwind it through the same lexical disposal path.
         data.frames
@@ -111,7 +115,9 @@ impl Realm {
                 span,
                 normal: None,
             }));
-        self.instantiate(body.iter(), false, true)?;
+        if instantiate {
+            self.instantiate(body.iter(), false, true)?;
+        }
         Ok(Step::Continue)
     }
 
@@ -122,9 +128,13 @@ impl Realm {
     ) -> Result<Completion, Error> {
         let normal = block.normal.take();
         let completion = completion.map(|completion| completion.update_empty(normal));
-        let result = self.dispose_environment_resources(&block.environment, completion, block.span);
-        let environment = self.scopes.pop().expect("active block environment");
-        debug_assert_eq!(environment, block.environment);
-        result
+        if let Some(environment) = block.environment {
+            let result = self.dispose_environment_resources(&environment, completion, block.span);
+            let active = self.scopes.pop().expect("active block environment");
+            debug_assert_eq!(active, environment);
+            result
+        } else {
+            completion
+        }
     }
 }

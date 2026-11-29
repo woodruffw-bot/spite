@@ -194,7 +194,7 @@ mod tests {
     }
 
     #[test]
-    fn empty_blocks_preserve_completions_without_allocating_declarative_environments() {
+    fn blocks_without_lexical_declarations_preserve_completions_at_a_full_heap() {
         for prefix in ["", "'use strict';"] {
             let mut realm = Realm::new(Limits {
                 max_heap_entries: Some(crate::test_support::REALM_ENTRIES),
@@ -202,12 +202,36 @@ mod tests {
             });
             let source = format!("{prefix}17;{}label:{{}}", "{}".repeat(4096));
             assert_eq!(realm.eval(&source), Ok(Value::Number(17.0)));
-            assert!(matches!(realm.eval("{17;}"), Err(Error::Limit { .. })));
+            assert_eq!(
+                realm.eval(
+                    "var counter = 0; while (counter < 64) { counter++; } label: { counter; break label; }"
+                ),
+                Ok(Value::Number(64.0))
+            );
+            assert!(matches!(
+                realm.eval("{ let local = 17; local; }"),
+                Err(Error::Limit { .. })
+            ));
         }
+    }
+
+    #[test]
+    fn suspended_blocks_without_lexical_declarations_allocate_no_environment() {
         let mut reclaimed = Vec::new();
-        for statement in [";", "{}"] {
+        for statement in ["await 0;", "{ await 0; }"] {
             let mut realm = Realm::default();
-            realm.eval(&format!("var result;async function f(){{await 0;{statement}return 17}}f().then(value=>result=value)")).unwrap();
+            realm
+                .eval(&format!(
+                    r#"
+                        var result;
+                        async function f() {{
+                            {statement}
+                            return 17;
+                        }}
+                        f().then(value => result = value);
+                    "#
+                ))
+                .unwrap();
             loop {
                 match realm.run_next_promise_job().unwrap() {
                     crate::PromiseJobOutcome::NoJob => break,
@@ -415,8 +439,10 @@ mod tests {
         for _ in 0..2 {
             realm.eval("{ let transient = 1; }").unwrap();
         }
-        // A nonempty Block requires an environment; the empty production does not.
-        assert!(matches!(realm.eval("{;}"), Err(Error::Limit { .. })));
+        assert!(matches!(
+            realm.eval("{ let transient = 3; }"),
+            Err(Error::Limit { .. })
+        ));
         assert_eq!(
             realm.eval("typeof transient"),
             Ok(Value::String(JsString::from("undefined")))
