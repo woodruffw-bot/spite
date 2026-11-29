@@ -27,7 +27,7 @@ impl Realm {
             message: "async switch continuation allocation failed".into(),
         })?;
         let statements = clauses.iter().flat_map(|clause| clause.statements.iter());
-        let instantiate = needs_lexical_environment(statements.clone());
+        let instantiate = needs_lexical_environment(statements.clone(), true);
         let environment = if instantiate {
             self.push_scope(BTreeMap::new(), statement.span)?;
             Some(self.scopes.last().expect("switch environment").clone())

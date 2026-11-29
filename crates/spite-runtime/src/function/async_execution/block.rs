@@ -97,7 +97,7 @@ impl Realm {
         data.frames
             .try_reserve(1)
             .map_err(|_| allocation_error(span))?;
-        let instantiate = needs_lexical_environment(body.iter());
+        let instantiate = needs_lexical_environment(body.iter(), true);
         let environment = if instantiate {
             self.push_scope(BTreeMap::new(), span)?;
             Some(self.scopes.last().expect("block environment").clone())

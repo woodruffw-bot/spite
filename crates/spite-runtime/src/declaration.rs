@@ -206,20 +206,17 @@ impl Realm {
     }
 }
 
-// ECMA-262 14.2.2–3 and 14.12.4. A block or CaseBlock with no direct lexical
-// declarations has no bindings of its own. Nested statements supply their own
-// environments when they have declarations to instantiate.
+// ECMA-262 10.2.11, 14.2.2–3 and 14.12.4. An empty lexical environment can be
+// represented by its outer environment. Direct function declarations are
+// lexical in blocks and CaseBlocks, and var-scoped in function bodies.
 pub(crate) fn needs_lexical_environment<'a>(
     mut statements: impl Iterator<Item = &'a Statement>,
+    functions_lexical: bool,
 ) -> bool {
-    statements.any(|statement| {
-        matches!(
-            statement.kind,
-            StatementKind::Lexical { .. }
-                | StatementKind::Using(_)
-                | StatementKind::Function(_)
-                | StatementKind::Class(_)
-        )
+    statements.any(|statement| match statement.kind {
+        StatementKind::Lexical { .. } | StatementKind::Using(_) | StatementKind::Class(_) => true,
+        StatementKind::Function(_) => functions_lexical,
+        _ => false,
     })
 }
 

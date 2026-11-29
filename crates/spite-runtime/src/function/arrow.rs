@@ -298,10 +298,12 @@ impl Realm {
         body: &FunctionBody,
         span: Span,
     ) -> Result<EnvironmentHandle, Error> {
-        // ECMA-262 10.2.11: sloppy bodies have a separate lexical environment;
-        // strict bodies reuse the parameter/var environment.
+        // ECMA-262 10.2.11: strict bodies reuse the var environment. The
+        // separate sloppy environment only affects lookup if it has bindings.
         let var_environment = self.scopes.last().expect("var environment").clone();
-        if !self.strict {
+        if !self.strict
+            && crate::declaration::needs_lexical_environment(body.statements().iter(), false)
+        {
             self.push_scope(BTreeMap::new(), span)?;
         }
         for statement in body.statements() {

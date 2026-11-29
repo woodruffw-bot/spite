@@ -74,6 +74,8 @@ The environment graph represents lexical and variable scopes, private names,
 imports, `this`, `new.target`, and method home objects. Direct eval inherits only
 the specified caller context. Cross-realm calls use the function's creation-realm
 intrinsics and restore the caller after language exceptions or host failures.
+Blocks, switch case blocks, and sloppy function bodies supply a separate
+lexical scope when they have direct lexical declarations.
 
 Ordinary and arrow calls finish parameter and declaration instantiation in a
 separate native frame before executing the body. A shared call context restores

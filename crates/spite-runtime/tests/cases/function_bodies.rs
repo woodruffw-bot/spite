@@ -107,6 +107,27 @@ fn function_vars_are_hoisted_local_and_share_parameter_bindings() {
 }
 
 #[test]
+fn sloppy_bodies_create_a_lexical_scope_only_for_direct_lexical_declarations() {
+    fn reclaimed(declaration: &str) -> usize {
+        let mut realm = Realm::default();
+        realm
+            .eval(&format!(
+                "function f(x) {{{declaration} y = x + 1; return y;}}"
+            ))
+            .unwrap();
+        realm.collect(usize::MAX).unwrap();
+        assert_eq!(realm.eval("f(2)"), Ok(Value::Number(3.0)));
+        realm.collect(usize::MAX).unwrap().reclaimed
+    }
+
+    assert_eq!(reclaimed("var") + 1, reclaimed("let"));
+    number(
+        "function f(x){ function read(){return x+y;} eval('var y=4'); return read; } f(3)()",
+        7.0,
+    );
+}
+
+#[test]
 fn closures_capture_function_vars_lexicals_and_independent_invocations() {
     number(
         "let make=x=>{var y=x;return ()=>{return ++y;};};let a=make(1);let b=make(8);a()+a()+b()",
