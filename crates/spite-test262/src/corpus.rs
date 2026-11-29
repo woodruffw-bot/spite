@@ -93,7 +93,7 @@ pub fn run_corpus(root: &Path) -> io::Result<CorpusReport> {
     let (revision, manifest) = read_manifest(root)?;
     let mut seen = BTreeSet::new();
     let mut tests = Vec::new();
-    for line in rows(&manifest) {
+    for line in rows(manifest.lines()) {
         let entry = parse_entry(line, &mut seen)?;
         tests.push(run_entry(root, &entry)?);
     }
@@ -106,6 +106,7 @@ pub fn run_corpus(root: &Path) -> io::Result<CorpusReport> {
 /// retain manifest order and the same individual modes and outcome categories as
 /// [`run_corpus`]. Workers use ordinary native thread stacks and runtime defaults;
 /// this does not impose JavaScript resource quotas. A worker panic propagates.
+/// Rows after a `# serial` line run one at a time after all workers have joined.
 ///
 /// One worker uses [`run_corpus`] directly. With multiple workers, inventory
 /// paths are validated before execution, so an invalid later row takes precedence
@@ -118,14 +119,22 @@ pub fn run_corpus_with_workers(root: &Path, workers: NonZeroUsize) -> io::Result
     }
     let (revision, manifest) = read_manifest(root)?;
     let mut seen = BTreeSet::new();
-    let entries = rows(&manifest)
+    let entries = rows(manifest.lines())
         .map(|line| parse_entry(line, &mut seen))
         .collect::<io::Result<Vec<_>>>()?;
+    let parallel_count = rows(manifest.lines().take_while(|line| *line != "# serial")).count();
+    let (parallel, serial) = entries.split_at(parallel_count);
+    let mut tests = run_entries(root, parallel, workers.get())?;
+    tests.extend(run_entries(root, serial, 1)?);
+    finish(revision, tests)
+}
+
+fn run_entries(root: &Path, entries: &[Entry<'_>], workers: usize) -> io::Result<Vec<CorpusTest>> {
     let next = AtomicUsize::new(0);
     let mut results = thread::scope(|scope| {
         let mut handles = Vec::new();
         let mut spawn_error = None;
-        for _ in 0..workers.get().min(entries.len()) {
+        for _ in 0..workers.min(entries.len()) {
             match thread::Builder::new().spawn_scoped(scope, || {
                 let mut results = Vec::new();
                 loop {
@@ -157,11 +166,7 @@ pub fn run_corpus_with_workers(root: &Path, workers: NonZeroUsize) -> io::Result
         }
     })?;
     results.sort_unstable_by_key(|(index, _)| *index);
-    let tests = results
-        .into_iter()
-        .map(|(_, result)| result)
-        .collect::<io::Result<Vec<_>>>()?;
-    finish(revision, tests)
+    results.into_iter().map(|(_, result)| result).collect()
 }
 
 fn read_manifest(root: &Path) -> io::Result<(String, String)> {
@@ -177,10 +182,8 @@ fn read_manifest(root: &Path) -> io::Result<(String, String)> {
     Ok((revision, manifest))
 }
 
-fn rows(manifest: &str) -> impl Iterator<Item = &str> {
-    manifest
-        .lines()
-        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+fn rows<'a>(lines: impl Iterator<Item = &'a str>) -> impl Iterator<Item = &'a str> {
+    lines.filter(|line| !line.is_empty() && !line.starts_with('#'))
 }
 
 struct Entry<'a> {

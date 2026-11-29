@@ -81,6 +81,7 @@ fn parallel_reports_preserve_order_modes_isolation_and_non_passing_categories() 
          test/module.js\t-\t-\t-\n\
          test/host.js\t-\t-\t-\n\
          test/metadata.js\t-\t-\t-\n\
+         # serial\n\
          test/setup.js\t-\t-\t-\n\
          test/unverified.js\t-\t-\t-\n\
          test/raw.js\t-\t-\t-\n",

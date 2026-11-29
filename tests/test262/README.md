@@ -20,8 +20,9 @@ cargo xtask test262
 
 This runs the complete selected corpus in an optimized profile with debug
 assertions and overflow checks enabled. Each variant gets a fresh realm with
-runtime quotas disabled. The gate uses three workers; results retain manifest
-order.
+runtime quotas disabled. The gate uses three workers and reports in manifest
+order. Entries after `# serial` in `runner.tsv` run individually after the
+workers finish so large heaps do not overlap.
 
 For a serial run with a report for each variant:
 
