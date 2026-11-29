@@ -256,27 +256,6 @@
       ]
     },
     {
-      "path": "test/staging/sm/TypedArray/sort_large_countingsort.js",
-      "git_blob": "0921714ea095ee2204bb09296c78ac193097906b",
-      "sha256": "b6a94834d0a3b009b875bec795ad18218853579c057bbcb546046cec8ee678c5",
-      "runner": "defaults",
-      "external_supervisor": "5 GiB address-space and 240-second process deadline",
-      "outcomes": [
-        {
-          "mode": "Script",
-          "category": "limit",
-          "stage": "Runtime",
-          "message": "Limit at 1735..1809: heap storage capacity exceeded"
-        },
-        {
-          "mode": "StrictScript",
-          "category": "limit",
-          "stage": "Runtime",
-          "message": "Limit at 1735..1809: heap storage capacity exceeded"
-        }
-      ]
-    },
-    {
       "path": "test/staging/sm/class/superPropChains.js",
       "git_blob": "359d06c83567df0e12dd3322f5f5e6dc971b1e5a",
       "sha256": "4ae4d22ae5c48c483c266b1a0ac5ee40a854446fdedc17bcc3e8b01b6a06a6a0",

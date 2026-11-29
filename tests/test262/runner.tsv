@@ -42317,6 +42317,7 @@ test/staging/sm/TypedArray/sort_comparators.js	-	-	-
 test/staging/sm/TypedArray/sort_compare_nan.js	-	-	-
 test/staging/sm/TypedArray/sort_errors.js	-	-	-
 test/staging/sm/TypedArray/sort_globals.js	-	-	-
+test/staging/sm/TypedArray/sort_large_countingsort.js	-	-	-
 test/staging/sm/TypedArray/sort_modifications.js	-	-	-
 test/staging/sm/TypedArray/sort_small.js	-	-	-
 test/staging/sm/TypedArray/sort_snans.js	-	-	-
