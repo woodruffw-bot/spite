@@ -76,6 +76,8 @@ the specified caller context. Cross-realm calls use the function's creation-real
 intrinsics and restore the caller after language exceptions or host failures.
 Blocks, switch case blocks, and sloppy function bodies supply a separate
 lexical scope when they have direct lexical declarations.
+Small binding tables use contiguous storage in name order and move to an ordered
+tree as they grow.
 
 Ordinary and arrow calls finish parameter and declaration instantiation in a
 separate native frame before executing the body. A shared call context restores

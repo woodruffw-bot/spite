@@ -4,6 +4,9 @@ use crate::Value;
 use spite_heap::{Handle, Trace};
 use std::collections::BTreeMap;
 
+mod bindings;
+pub(crate) use bindings::Bindings;
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct EnvironmentHandle(pub(crate) Handle);
 
@@ -28,7 +31,7 @@ pub(crate) struct Environment {
     pub outer: Option<EnvironmentHandle>,
     // A global environment owns its Realm data while that Realm is inactive.
     pub inactive_realm: Option<Box<crate::realm_record::RealmRecord>>,
-    pub bindings: BTreeMap<String, BindingState>,
+    pub bindings: Bindings,
     pub imports: BTreeMap<String, crate::module::ModuleBinding>,
     // Transparent class-body records supply a separate private namespace.
     pub private_names: BTreeMap<String, crate::private::PrivateName>,

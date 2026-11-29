@@ -281,17 +281,22 @@ impl Realm {
             if global {
                 self.create_global_var_binding(binding.name, true, binding.span)?;
             } else {
-                self.objects
+                let bindings = &mut self
+                    .objects
                     .environment_mut(variable)
                     .expect("eval variable environment")
-                    .bindings
-                    .entry(binding.name.to_owned())
-                    .or_insert(BindingState {
-                        value: Some(Value::Undefined),
-                        mutable: true,
-                        deletable: true,
-                        strict: false,
-                    });
+                    .bindings;
+                if !bindings.contains_key(binding.name) {
+                    bindings.insert(
+                        binding.name.to_owned(),
+                        BindingState {
+                            value: Some(Value::Undefined),
+                            mutable: true,
+                            deletable: true,
+                            strict: false,
+                        },
+                    );
+                }
             }
         }
         Ok(())

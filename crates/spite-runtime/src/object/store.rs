@@ -930,7 +930,7 @@ impl Objects {
             Environment {
                 outer,
                 inactive_realm: None,
-                bindings,
+                bindings: crate::environment::Bindings::from_map(bindings)?,
                 imports: BTreeMap::new(),
                 private_names: BTreeMap::new(),
                 binding_object: None,
