@@ -75,6 +75,11 @@ imports, `this`, `new.target`, and method home objects. Direct eval inherits onl
 the specified caller context. Cross-realm calls use the function's creation-realm
 intrinsics and restore the caller after language exceptions or host failures.
 
+Ordinary calls finish parameter and declaration instantiation in a separate
+native frame before executing the body. The saved call context restores the
+caller's scopes, variable environment, strictness, and module on completion or
+failure.
+
 Completion records distinguish empty values, `undefined`, normal results, and
 abrupt control transfers. Statement lists, loops, and `finally` clauses apply the
 specification's completion rules. Host failures leave evaluation directly rather

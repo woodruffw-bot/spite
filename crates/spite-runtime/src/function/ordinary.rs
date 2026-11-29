@@ -5,7 +5,9 @@ use crate::environment::EnvironmentHandle;
 use crate::object::DataDescriptor;
 use crate::{BindingState, Error, ObjectHandle, Realm, Value};
 use spite_core::{JsString, Span};
-use spite_parser::ast::{ArrowBody, BindingPattern, BindingPatternKind, Function, Parameter};
+use spite_parser::ast::{
+    ArrowBody, BindingPattern, BindingPatternKind, Function, FunctionBody, Parameter,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Inputs consumed by ordinary and method call setup before body execution.
@@ -15,6 +17,14 @@ pub(super) struct OrdinaryInvocation {
     pub this: Value,
     pub context: crate::environment::FunctionContext,
     pub arguments: std::vec::IntoIter<Value>,
+}
+
+struct OrdinaryCallContext {
+    caller_depth: usize,
+    caller_module: Option<ObjectHandle>,
+    caller_strict: bool,
+    caller_variable: Option<EnvironmentHandle>,
+    constructor_environment: Option<EnvironmentHandle>,
 }
 
 impl Realm {
@@ -63,8 +73,22 @@ impl Realm {
         &mut self,
         invocation: OrdinaryInvocation,
         span: Span,
-        evaluate_body: impl FnOnce(&mut Self, &spite_parser::ast::FunctionBody) -> Result<T, Error>,
+        evaluate_body: impl FnOnce(&mut Self, &FunctionBody) -> Result<T, Error>,
     ) -> Result<(T, Option<EnvironmentHandle>), Error> {
+        let (body, context) = self.enter_ordinary_call(invocation, span)?;
+        let result = evaluate_body(self, &body);
+        let constructor_environment = self.leave_ordinary_call(context);
+        result.map(|value| (value, constructor_environment))
+    }
+
+    // Declaration instantiation's native storage is gone before evaluating a
+    // recursively called body. Only its lexical context remains active.
+    #[inline(never)]
+    fn enter_ordinary_call(
+        &mut self,
+        invocation: OrdinaryInvocation,
+        span: Span,
+    ) -> Result<(FunctionBody, OrdinaryCallContext), Error> {
         let OrdinaryInvocation {
             code,
             callee,
@@ -82,7 +106,7 @@ impl Realm {
                 _ => self.box_primitive(this, span)?,
             }
         };
-        let ArrowBody::Block(body) = &code.body else {
+        let ArrowBody::Block(body) = code.body else {
             unreachable!("ordinary functions have block bodies")
         };
         let non_simple = code
@@ -146,11 +170,13 @@ impl Realm {
         let environment = self.object_work(span, |objects, budget| {
             objects.create_function_environment(code.environment, bindings, this, context, budget)
         })?;
-        let caller_depth = self.scopes.len();
-        let caller_module = std::mem::replace(&mut self.active_module, code.module);
-        let caller_strict = self.strict;
-        let caller_variable = self.variable_environment.replace(environment.clone());
-        let constructor_environment = derived.then(|| environment.clone());
+        let call = OrdinaryCallContext {
+            caller_depth: self.scopes.len(),
+            caller_module: std::mem::replace(&mut self.active_module, code.module),
+            caller_strict: self.strict,
+            caller_variable: self.variable_environment.replace(environment.clone()),
+            constructor_environment: derived.then(|| environment.clone()),
+        };
         self.scopes.push(environment);
         self.strict = code.strict;
         let result = (|| {
@@ -179,14 +205,21 @@ impl Realm {
                     .value = Some(value);
             }
             self.initialize_parameters(&code.parameters, &mut arguments)?;
-            self.instantiate_function_vars(&code.parameters, &code.body, span)?;
-            evaluate_body(self, body)
+            self.instantiate_function_vars(&code.parameters, Some(&body), span)
         })();
-        self.active_module = caller_module;
-        self.strict = caller_strict;
-        self.variable_environment = caller_variable;
-        self.scopes.truncate(caller_depth);
-        result.map(|value| (value, constructor_environment))
+        if let Err(error) = result {
+            self.leave_ordinary_call(call);
+            return Err(error);
+        }
+        Ok((body, call))
+    }
+
+    fn leave_ordinary_call(&mut self, call: OrdinaryCallContext) -> Option<EnvironmentHandle> {
+        self.active_module = call.caller_module;
+        self.strict = call.caller_strict;
+        self.variable_environment = call.caller_variable;
+        self.scopes.truncate(call.caller_depth);
+        call.constructor_environment
     }
 
     pub(crate) fn this_value(&mut self, span: Span) -> Result<Value, Error> {

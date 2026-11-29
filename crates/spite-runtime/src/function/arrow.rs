@@ -120,7 +120,11 @@ impl Realm {
                 self.push_scope(parameters, span)?;
             }
             self.initialize_parameters(&arrow.parameters, &mut arguments)?;
-            self.instantiate_function_vars(&arrow.parameters, &arrow.body, span)?;
+            let body = match &arrow.body {
+                ArrowBody::Block(body) => Some(body),
+                ArrowBody::Expression(_) => None,
+            };
+            self.instantiate_function_vars(&arrow.parameters, body, span)?;
             evaluate_body(self, arrow.body)
         })();
         self.active_module = caller_module;
@@ -181,7 +185,7 @@ impl Realm {
     pub(super) fn instantiate_function_vars(
         &mut self,
         parameters: &[Parameter],
-        body: &ArrowBody,
+        body: Option<&FunctionBody>,
         span: Span,
     ) -> Result<(), Error> {
         let parameter_environment = self.scopes.last().expect("parameter environment").clone();
@@ -193,7 +197,7 @@ impl Realm {
         }
         let environment = self.scopes.last().expect("var environment").clone();
         self.variable_environment = Some(environment.clone());
-        if let ArrowBody::Block(body) = body {
+        if let Some(body) = body {
             let functions = body.function_declarations();
             let function_names: std::collections::BTreeSet<_> = functions
                 .iter()
