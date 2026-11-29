@@ -430,9 +430,9 @@ impl Realm {
         promise: &ObjectHandle,
         span: Span,
     ) -> Result<(Value, Value), Error> {
-        let cell = self.object_work(span, |objects, _| objects.create(None))?;
-        self.define_builtin_property(&cell, "promise", Value::Object(promise.clone()), true, span)?;
-        self.define_builtin_property(&cell, "alreadyResolved", Value::Boolean(false), true, span)?;
+        let cell = self.object_work(span, |objects, budget| {
+            objects.create_promise_resolving_cell(promise, budget)
+        })?;
         let prototype = self
             .record
             .intrinsics
@@ -462,20 +462,18 @@ impl Realm {
 
     pub(super) fn promise_resolving_function(
         &mut self,
-        cell: ObjectHandle,
+        cell: crate::object::PromiseResolvingCell,
         resolve: bool,
         value: Value,
         span: Span,
     ) -> Result<Value, Error> {
-        let done = self.get_property(&cell, &JsString::from("alreadyResolved"), span)?;
-        if matches!(done, Value::Boolean(true)) {
-            return Ok(Value::Undefined);
-        }
-        // Resolve and reject share this record, including while then is read.
-        self.define_builtin_property(&cell, "alreadyResolved", Value::Boolean(true), true, span)?;
-        let Value::Object(promise) = self.get_property(&cell, &JsString::from("promise"), span)?
+        // CreateResolvingFunctions consumes the shared record before reading a
+        // thenable's then property or enqueuing any reactions.
+        let Some(promise) = self.object_work(span, |objects, budget| {
+            objects.take_promise_to_resolve(&cell, budget)
+        })?
         else {
-            unreachable!("private resolving record")
+            return Ok(Value::Undefined);
         };
         if !resolve {
             self.settle_promise(&promise, false, value, span)?;

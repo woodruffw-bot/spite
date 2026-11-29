@@ -1,6 +1,76 @@
 //! Promise construction, branded resolution and host-scheduled thenables (27.2).
 
-use crate::common::assert_true;
+use crate::common::{assert_true, checkpoint_and_collect, drain_promise_jobs};
+use spite_runtime::{Realm, Value};
+use test_case::test_case;
+
+#[test_case("resolve"; "fulfilled")]
+#[test_case("reject"; "rejected")]
+fn retained_resolvers_release_the_promise_after_first_use(settle: &str) {
+    let mut realm = Realm::default();
+    realm
+        .eval(
+            r#"
+                const state = (() => {
+                    const { promise, resolve, reject } = Promise.withResolvers();
+                    return { promise: new WeakRef(promise), resolve, reject };
+                })();
+            "#,
+        )
+        .unwrap();
+    checkpoint_and_collect(&mut realm);
+    assert_eq!(
+        realm.eval("state.promise.deref() instanceof Promise"),
+        Ok(Value::Boolean(true))
+    );
+
+    realm.eval(&format!("state.{settle}(42)")).unwrap();
+    checkpoint_and_collect(&mut realm);
+    assert_eq!(realm.eval("state.promise.deref()"), Ok(Value::Undefined));
+    assert_eq!(
+        realm.eval("state.resolve(1); state.reject(2)"),
+        Ok(Value::Undefined)
+    );
+}
+
+#[test]
+fn thenable_job_keeps_the_promise_until_the_job_resolves_it() {
+    let mut realm = Realm::default();
+    realm
+        .eval(
+            r#"
+                let jobResolve;
+                const thenable = {
+                    then(resolve) {
+                        jobResolve = resolve;
+                    }
+                };
+                const state = (() => {
+                    const { promise, resolve, reject } = Promise.withResolvers();
+                    const reference = new WeakRef(promise);
+                    resolve(thenable);
+                    return { promise: reference, resolve, reject };
+                })();
+            "#,
+        )
+        .unwrap();
+
+    checkpoint_and_collect(&mut realm);
+    assert_eq!(
+        realm.eval("state.promise.deref() instanceof Promise"),
+        Ok(Value::Boolean(true))
+    );
+    drain_promise_jobs(&mut realm);
+    checkpoint_and_collect(&mut realm);
+    assert_eq!(
+        realm.eval("state.promise.deref() instanceof Promise"),
+        Ok(Value::Boolean(true))
+    );
+
+    realm.eval("jobResolve(42)").unwrap();
+    checkpoint_and_collect(&mut realm);
+    assert_eq!(realm.eval("state.promise.deref()"), Ok(Value::Undefined));
+}
 
 #[test]
 fn constructor_validates_executor_before_prototype_and_invokes_it_synchronously() {

@@ -1,6 +1,6 @@
 //! Heap context for ordinary and exotic internal methods with bounded work.
 
-use super::entry::Entry;
+use super::entry::{Entry, PromiseResolvingCell};
 use super::{
     DataDescriptor, DataProperty, DescriptorKind, OrdinaryObject, PrimitiveData, Property,
     PropertyDescriptor,
@@ -722,14 +722,41 @@ impl Objects {
         Ok(self.heap.insert(Entry::Object(record))?)
     }
 
+    pub(crate) fn create_promise_resolving_cell(
+        &mut self,
+        promise: &Handle,
+        budget: &mut Budget,
+    ) -> Result<PromiseResolvingCell, Error> {
+        budget.charge(1)?;
+        if self.inspect(promise)?.promise_state().is_none() {
+            return Err(Error::WrongKind);
+        }
+        let entry = Entry::PromiseResolvingCell(Some(promise.clone()));
+        Ok(PromiseResolvingCell(self.heap.insert(entry)?))
+    }
+
+    pub(crate) fn take_promise_to_resolve(
+        &mut self,
+        cell: &PromiseResolvingCell,
+        budget: &mut Budget,
+    ) -> Result<Option<Handle>, Error> {
+        budget.charge(1)?;
+        let Entry::PromiseResolvingCell(promise) = self.heap.get_mut(&cell.0)? else {
+            return Err(Error::WrongKind);
+        };
+        Ok(promise.take())
+    }
+
     pub(crate) fn create_promise_resolving_function(
         &mut self,
         prototype: &Handle,
-        cell: &Handle,
+        cell: &PromiseResolvingCell,
         resolve: bool,
     ) -> Result<Handle, Error> {
         self.inspect(prototype)?;
-        self.inspect(cell)?;
+        if !matches!(self.heap.get(&cell.0)?, Entry::PromiseResolvingCell(_)) {
+            return Err(Error::WrongKind);
+        }
         let mut record =
             OrdinaryObject::with_property_limit(Some(prototype.clone()), self.max_properties);
         record.realm = self.active_function_realm()?;
@@ -810,14 +837,14 @@ impl Objects {
     pub fn inspect(&self, object: &Handle) -> Result<&OrdinaryObject, Error> {
         match self.heap.get(object)? {
             Entry::Object(object) => Ok(object),
-            Entry::Environment(_) => Err(Error::WrongKind),
+            Entry::Environment(_) | Entry::PromiseResolvingCell(_) => Err(Error::WrongKind),
         }
     }
 
     pub(super) fn object_mut(&mut self, object: &Handle) -> Result<&mut OrdinaryObject, Error> {
         match self.heap.get_mut(object)? {
             Entry::Object(object) => Ok(object),
-            Entry::Environment(_) => Err(Error::WrongKind),
+            Entry::Environment(_) | Entry::PromiseResolvingCell(_) => Err(Error::WrongKind),
         }
     }
 
@@ -920,7 +947,7 @@ impl Objects {
     pub(crate) fn environment(&self, handle: &EnvironmentHandle) -> Result<&Environment, Error> {
         match self.heap.get(&handle.0)? {
             Entry::Environment(environment) => Ok(environment),
-            Entry::Object(_) => Err(Error::WrongKind),
+            Entry::Object(_) | Entry::PromiseResolvingCell(_) => Err(Error::WrongKind),
         }
     }
 
@@ -930,7 +957,7 @@ impl Objects {
     ) -> Result<&mut Environment, Error> {
         match self.heap.get_mut(&handle.0)? {
             Entry::Environment(environment) => Ok(environment),
-            Entry::Object(_) => Err(Error::WrongKind),
+            Entry::Object(_) | Entry::PromiseResolvingCell(_) => Err(Error::WrongKind),
         }
     }
 

@@ -111,6 +111,8 @@ pub(super) fn symbols(
             })?;
         }
         Entry::Object(object) => object_symbols(object, mode, visit)?,
+        // This cell holds a heap handle only. Its target is traced separately.
+        Entry::PromiseResolvingCell(_) => {}
     }
     Ok(())
 }

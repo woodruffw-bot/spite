@@ -73,6 +73,7 @@ pub(crate) use regexp::{RegExpData, RegExpMatcher, RegExpNamedGroup};
 mod set;
 pub(crate) use set::SetData;
 mod entry;
+pub(crate) use entry::PromiseResolvingCell;
 mod finalization_registry;
 pub(crate) use finalization_registry::{
     FinalizationCleanupCall, FinalizationCleanupCell, FinalizationCleanupJob,
@@ -551,8 +552,8 @@ impl Trace for OrdinaryObject {
             Some(Callable::ClassConstructor(class)) => Some(&class.method.code.environment.0),
             Some(Callable::ProxyRevoker(proxy)) => proxy.as_ref(),
             Some(Callable::PromiseCapabilityExecutor(capability)) => Some(capability),
-            Some(Callable::PromiseResolvingFunction { cell, .. })
-            | Some(Callable::PromiseFinally { cell, .. }) => Some(cell),
+            Some(Callable::PromiseResolvingFunction { cell, .. }) => Some(&cell.0),
+            Some(Callable::PromiseFinally { cell, .. }) => Some(cell),
             Some(Callable::PromiseAggregateElement { state, .. })
             | Some(Callable::AsyncResume { state, .. }) => Some(state),
             Some(Callable::AsyncFromSyncClose(iterator)) => Some(iterator),

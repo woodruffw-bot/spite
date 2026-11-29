@@ -999,7 +999,7 @@ pub(crate) enum Callable {
     ProxyRevoker(Option<ObjectHandle>),
     PromiseCapabilityExecutor(ObjectHandle),
     PromiseResolvingFunction {
-        cell: ObjectHandle,
+        cell: crate::object::PromiseResolvingCell,
         resolve: bool,
     },
     PromiseFinally {
