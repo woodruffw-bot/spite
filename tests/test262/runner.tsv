@@ -42889,3 +42889,6 @@ test/staging/top-level-await/tla-hang-entry.js	-	-	-
 
 # serial
 test/staging/sm/TypedArray/sort_large_countingsort.js	-	-	-
+test/staging/sm/Array/toSpliced-dense.js	-	-	-
+test/staging/sm/TypedArray/element-setting-converts-using-ToNumber.js	-	-	-
+test/staging/sm/TypedArray/set-same-buffer-different-source-target-types.js	-	-	-

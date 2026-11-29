@@ -40,8 +40,8 @@ documents the host's defaults.
 
 [resource-stress.json](resource-stress.json) records unchanged originals that
 reach native limits, including deep constructor chains and intentional infinite
-recursion. Other cases stress allocation through array copies, typed-array
-conversion, repeated Date operations, or very large replacement strings.
+recursion. Other cases stress allocation through repeated Date operations or
+very large replacement strings.
 
 Allocation diagnostics can use an external address-space ceiling, recorded
 separately from runtime defaults. That ceiling is a condition of the

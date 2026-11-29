@@ -10608,7 +10608,6 @@ outside-edition17:explicit-resource-management	test/staging/explicit-resource-ma
 outside-edition17:explicit-resource-management	test/staging/explicit-resource-management/exception-handling.js
 outside-edition17:explicit-resource-management	test/staging/explicit-resource-management/mixed-call-dispose-methods.js
 outside-edition17:explicit-resource-management	test/staging/explicit-resource-management/using-with-null-or-undefined.js
-native-resource-constraint	test/staging/sm/Array/toSpliced-dense.js
 native-resource-constraint	test/staging/sm/Date/dst-offset-caching-1-of-8.js
 native-resource-constraint	test/staging/sm/Date/dst-offset-caching-2-of-8.js
 native-resource-constraint	test/staging/sm/Date/dst-offset-caching-3-of-8.js
@@ -10649,11 +10648,9 @@ optional-annex-b-dependent	test/staging/sm/String/matchAll.js
 native-resource-constraint	test/staging/sm/String/replace-math.js
 unicode-case-version-difference	test/staging/sm/String/string-upper-lower-mapping.js
 optional-legacy-helpers	test/staging/sm/Symbol/toStringTag.js
-native-resource-constraint	test/staging/sm/TypedArray/element-setting-converts-using-ToNumber.js
 optional-legacy-helpers	test/staging/sm/TypedArray/from_surfaces.js
 optional-legacy-helpers	test/staging/sm/TypedArray/has-property-op.js
 optional-legacy-helpers	test/staging/sm/TypedArray/of.js
-native-resource-constraint	test/staging/sm/TypedArray/set-same-buffer-different-source-target-types.js
 optional-legacy-helpers	test/staging/sm/class/methodsPrototype.js
 native-resource-constraint	test/staging/sm/class/superPropChains.js
 optional-legacy-helpers	test/staging/sm/expressions/destructuring-object-__proto__-1.js

@@ -4,27 +4,6 @@
   "note": "Native constraints remain nonpassing. Runtime quotas are opt-in; external diagnostic conditions are recorded separately.",
   "results": [
     {
-      "path": "test/staging/sm/Array/toSpliced-dense.js",
-      "git_blob": "99c50d44a1d7a40affdd52a817560bd30361e3c5",
-      "sha256": "adcfcff31d63244b4ac6d2686963cce22008502fdf16c28c602888529fa2c52a",
-      "runner": "defaults",
-      "external_supervisor": "5 GiB address-space and 240-second process deadline",
-      "outcomes": [
-        {
-          "mode": "Script",
-          "category": "limit",
-          "stage": "Runtime",
-          "message": "Limit at 2463..2644: heap storage capacity exceeded"
-        },
-        {
-          "mode": "StrictScript",
-          "category": "limit",
-          "stage": "Runtime",
-          "message": "Limit at 1745..1782: heap storage capacity exceeded"
-        }
-      ]
-    },
-    {
       "path": "test/staging/sm/Date/dst-offset-caching-1-of-8.js",
       "git_blob": "1115e8e5f63e55ab7c48d24ed0c6fa105abab164",
       "sha256": "1aade89cbf92b7a397fb89854e161ce2bcc503bddd51ae2566084864ef04ea34",
@@ -210,48 +189,6 @@
           "category": "limit",
           "stage": "Runtime",
           "message": "Limit at 440..463: replacement output exceeds host or platform capacity"
-        }
-      ]
-    },
-    {
-      "path": "test/staging/sm/TypedArray/element-setting-converts-using-ToNumber.js",
-      "git_blob": "f45b991438d11e4128f3050c6eec1c89aec3bf0e",
-      "sha256": "1bb75510e4f0f6adbc7c798cfb82c2a326b75793b4fb2602bdc536e341e3feca",
-      "runner": "defaults",
-      "external_supervisor": "5 GiB address-space and 240-second process deadline",
-      "outcomes": [
-        {
-          "mode": "Script",
-          "category": "limit",
-          "stage": "Runtime",
-          "message": "Limit at 1784..1805: heap storage capacity exceeded"
-        },
-        {
-          "mode": "StrictScript",
-          "category": "limit",
-          "stage": "Runtime",
-          "message": "Limit at 1784..1805: heap storage capacity exceeded"
-        }
-      ]
-    },
-    {
-      "path": "test/staging/sm/TypedArray/set-same-buffer-different-source-target-types.js",
-      "git_blob": "c95e227abf01a7705f00a7d51da6e665ede3575c",
-      "sha256": "5e01f8a99df18421a30e767fd60cb6a13bebae51235fe65be13141aff816f0b6",
-      "runner": "defaults",
-      "external_supervisor": "5 GiB address-space and 240-second process deadline",
-      "outcomes": [
-        {
-          "mode": "Script",
-          "category": "limit",
-          "stage": "Runtime",
-          "message": "Limit at 1745..1782: heap storage capacity exceeded"
-        },
-        {
-          "mode": "StrictScript",
-          "category": "limit",
-          "stage": "Runtime",
-          "message": "Limit at 1745..1782: heap storage capacity exceeded"
         }
       ]
     },
