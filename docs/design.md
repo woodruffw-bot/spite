@@ -106,6 +106,7 @@ Heap slots use numbered pages. Growth can allocate a new page or extend the
 last page without moving every existing slot. Handle validation and slot reuse
 use the same global slot numbers across pages. A free slot stores the next link
 in the free list, so removing values and sweeping do not allocate bookkeeping.
+Both collectors store one mark bit per slot while planning the sweep.
 
 Collection and kept-object checkpoints run only while execution is idle.
 Finalization callbacks run as separate host jobs after tracing has queued them.

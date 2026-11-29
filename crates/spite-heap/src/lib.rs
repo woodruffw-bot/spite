@@ -10,6 +10,8 @@ use std::hash::{Hash, Hasher};
 use std::num::NonZeroUsize;
 use std::rc::Rc;
 
+mod marks;
+use marks::Marks;
 mod slots;
 use slots::SlotTable;
 mod sweep;
@@ -310,11 +312,7 @@ impl<T: Trace> Heap<T> {
             &mut remaining,
             self.slots.len().checked_mul(2).ok_or(Error::Limit)?,
         )?;
-        let mut marked = Vec::new();
-        marked
-            .try_reserve_exact(self.slots.len())
-            .map_err(|_| Error::Capacity)?;
-        marked.resize(self.slots.len(), false);
+        let mut marked = Marks::new(self.slots.len())?;
         let mut pending = Vec::new();
         // Index waiting values by key slot. Each ephemeron is inspected and
         // activated at most once, including reverse-ordered chains. Neither a
@@ -365,7 +363,7 @@ impl<T: Trace> Heap<T> {
                     .map_err(|_| Error::Capacity)?;
                 key_generations.insert(key_index, key.generation);
                 if let Some(edge) = edge {
-                    if marked[key_index] {
+                    if marked.contains(key_index) {
                         charge(&mut remaining, 1)?;
                         self.mark(edge, &mut marked, &mut pending)?;
                     } else {
@@ -385,12 +383,12 @@ impl<T: Trace> Heap<T> {
             value.retain_ephemerons(|key| {
                 Rc::ptr_eq(&self.owner, &key.owner)
                     && key_generations.get(&key.slot) == Some(&key.generation)
-                    && marked[key.slot]
+                    && marked.contains(key.slot)
             });
         }
         let before = self.live;
-        for (index, reached) in marked.into_iter().enumerate() {
-            if !reached && self.slots[index].value().is_some() {
+        for index in 0..marked.len() {
+            if !marked.contains(index) && self.slots[index].value().is_some() {
                 drop(self.take(index));
             }
         }
@@ -404,13 +402,13 @@ impl<T: Trace> Heap<T> {
     fn mark(
         &self,
         handle: &Handle,
-        marked: &mut [bool],
+        marked: &mut Marks,
         pending: &mut Vec<usize>,
     ) -> Result<(), Error> {
         let index = self.index(handle)?;
-        if !marked[index] {
+        if !marked.contains(index) {
             pending.try_reserve(1).map_err(|_| Error::Capacity)?;
-            marked[index] = true;
+            marked.insert(index);
             pending.push(index);
         }
         Ok(())

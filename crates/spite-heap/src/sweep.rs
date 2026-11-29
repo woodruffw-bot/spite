@@ -1,6 +1,6 @@
 //! Prepared sweep support without tracing callbacks for a closed collector.
 
-use super::{Collection, Error, Handle, Heap};
+use super::{Collection, Error, Handle, Heap, Marks};
 
 /// An exclusively borrowed heap with reserved sweep capacity and mutable marks.
 ///
@@ -11,7 +11,7 @@ use super::{Collection, Error, Handle, Heap};
 #[doc(hidden)]
 pub struct SweepSession<'heap, T> {
     heap: &'heap mut Heap<T>,
-    marked: Vec<bool>,
+    marked: Marks,
 }
 
 impl<T> Heap<T> {
@@ -21,11 +21,7 @@ impl<T> Heap<T> {
     /// late-mark retries, and the final sweep links free slots in place.
     #[doc(hidden)]
     pub fn prepare_sweep(&mut self) -> Result<SweepSession<'_, T>, Error> {
-        let mut marked = Vec::new();
-        marked
-            .try_reserve_exact(self.slots.len())
-            .map_err(|_| Error::Capacity)?;
-        marked.resize(self.slots.len(), false);
+        let marked = Marks::new(self.slots.len())?;
         Ok(SweepSession { heap: self, marked })
     }
 }
@@ -61,14 +57,12 @@ impl<T> SweepSession<'_, T> {
         if self.entry(index).is_none() {
             return Err(Error::CollectionState);
         }
-        let previous = self.marked[index];
-        self.marked[index] = true;
-        Ok(!previous)
+        Ok(self.marked.insert(index))
     }
 
     /// Returns whether a slot is currently marked; invalid indices are false.
     pub fn is_marked(&self, index: usize) -> bool {
-        self.marked.get(index).copied().unwrap_or(false)
+        self.marked.contains(index)
     }
 
     /// Applies the final mask without collection allocation, errors or tracing.
@@ -77,8 +71,8 @@ impl<T> SweepSession<'_, T> {
     /// Symbol gate before consuming the session. No Trace method is called.
     pub fn finish(self, work_used: usize) -> Collection {
         let before = self.heap.live;
-        for (index, reached) in self.marked.iter().copied().enumerate() {
-            if !reached && self.heap.slots[index].value().is_some() {
+        for index in 0..self.marked.len() {
+            if !self.marked.contains(index) && self.heap.slots[index].value().is_some() {
                 drop(self.heap.take(index));
             }
         }
