@@ -18,6 +18,7 @@ pub(crate) struct ScriptFunction {
     pub body: ArrowBody,
     pub source: FunctionSource,
     pub strict: bool,
+    pub may_observe_arguments: bool,
 }
 
 impl Realm {
@@ -44,6 +45,7 @@ impl Realm {
             body: body.clone(),
             source: source.clone(),
             strict: self.strict || matches!(body, ArrowBody::Block(body) if body.is_strict()),
+            may_observe_arguments: false,
         };
         let function =
             self.object_work(span, |objects, _| objects.create_arrow(&prototype, arrow))?;

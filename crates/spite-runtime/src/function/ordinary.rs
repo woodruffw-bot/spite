@@ -6,7 +6,8 @@ use crate::object::DataDescriptor;
 use crate::{BindingState, Error, ObjectHandle, Realm, Value};
 use spite_core::{JsString, Span};
 use spite_parser::ast::{
-    ArrowBody, BindingPattern, BindingPatternKind, Function, FunctionBody, Parameter,
+    ArrowBody, BindingPattern, BindingPatternKind, Function, FunctionBody, FunctionSource,
+    Parameter,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -28,6 +29,15 @@ struct OrdinaryCallContext {
 }
 
 impl Realm {
+    pub(super) fn source_may_observe_arguments(&self, source: &FunctionSource) -> bool {
+        // An escaped identifier may hide its decoded spelling. Keep the
+        // conservative path for escapes, direct eval, and lossless UTF-16.
+        self.limits.max_steps.is_some()
+            || source.as_str().is_none_or(|source| {
+                source.contains('\\') || source.contains("arguments") || source.contains("eval")
+            })
+    }
+
     pub(super) fn call_ordinary(
         &mut self,
         code: ScriptFunction,
@@ -121,13 +131,15 @@ impl Realm {
                 .into_iter()
                 .any(|(name, _)| name == "arguments"),
         };
-        let parameter_arguments = code
-            .parameters
-            .iter()
-            .any(|parameter| binds_arguments(&parameter.binding().pattern));
         // 10.2.11: body lexical/function names suppress arguments when parameters
         // have no expressions; a parameter named arguments always suppresses it.
-        let arguments_needed = !parameter_arguments
+        // When the source cannot reference the implicit binding, its creation
+        // has no observable effect. Direct eval can still observe the binding.
+        let arguments_needed = code.may_observe_arguments
+            && !code
+                .parameters
+                .iter()
+                .any(|parameter| binds_arguments(&parameter.binding().pattern))
             && (has_parameter_expressions
                 || !body
                     .statements()
@@ -365,6 +377,7 @@ impl Realm {
             body: ArrowBody::Block(syntax.body.clone()),
             source: syntax.source.clone(),
             strict,
+            may_observe_arguments: self.source_may_observe_arguments(&syntax.source),
         };
         let function = self.object_work(span, |objects, _| {
             objects.create_ordinary_function(prototype, code)

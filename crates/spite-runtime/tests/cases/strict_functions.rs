@@ -303,7 +303,15 @@ fn abrupt_calls_restore_caller_state_and_host_limits_skip_finalizers() {
         ..Limits::default()
     });
     realm
-        .eval("let flag=0;function f(){'use strict';flag=9;}")
+        .eval(
+            r#"
+                let flag = 0;
+                function f() {
+                    'use strict';
+                    flag = arguments.length;
+                }
+            "#,
+        )
         .unwrap();
     // 63 indexed arguments plus length and callee exceed the object capacity.
     let arguments = (0..63)

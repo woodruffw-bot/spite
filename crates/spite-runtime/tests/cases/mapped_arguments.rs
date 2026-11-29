@@ -14,6 +14,52 @@ fn number(source: &str, expected: f64) {
 }
 
 #[test]
+fn unreferenced_implicit_arguments_need_no_heap_object() {
+    fn reclaimed(body: &str) -> usize {
+        let mut realm = Realm::default();
+        realm
+            .eval(&format!("function f(value) {{ return {body}; }}"))
+            .unwrap();
+        realm.collect(usize::MAX).unwrap();
+        assert_eq!(realm.eval("f(42)"), Ok(Value::Number(42.0)));
+        realm.collect(usize::MAX).unwrap().reclaimed
+    }
+
+    assert_eq!(reclaimed("value") + 1, reclaimed("arguments[0]"));
+}
+
+#[test]
+fn direct_eval_and_escaped_identifiers_keep_the_implicit_arguments_binding() {
+    number(
+        r#"
+            function read(value) {
+                return eval('argu' + 'ments[0]');
+            }
+            read(42);
+        "#,
+        42.0,
+    );
+    number(
+        r#"
+            function read(value) {
+                return argum\u0065nts[0];
+            }
+            read(42);
+        "#,
+        42.0,
+    );
+    number(
+        r#"
+            function read(value) {
+                return e\u0076al('argu' + 'ments[0]');
+            }
+            read(42);
+        "#,
+        42.0,
+    );
+}
+
+#[test]
 fn mapped_indices_and_parameters_share_values_until_deletion() {
     number("function f(a){a=7;return arguments[0];}f.call({},1)", 7.0);
     number("function f(a){arguments[0]=7;return a;}f.call({},1)", 7.0);

@@ -374,6 +374,7 @@ impl Realm {
                         body: spite_parser::ast::ArrowBody::Block(body.clone()),
                         source: syntax.source.clone(),
                         strict: true,
+                        may_observe_arguments: self.source_may_observe_arguments(&syntax.source),
                     },
                     home_object: state.function.clone(),
                     span,

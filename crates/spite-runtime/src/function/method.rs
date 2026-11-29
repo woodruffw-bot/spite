@@ -43,6 +43,7 @@ impl Realm {
                 body: ArrowBody::Block(syntax.body.clone()),
                 source: syntax.source.clone(),
                 strict: self.strict || syntax.body.is_strict(),
+                may_observe_arguments: self.source_may_observe_arguments(&syntax.source),
             },
             home_object: home_object.clone(),
         };

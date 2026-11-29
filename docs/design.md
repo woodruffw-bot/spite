@@ -80,6 +80,11 @@ native frame before executing the body. The saved call context restores the
 caller's scopes, variable environment, strictness, and module on completion or
 failure.
 
+Call setup can omit the implicit `arguments` binding when the retained function
+source has no possible reference to it. An occurrence of `arguments` or `eval`,
+an escape, a lone surrogate, or an explicit execution work limit keeps the
+standard instantiation path.
+
 Completion records distinguish empty values, `undefined`, normal results, and
 abrupt control transfers. Statement lists, loops, and `finally` clauses apply the
 specification's completion rules. Host failures leave evaluation directly rather
