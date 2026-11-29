@@ -88,8 +88,10 @@ failure, not a catchable JavaScript exception.
 Native resources remain finite even with no quotas selected:
 
 - Hosts must provide a native thread stack of at least 2 MiB.
-- Calls and construction share a guard of 32 active frames. Deep recursion can
-  reach this guard with all quotas disabled.
+- Calls and construction share a native stack budget of 32 frames. Direct
+  evaluation of resumable statements and expressions reserves three additional
+  frames while it can re-enter the interpreter. Deep recursion can reach this
+  guard with all quotas disabled.
 - Recursive grammar, expression trees, and templates have separate parser stack
   guards. Flat expression chains and selected graph operations are iterative.
 - Platform capacity checks and allocation failures can stop execution.

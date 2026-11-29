@@ -48,6 +48,8 @@ pub(super) enum SourceResume {
 
 enum Step {
     Continue,
+    Delegate,
+    ResumeExpression(Value),
     Complete(Completion),
     Finish(Completion),
     Await(Value, AsyncAwaitAction, Span),
@@ -58,6 +60,10 @@ enum FrameStep {
     Continue,
     Complete(Result<Completion, Error>),
 }
+
+// Direct statement and expression evaluation can retain more native stack
+// across re-entry from a resumable body than an ordinary source call.
+const RESUMABLE_CALL_FRAMES: usize = 3;
 
 fn new_execution_data(
     body: ArrowBody,
@@ -271,6 +277,17 @@ impl Realm {
         self.drive_async_execution(data, Some(state), Some(resumed), 1)
     }
 
+    fn with_resumable_frames<T>(
+        &mut self,
+        span: Span,
+        execute: impl FnOnce(&mut Self) -> Result<T, Error>,
+    ) -> Result<T, Error> {
+        self.reserve_call_frames(RESUMABLE_CALL_FRAMES, span)?;
+        let result = execute(self);
+        self.call_depth -= RESUMABLE_CALL_FRAMES;
+        result
+    }
+
     fn drive_async_execution(
         &mut self,
         mut data: AsyncExecutionData,
@@ -297,16 +314,34 @@ impl Realm {
                 })),
                 SourceResume::Value(value) => {
                     let action = data.pending;
-                    self.complete_async_value(&mut data, action, value)
+                    self.with_resumable_frames(data.span, |realm| {
+                        realm.complete_async_value(&mut data, action, value)
+                    })
                 }
             }
         });
         loop {
-            let step = next_step
-                .take()
-                .unwrap_or_else(|| self.async_execution_step(&mut data));
+            let step = next_step.take().unwrap_or_else(|| {
+                self.with_resumable_frames(data.span, |realm| realm.async_execution_step(&mut data))
+            });
             let completion = match step {
                 Ok(Step::Continue) => continue,
+                Ok(Step::Delegate) => {
+                    // Drive the delegated iterator after the expression frame
+                    // has returned, so yield* chains retain only the driver.
+                    next_step =
+                        Some(self.resume_yield_delegation(
+                            &mut data,
+                            SourceResume::Value(Value::Undefined),
+                        ));
+                    continue;
+                }
+                Ok(Step::ResumeExpression(value)) => {
+                    next_step = Some(self.with_resumable_frames(data.span, |realm| {
+                        realm.resume_async_expression(&mut data, Some(value))
+                    }));
+                    continue;
+                }
                 Ok(Step::Finish(completion)) => {
                     return self.finish_async_execution(data, Ok(completion), base);
                 }

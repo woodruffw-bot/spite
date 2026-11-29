@@ -6,7 +6,7 @@ and strengthening the evidence for observable language behavior.
 
 ## Reduce native execution constraints
 
-Calls and construction currently share a 32-frame native-stack guard. Moving
+Calls and construction currently share a 32-frame native-stack budget. Moving
 more execution state into explicit interpreter frames would allow deeper
 JavaScript execution without depending on the host thread's stack size. Such a
 change must preserve completions, exception ownership, suspension, tail calls,

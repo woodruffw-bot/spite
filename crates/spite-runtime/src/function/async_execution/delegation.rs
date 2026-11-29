@@ -127,7 +127,7 @@ impl Realm {
                     target: None,
                 }));
             }
-            return self.resume_async_expression(data, Some(value));
+            return Ok(Step::ResumeExpression(value));
         }
         data.expression
             .as_mut()

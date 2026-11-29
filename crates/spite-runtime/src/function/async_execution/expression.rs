@@ -980,10 +980,7 @@ impl Realm {
                         span,
                     });
                     data.expression = Some(state);
-                    return self.resume_yield_delegation(
-                        data,
-                        super::SourceResume::Value(Value::Undefined),
-                    );
+                    return Ok(Step::Delegate);
                 }
                 ExprTask::Yield(span) => {
                     let value = state.current.take().expect("yield operand");

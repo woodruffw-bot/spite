@@ -1555,15 +1555,19 @@ impl Realm {
     }
 
     pub(super) fn enter_call(&mut self, span: Span) -> Result<(), Error> {
+        self.reserve_call_frames(1, span)
+    }
+
+    fn reserve_call_frames(&mut self, count: usize, span: Span) -> Result<(), Error> {
         // Calls and construction share a bound. Bound/call/apply tail transfers
         // stay iterative; user code and getter/coercion re-entry grow the stack.
-        if self.call_depth >= 32 {
+        if count > 32usize.saturating_sub(self.call_depth) {
             return Err(Error::Limit {
                 span,
                 message: "call nesting limit exceeded".into(),
             });
         }
-        self.call_depth += 1;
+        self.call_depth += count;
         Ok(())
     }
 

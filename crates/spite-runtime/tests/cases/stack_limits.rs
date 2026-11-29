@@ -125,3 +125,76 @@ fn nested_structural_callbacks_fit_a_two_mebibyte_stack() {
         .join()
         .unwrap();
 }
+
+#[test]
+fn recursively_entered_resumable_bodies_fit_a_two_mebibyte_stack() {
+    std::thread::Builder::new()
+        .stack_size(2 * 1024 * 1024)
+        .spawn(|| {
+            for (declaration, deep_call, shallow_call, expected) in [
+                (
+                    "function* f(n){yield n?f(n-1).next().value+1:1;}",
+                    "f(40).next()",
+                    "result=f(5).next().value",
+                    6.0,
+                ),
+                (
+                    "function* f(n){if(n)yield* f(n-1);else yield 1;}",
+                    "f(40).next()",
+                    "result=f(20).next().value",
+                    1.0,
+                ),
+                (
+                    "async function f(n){return n?1+await f(n-1):1;}",
+                    "f(40)",
+                    "f(5).then(value=>{result=value;})",
+                    6.0,
+                ),
+                (
+                    "async function f(n){return n?f(n-1):1;}",
+                    "f(40)",
+                    "f(5).then(value=>{result=value;})",
+                    1.0,
+                ),
+                (
+                    "const f=async(n)=>n?await f(n-1):1;",
+                    "f(40)",
+                    "f(5).then(value=>{result=value;})",
+                    1.0,
+                ),
+                (
+                    "async function f(n){return n?1+await f(n-1,n?true:await 0):1;}",
+                    "f(40)",
+                    "f(5).then(value=>{result=value;})",
+                    6.0,
+                ),
+                (
+                    "async function f(n){if(n)await {get then(){f(n-1);}};return 1;}",
+                    "f(40)",
+                    "f(5).then(value=>{result=value;})",
+                    1.0,
+                ),
+                (
+                    "async function* f(n){yield n?(await f(n-1).next()).value+1:1;}",
+                    "f(40).next()",
+                    "f(5).next().then(({value})=>{result=value;})",
+                    6.0,
+                ),
+            ] {
+                let mut realm = Realm::default();
+                realm.eval("let result=0;").unwrap();
+                realm.eval(declaration).unwrap();
+                assert!(matches!(
+                    realm.eval(&format!("try{{{deep_call}}}catch{{result=-1;}}")),
+                    Err(Error::Limit { .. })
+                ));
+                assert_eq!(realm.eval("result"), Ok(Value::Number(0.0)));
+                realm.eval(shallow_call).unwrap();
+                crate::common::drain_promise_jobs(&mut realm);
+                assert_eq!(realm.eval("result"), Ok(Value::Number(expected)));
+            }
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+}
