@@ -4,7 +4,7 @@ use crate::{Error, ExceptionKind, Realm, Value};
 use spite_core::{JsString, Span};
 
 const RESERVED: &str = ";/?:@&=+$,#";
-const HEX: &[u8; 16] = b"0123456789ABCDEF";
+pub(super) const HEX: &[u8; 16] = b"0123456789ABCDEF";
 
 impl Realm {
     pub(crate) fn decode_uri(
@@ -157,7 +157,7 @@ fn parse_octet(escape: &[u16], span: Span) -> Result<u8, Error> {
     Ok((high << 4) | low)
 }
 
-fn hex_digit(unit: u16) -> Option<u8> {
+pub(super) fn hex_digit(unit: u16) -> Option<u8> {
     match unit {
         0x30..=0x39 => Some((unit - 0x30) as u8),
         0x41..=0x46 => Some((unit - 0x41 + 10) as u8),

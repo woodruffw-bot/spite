@@ -6,6 +6,10 @@ rust-version.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+default = ["annex_b"]
+annex_b = []
+
 [dependencies]
 spite-source.workspace = true
 spite-unicode.workspace = true

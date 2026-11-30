@@ -71,6 +71,8 @@ mod template;
 mod test262_host;
 pub(crate) use host_gc::GcRequest;
 pub(crate) use test262_host::AgentContext;
+#[cfg(feature = "annex_b")]
+mod annex_b;
 mod typed_array;
 mod typed_array_copy;
 mod typed_array_intrinsics;
@@ -111,6 +113,8 @@ pub(crate) enum Builtin {
     GeneratorReturn,
     GeneratorThrow,
     Eval,
+    #[cfg(feature = "annex_b")]
+    AnnexBGlobal(annex_b::Global),
     EncodeUri,
     EncodeUriComponent,
     DecodeUri,
@@ -732,6 +736,8 @@ impl Builtin {
             Self::JsonRaw => "rawJSON",
             Self::JsonIsRaw => "isRawJSON",
             Self::JsonStringify => "stringify",
+            #[cfg(feature = "annex_b")]
+            Self::AnnexBGlobal(method) => method.name(),
             Self::EncodeUri => "encodeURI",
             Self::EncodeUriComponent => "encodeURIComponent",
             Self::DecodeUri => "decodeURI",
@@ -750,6 +756,8 @@ impl Builtin {
             Self::UnavailableHost(_) => 0.0,
             Self::GlobalMetadataConstructor(constructor) => constructor.length(),
             Self::GlobalMetadataMember(member) => member.length(),
+            #[cfg(feature = "annex_b")]
+            Self::AnnexBGlobal(_) => 1.0,
             Self::Date | Self::DateUtc => 7.0,
             Self::DateNow => 0.0,
             Self::DateParse => 1.0,
@@ -1061,6 +1069,8 @@ pub(super) struct Intrinsics {
     pub eval: ObjectHandle,
     pub is_finite: ObjectHandle,
     pub is_nan: ObjectHandle,
+    #[cfg(feature = "annex_b")]
+    annex_b_globals: [ObjectHandle; 2],
     pub encode_uri: ObjectHandle,
     pub encode_uri_component: ObjectHandle,
     pub decode_uri: ObjectHandle,
@@ -1106,6 +1116,10 @@ pub(super) struct Intrinsics {
 
 impl Intrinsics {
     pub fn roots(&self) -> impl Iterator<Item = &ObjectHandle> {
+        #[cfg(feature = "annex_b")]
+        let annex_b_globals = &self.annex_b_globals[..];
+        #[cfg(not(feature = "annex_b"))]
+        let annex_b_globals = &[];
         [
             &self.eval,
             &self.is_finite,
@@ -1127,6 +1141,7 @@ impl Intrinsics {
             &self.function_to_string,
         ]
         .into_iter()
+        .chain(annex_b_globals)
         .chain(self.async_function.roots())
         .chain(self.generator.roots())
         .chain(self.async_generator.roots())
@@ -1306,6 +1321,8 @@ impl Realm {
         let eval = self.new_builtin(&function_prototype, Builtin::Eval, span)?;
         let is_finite = self.new_builtin(&function_prototype, Builtin::IsFinite, span)?;
         let is_nan = self.new_builtin(&function_prototype, Builtin::IsNaN, span)?;
+        #[cfg(feature = "annex_b")]
+        let annex_b_globals = self.annex_b_global_intrinsics(&function_prototype, span)?;
         let encode_uri = self.new_builtin(&function_prototype, Builtin::EncodeUri, span)?;
         let encode_uri_component =
             self.new_builtin(&function_prototype, Builtin::EncodeUriComponent, span)?;
@@ -1384,6 +1401,8 @@ impl Realm {
             eval,
             is_finite,
             is_nan,
+            #[cfg(feature = "annex_b")]
+            annex_b_globals,
             encode_uri,
             encode_uri_component,
             decode_uri,

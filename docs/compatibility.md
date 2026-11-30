@@ -8,7 +8,7 @@ are outside that scope. [ECMA-262](https://262.ecma-international.org/17.0/) · 
 
 | Feature | Choice |
 | --- | --- |
-| Annex B browser extensions | Disabled |
+| Annex B extensions | Default `annex_b` Cargo feature. Currently provides `escape` and `unescape`. |
 | `Object.prototype.__proto__` accessor and legacy accessor helpers | Disabled |
 | Optional function `caller` and `arguments` reflection | Disabled |
 | `WeakRef.prototype.constructor` | Enabled |
@@ -16,6 +16,9 @@ are outside that scope. [ECMA-262](https://262.ecma-international.org/17.0/) · 
 Object-literal prototype initializers, the required throwing function
 accessors, and legacy numeric literals and string escapes in non-strict code are
 part of the core language.
+
+Use `default-features = false` on the `spite` dependency to select the core
+language. Build the CLI with `cargo build --release -p spite --no-default-features`.
 
 ## Host behavior
 

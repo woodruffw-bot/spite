@@ -200,6 +200,10 @@ impl Realm {
                 arguments.next().unwrap_or(Value::Undefined),
                 span,
             ),
+            #[cfg(feature = "annex_b")]
+            Builtin::AnnexBGlobal(method) => {
+                self.annex_b_global(method, arguments.next().unwrap_or(Value::Undefined), span)
+            }
             Builtin::DecodeUri | Builtin::DecodeUriComponent => self.decode_uri(
                 arguments.next().unwrap_or(Value::Undefined),
                 matches!(builtin, Builtin::DecodeUriComponent),

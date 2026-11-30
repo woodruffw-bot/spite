@@ -137,6 +137,8 @@ impl Realm {
         for (name, function) in global_functions {
             self.define_builtin_property(&object, name, Value::Object(function), true, span)?;
         }
+        #[cfg(feature = "annex_b")]
+        self.define_annex_b_globals(&object, span)?;
         let errors: Vec<_> = self
             .record
             .intrinsics
