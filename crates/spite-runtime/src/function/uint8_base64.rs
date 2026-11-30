@@ -369,6 +369,7 @@ impl Realm {
             .and_then(|length| usize::try_from(length).ok())
             .ok_or_else(|| Self::uint8_base64_capacity(span))?;
         if self
+            .agent
             .limits
             .max_string_units
             .is_some_and(|limit| length > limit)
@@ -587,7 +588,7 @@ mod tests {
         let target = realm.eval("target").unwrap();
         let options = realm.eval("options").unwrap();
         loop {
-            match realm.objects.create(None) {
+            match realm.agent.objects.create(None) {
                 Ok(_) => {}
                 Err(object::Error::Heap(spite_heap::Error::Capacity)) => break,
                 other => panic!("unexpected heap-fill result: {other:?}"),
@@ -644,7 +645,7 @@ mod tests {
         let mut realm = Realm::default();
         assert_eq!(realm.eval("let a=new Uint8Array(7),flag=0;a[0]=7;a[6]=9;Uint8Array.fromBase64('AAEC').toBase64()==='AAEC'"),Ok(Value::Boolean(true)));
         // Enable the output-focused quota after constructing the fixture.
-        realm.limits.max_string_units = Some(8);
+        realm.agent.limits.max_string_units = Some(8);
         assert!(matches!(
             realm.eval("try{a.toBase64();}catch{flag=1;}finally{flag=2;}"),
             Err(Error::Limit { .. })

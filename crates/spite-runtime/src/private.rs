@@ -58,6 +58,7 @@ impl Realm {
         while let Some(environment) = next {
             self.object_work(span, |_, budget| budget.charge(name.len() + 1))?;
             let record = self
+                .agent
                 .objects
                 .environment(&environment)
                 .expect("active environment");

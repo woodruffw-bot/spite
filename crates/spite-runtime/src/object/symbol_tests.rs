@@ -295,6 +295,7 @@ fn symbol_zero_does_not_alias_or_detach_a_mapped_argument() {
     };
     let key = symbol("0");
     realm
+        .agent
         .objects
         .define(
             &arguments,
@@ -312,6 +313,7 @@ fn symbol_zero_does_not_alias_or_detach_a_mapped_argument() {
     );
     assert_eq!(
         realm
+            .agent
             .objects
             .get(&arguments, &key, &mut Budget::new(1000))
             .unwrap(),
@@ -319,6 +321,7 @@ fn symbol_zero_does_not_alias_or_detach_a_mapped_argument() {
     );
     assert!(
         realm
+            .agent
             .objects
             .delete(&arguments, &key, &mut Budget::new(1000))
             .unwrap()
@@ -461,6 +464,7 @@ fn realm_enumeration_preserves_host_supplied_symbol_keys() {
     };
     let key = symbol("x");
     realm
+        .agent
         .objects
         .define(
             &object,

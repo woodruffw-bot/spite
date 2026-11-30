@@ -171,6 +171,7 @@ impl Realm {
         execute: impl FnOnce(&mut Self) -> Result<T, Error>,
     ) -> Result<T, Error> {
         let environment = self
+            .agent
             .objects
             .environment(&root)
             .map_err(Error::InvalidObject)?;
@@ -286,7 +287,7 @@ impl Realm {
     ) -> Result<T, Error> {
         self.reserve_call_frames(RESUMABLE_CALL_FRAMES, span)?;
         let result = execute(self);
-        self.call_depth -= RESUMABLE_CALL_FRAMES;
+        self.agent.call_depth -= RESUMABLE_CALL_FRAMES;
         result
     }
 
@@ -395,6 +396,7 @@ impl Realm {
                         Ok(()) => return Ok(AsyncBodyOutcome::Suspended),
                         Err(error) => {
                             let mut restored = self
+                                .agent
                                 .objects
                                 .take_async_execution(&handle)
                                 .map_err(Error::InvalidObject)?
@@ -680,7 +682,8 @@ impl Realm {
         // Registration prepaid resource release. Host aborts clear captures even
         // at budget zero and never invoke JavaScript cleanup.
         for environment in &self.execution.scopes[base..] {
-            self.objects
+            self.agent
+                .objects
                 .take_environment_disposable_resources(environment)
                 .expect("active async scope");
         }
@@ -722,6 +725,7 @@ impl Realm {
         span: Span,
     ) -> Result<Value, Error> {
         let Some(mut data) = self
+            .agent
             .objects
             .take_async_execution(&state)
             .map_err(Error::InvalidObject)?
@@ -731,6 +735,7 @@ impl Realm {
         };
         if let Some(record) = data.function.module_record()
             && self
+                .agent
                 .objects
                 .module_execution(record)
                 .map_err(Error::InvalidObject)?
@@ -744,7 +749,8 @@ impl Realm {
                 .expect("suspended source context")
                 .scopes[1..]
             {
-                self.objects
+                self.agent
+                    .objects
                     .take_environment_disposable_resources(environment)
                     .map_err(Error::InvalidObject)?;
             }

@@ -8,6 +8,7 @@ fn getter(realm: &mut Realm, object: &ObjectHandle, name: &str, source: &str) {
     };
     assert!(
         realm
+            .agent
             .objects
             .define(
                 object,
@@ -154,6 +155,7 @@ fn error_data_survives_prototype_replacement_and_is_not_inherited() {
     };
     assert!(
         realm
+            .agent
             .objects
             .set_prototype(&object, None, &mut Budget::new(1_000))
             .unwrap()
@@ -167,7 +169,7 @@ fn message_output_and_allocation_limits_remain_host_aborts() {
     realm
         .eval("let flag=0;let e=Error('abc');let stringify=Error.prototype.toString;")
         .unwrap();
-    realm.limits.max_string_units = Some(4);
+    realm.agent.limits.max_string_units = Some(4);
     for source in ["Error(123456n)", "stringify.call(e)"] {
         assert!(matches!(
             realm.eval(&format!(
@@ -210,7 +212,7 @@ fn materializing_a_builtin_exception_can_abort_without_entering_pending_handlers
 
     let mut realm = Realm::default();
     realm.eval("let flag=0").unwrap();
-    realm.limits.max_string_units = Some(16);
+    realm.agent.limits.max_string_units = Some(16);
     assert!(matches!(
         realm.eval("try{+1n;}catch(e){flag=1;}finally{flag=2;}"),
         Err(Error::Limit { .. })
@@ -257,7 +259,7 @@ fn host_property_reads_run_inherited_getters_with_bounded_work_and_restore_state
         "x",
         "(function(){try{while(true){}}finally{flag=2;}})",
     );
-    realm.limits.max_steps = Some(1_000);
+    realm.agent.limits.max_steps = Some(1_000);
     assert!(matches!(
         realm.read_property(&child, &JsString::from("x")),
         Err(Error::Limit { .. })

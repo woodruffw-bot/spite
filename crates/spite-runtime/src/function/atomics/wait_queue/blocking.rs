@@ -31,7 +31,7 @@ impl Realm {
         span: Span,
     ) -> Result<Value, Error> {
         self.object_work(span, |_, budget| budget.charge(1))?;
-        let waits = self.atomic_waits.get_or_insert_default();
+        let waits = self.agent.atomic_waits.get_or_insert_default();
         let id = waits.next_id;
         waits.next_id = id.checked_add(1).ok_or_else(|| Error::Limit {
             span,
@@ -94,6 +94,7 @@ mod tests {
             panic!("buffer")
         };
         let backing = realm
+            .agent
             .objects
             .inspect(&buffer)
             .unwrap()

@@ -70,7 +70,7 @@ mod tests {
             }]
             .into();
             assert_eq!(
-                realm.objects.set_class_fields(
+                realm.agent.objects.set_class_fields(
                     &constructor,
                     fields,
                     &mut Budget::with_work_limit(None)
@@ -81,7 +81,7 @@ mod tests {
         }
         let plain = object(realm.eval("({})").unwrap());
         assert_eq!(
-            realm.objects.set_class_fields(
+            realm.agent.objects.set_class_fields(
                 &plain,
                 fields.clone(),
                 &mut Budget::with_work_limit(None)
@@ -90,6 +90,7 @@ mod tests {
         );
         assert_eq!(
             realm
+                .agent
                 .objects
                 .set_class_fields(&constructor, fields, &mut Budget::new(0)),
             Err(ObjectError::WorkLimit)
@@ -247,7 +248,7 @@ impl Realm {
     ) -> Result<Value, Error> {
         self.enter_call(span)?;
         let result = self.field_initializer_inner(initializer, receiver, name, span);
-        self.call_depth -= 1;
+        self.agent.call_depth -= 1;
         result
     }
 

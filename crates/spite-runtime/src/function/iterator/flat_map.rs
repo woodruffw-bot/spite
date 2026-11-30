@@ -174,6 +174,7 @@ mod tests {
         }
         assert_eq!(realm.iterator_flat_map_step(&helper, span), Ok(None));
         realm
+            .agent
             .objects
             .finish_iterator_helper(&helper, false)
             .unwrap();

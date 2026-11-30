@@ -83,15 +83,15 @@ mod tests {
         let Value::Object(new_handle) = &new else {
             panic!("Expected new target")
         };
-        let kept_count = realm.kept_alive.len();
+        let kept_count = realm.agent.kept_alive.len();
         // This allowance reaches the kept-list precharge but cannot register
         // the new object root. The fixture itself uses unlimited setup.
-        realm.remaining_steps = Some(2);
+        realm.agent.remaining_steps = Some(2);
         assert!(matches!(
             realm.add_to_kept_objects(&new, Span::new(0, 0)),
             Err(Error::Limit { .. })
         ));
-        assert_eq!(realm.kept_alive.len(), kept_count);
+        assert_eq!(realm.agent.kept_alive.len(), kept_count);
         realm.collect(usize::MAX).unwrap();
         assert!(realm.inspect_object(&old_handle).is_ok());
         assert!(realm.inspect_object(new_handle).is_err());
@@ -111,24 +111,24 @@ mod tests {
         else {
             panic!("Expected target")
         };
-        let kept_count = realm.kept_alive.len();
-        realm.remaining_steps = Some(0);
+        let kept_count = realm.agent.kept_alive.len();
+        realm.agent.remaining_steps = Some(0);
         for (call_depth, evaluation_depth) in [(1, 0), (0, 1)] {
-            realm.call_depth = call_depth;
-            realm.evaluation_depth = evaluation_depth;
+            realm.agent.call_depth = call_depth;
+            realm.agent.evaluation_depth = evaluation_depth;
             assert!(matches!(
                 realm.clear_kept_objects(),
                 Err(Error::Host { .. })
             ));
-            assert_eq!(realm.kept_alive.len(), kept_count);
-            assert_eq!(realm.remaining_steps, Some(0));
+            assert_eq!(realm.agent.kept_alive.len(), kept_count);
+            assert_eq!(realm.agent.remaining_steps, Some(0));
         }
-        realm.call_depth = 0;
-        realm.evaluation_depth = 0;
+        realm.agent.call_depth = 0;
+        realm.agent.evaluation_depth = 0;
         realm.collect(usize::MAX).unwrap();
         assert!(realm.inspect_object(&target).is_ok());
         realm.clear_kept_objects().unwrap();
-        assert_eq!(realm.remaining_steps, Some(0));
+        assert_eq!(realm.agent.remaining_steps, Some(0));
         realm.clear_kept_objects().unwrap();
         realm.collect(usize::MAX).unwrap();
         assert!(realm.inspect_object(&target).is_err());

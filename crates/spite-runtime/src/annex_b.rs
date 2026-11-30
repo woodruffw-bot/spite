@@ -57,6 +57,7 @@ impl Realm {
             }
             if variable == &global
                 && (self
+                    .agent
                     .objects
                     .environment(&global)
                     .expect("global environment")

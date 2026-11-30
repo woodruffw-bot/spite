@@ -279,6 +279,7 @@ impl Realm {
             .and_then(|length| usize::try_from(length).ok())
             .ok_or_else(|| Self::uint8_hex_capacity(span))?;
         if self
+            .agent
             .limits
             .max_string_units
             .is_some_and(|limit| length > limit)
@@ -452,7 +453,7 @@ mod tests {
         realm.eval(SETUP).unwrap();
         let target = realm.eval("target").unwrap();
         loop {
-            match realm.objects.create(None) {
+            match realm.agent.objects.create(None) {
                 Ok(_) => {}
                 Err(object::Error::Heap(spite_heap::Error::Capacity)) => break,
                 other => panic!("unexpected heap-fill result: {other:?}"),

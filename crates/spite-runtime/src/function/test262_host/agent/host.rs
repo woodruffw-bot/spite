@@ -138,7 +138,7 @@ impl AgentContext {
             .stack_size(2 * 1024 * 1024)
             .spawn(move || {
                 let mut realm = Realm::new_suspending(limits);
-                realm.atomic_waits = Some(WaitRegistry::with_owner(worker_owner));
+                realm.agent.atomic_waits = Some(WaitRegistry::with_owner(worker_owner));
                 let control = realm.agent_control();
                 {
                     let Ok(mut state) = hub.lock(span) else {
@@ -147,7 +147,7 @@ impl AgentContext {
                     };
                     state.workers[id].control = Some(control.clone());
                 }
-                realm.test262_agents = Some(AgentContext {
+                realm.agent.test262_agents = Some(AgentContext {
                     hub: Arc::clone(&hub),
                     worker: Some(id),
                     threads: Vec::new(),
@@ -156,7 +156,7 @@ impl AgentContext {
                     hub.fail(Failure::from_error(&error));
                     return;
                 }
-                realm.remaining_steps = realm.limits.max_steps;
+                realm.agent.remaining_steps = realm.agent.limits.max_steps;
                 let script = match realm.prepare_host_script(&source, Span::new(0, 0)) {
                     Ok(script) => script,
                     Err(error) => {

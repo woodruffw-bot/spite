@@ -119,7 +119,8 @@ impl Realm {
                 .scopes
                 .last()
                 .expect("declaration environment");
-            self.objects
+            self.agent
+                .objects
                 .environment_mut(environment)
                 .expect("declaration environment")
                 .bindings

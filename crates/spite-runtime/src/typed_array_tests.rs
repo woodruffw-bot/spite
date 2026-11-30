@@ -31,8 +31,9 @@ fn fixture(
         .array_buffer
         .prototype
         .clone();
-    let prototype = realm.objects.create(Some(&object_prototype)).unwrap();
+    let prototype = realm.agent.objects.create(Some(&object_prototype)).unwrap();
     let buffer = realm
+        .agent
         .objects
         .create_array_buffer(
             &buffer_prototype,
@@ -42,6 +43,7 @@ fn fixture(
         )
         .unwrap();
     let view = realm
+        .agent
         .objects
         .create_typed_array(&prototype, &buffer, element, byte_offset, array_length)
         .unwrap();
@@ -430,6 +432,7 @@ fn fixed_and_auto_witnesses_drop_partial_elements_and_recover_after_regrowth() {
         .object_prototype
         .clone();
     let auto = realm
+        .agent
         .objects
         .create_typed_array(&prototype, &buffer, ElementType::Uint16, 2, None)
         .unwrap();
@@ -643,7 +646,7 @@ fn opted_in_bit_and_work_limits_stay_host_failures_without_disabling_index_probe
             cfg!(target_endian = "little")
         ))
         .unwrap();
-    realm.limits.max_bigint_bits = Some(8);
+    realm.agent.limits.max_bigint_bits = Some(8);
     check(
         &mut realm,
         "return '0' in view && Reflect.has(view,'0') && !Reflect.deleteProperty(view,'0') && Reflect.ownKeys(view).join()==='0';",
@@ -657,16 +660,16 @@ fn opted_in_bit_and_work_limits_stay_host_failures_without_disabling_index_probe
         realm.eval("Object.getOwnPropertyDescriptor(view,'0')"),
         Err(Error::Limit { .. })
     ));
-    realm.limits.max_bigint_bits = None;
+    realm.agent.limits.max_bigint_bits = None;
     check(&mut realm, "return view[0]===256n;");
 
     let (mut realm, view) = fixture(ElementType::Uint8, 10_000, None, 0, Some(10_000));
-    realm.remaining_steps = Some(100);
+    realm.agent.remaining_steps = Some(100);
     assert!(matches!(
         realm.own_property_keys(&view, Span::new(0, 0)),
         Err(Error::Limit { .. })
     ));
-    realm.remaining_steps = None;
+    realm.agent.remaining_steps = None;
     assert_eq!(
         realm.get_property(&view, &JsString::from("0"), Span::new(0, 0)),
         Ok(Value::Number(0.0))
@@ -687,7 +690,7 @@ fn an_escaped_typed_array_keeps_its_buffer_alive_through_collection() {
     realm.eval("view=undefined").unwrap();
     realm.collect(usize::MAX).unwrap();
     assert!(matches!(
-        realm.objects.inspect(&view),
+        realm.agent.objects.inspect(&view),
         Err(crate::object::Error::Heap(spite_heap::Error::StaleHandle))
     ));
 }

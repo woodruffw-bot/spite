@@ -137,6 +137,7 @@ mod tests {
         realm.put(reference, Value::Number(7.0), span).unwrap();
         assert_eq!(realm.eval("x"), Ok(Value::Number(2.0)));
         let nested = realm
+            .agent
             .objects
             .create_environment(Some(captured), BTreeMap::new(), &mut Budget::new(100))
             .unwrap();
@@ -175,6 +176,7 @@ mod tests {
             let environment = realm.execution.scopes.last().unwrap().clone();
             let reference = realm.resolve("x", span).unwrap();
             realm
+                .agent
                 .objects
                 .environment_mut(&environment)
                 .unwrap()
@@ -182,7 +184,12 @@ mod tests {
                 .remove("x");
             realm.execution.code.strict = strict;
             let result = realm.put(reference, Value::Number(7.0), span);
-            let bindings = &realm.objects.environment(&environment).unwrap().bindings;
+            let bindings = &realm
+                .agent
+                .objects
+                .environment(&environment)
+                .unwrap()
+                .bindings;
             if strict {
                 assert!(matches!(
                     result,
@@ -294,8 +301,8 @@ mod tests {
         let current = realm.execution.scopes.last().unwrap().clone();
         assert_ne!(old, current);
         assert_eq!(
-            realm.objects.environment(&old).unwrap().outer,
-            realm.objects.environment(&current).unwrap().outer
+            realm.agent.objects.environment(&old).unwrap().outer,
+            realm.agent.objects.environment(&current).unwrap().outer
         );
         realm
             .put(
@@ -519,7 +526,7 @@ mod tests {
             assert!(eligible(&mut realm, source, Value::Number(0.0)), "{source}");
         }
         let simple = "for (let i = 0; i < 2; i++) ;";
-        let object = realm.objects.create(None).unwrap();
+        let object = realm.agent.objects.create(None).unwrap();
         for value in [
             Value::Undefined,
             Value::Symbol(JsSymbol::new(None)),

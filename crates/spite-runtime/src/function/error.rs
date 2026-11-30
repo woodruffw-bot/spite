@@ -92,8 +92,8 @@ impl Realm {
             return Ok(None);
         }
         self.initialize_realm()?;
-        if !self.job_active {
-            self.remaining_steps = self.limits.max_steps;
+        if !self.agent.job_active {
+            self.agent.remaining_steps = self.agent.limits.max_steps;
         }
         match error {
             Error::Exception {
@@ -107,7 +107,10 @@ impl Realm {
             }
             Error::Thrown(value) => {
                 if let Value::Object(handle) = value {
-                    self.objects.inspect(handle).map_err(Error::InvalidObject)?;
+                    self.agent
+                        .objects
+                        .inspect(handle)
+                        .map_err(Error::InvalidObject)?;
                 }
                 self.check_string(value, Span::new(0, 0))?;
                 let work = match value {

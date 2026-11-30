@@ -6,7 +6,7 @@ fn scanner_and_integer_failures_abort_and_restore_call_state() {
     realm
         .eval("let flag=0;let text='12345678901234567890'")
         .unwrap();
-    realm.limits.max_bigint_bits = Some(8);
+    realm.agent.limits.max_bigint_bits = Some(8);
     for expression in [
         "parseInt(text)",
         "parseInt('0x100')",
@@ -23,7 +23,7 @@ fn scanner_and_integer_failures_abort_and_restore_call_state() {
         assert_eq!(realm.eval("flag"), Ok(Value::Number(0.0)));
     }
     assert_eq!(realm.eval("parseInt('12')"), Ok(Value::Number(12.0)));
-    realm.remaining_steps = Some(0);
+    realm.agent.remaining_steps = Some(0);
     assert!(matches!(
         realm.parse_float(Value::String(JsString::from("123")), Span::new(0, 0)),
         Err(Error::Limit { .. })
@@ -35,7 +35,7 @@ fn scanner_and_integer_failures_abort_and_restore_call_state() {
 fn internally_converted_strings_obey_the_string_limit() {
     let mut realm = Realm::default();
     realm.eval("let flag=0").unwrap();
-    realm.limits.max_string_units = Some(3);
+    realm.agent.limits.max_string_units = Some(3);
     for function in ["parseInt", "parseFloat"] {
         assert!(matches!(
             realm.eval(&format!(

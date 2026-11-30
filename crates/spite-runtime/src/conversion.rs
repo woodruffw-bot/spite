@@ -18,7 +18,7 @@ impl Realm {
     pub(crate) fn emulates_undefined(&self, value: &Value) -> bool {
         // B.3.6. Only the Test262 host can create this branded callable.
         if let Value::Object(object) = value {
-            return self.objects.inspect(object).is_ok_and(|object| {
+            return self.agent.objects.inspect(object).is_ok_and(|object| {
                 matches!(
                     object.callable(),
                     Some(Callable::Builtin(Builtin::Test262HtmlDda))
@@ -56,13 +56,14 @@ impl Realm {
     }
     pub(crate) fn tick(&mut self, span: Span) -> Result<(), Error> {
         if self
+            .agent
             .atomic_waits
             .as_ref()
             .is_some_and(|waits| waits.owner().is_terminated())
         {
             return Err(self.agent_termination(span));
         }
-        if let Some(remaining) = &mut self.remaining_steps {
+        if let Some(remaining) = &mut self.agent.remaining_steps {
             *remaining = remaining.checked_sub(1).ok_or_else(|| Error::Limit {
                 span,
                 message: "evaluation step limit exceeded".into(),
@@ -76,9 +77,12 @@ impl Realm {
         span: Span,
         work: impl FnOnce(&mut Budget) -> Result<T, IntegerError>,
     ) -> Result<T, Error> {
-        let mut budget = Budget::with_limits(self.limits.max_bigint_bits, self.remaining_steps);
+        let mut budget = Budget::with_limits(
+            self.agent.limits.max_bigint_bits,
+            self.agent.remaining_steps,
+        );
         let result = work(&mut budget);
-        self.remaining_steps = budget.remaining_work();
+        self.agent.remaining_steps = budget.remaining_work();
         result.map_err(|error| Self::integer_error(error, span))
     }
 
@@ -102,9 +106,12 @@ impl Realm {
         span: Span,
         work: impl FnOnce(&mut Budget) -> Result<T, ConversionError>,
     ) -> Result<T, Error> {
-        let mut budget = Budget::with_limits(self.limits.max_bigint_bits, self.remaining_steps);
+        let mut budget = Budget::with_limits(
+            self.agent.limits.max_bigint_bits,
+            self.agent.remaining_steps,
+        );
         let result = work(&mut budget);
-        self.remaining_steps = budget.remaining_work();
+        self.agent.remaining_steps = budget.remaining_work();
         result.map_err(|error| Self::conversion_error(error, span))
     }
 
@@ -221,6 +228,7 @@ impl Realm {
     pub(crate) fn check_string(&self, value: &Value, span: Span) -> Result<(), Error> {
         if let Value::String(s) = value
             && self
+                .agent
                 .limits
                 .max_string_units
                 .is_some_and(|limit| s.len() > limit)
@@ -247,6 +255,7 @@ impl Realm {
                 message: "string length exceeds platform capacity".into(),
             })?;
         if self
+            .agent
             .limits
             .max_string_units
             .is_some_and(|limit| length > limit)
@@ -279,7 +288,8 @@ impl Realm {
         span: Span,
     ) -> Result<(), Error> {
         if units.len().checked_add(part.len()).is_none_or(|len| {
-            self.limits
+            self.agent
+                .limits
                 .max_string_units
                 .is_some_and(|limit| len > limit)
         }) {

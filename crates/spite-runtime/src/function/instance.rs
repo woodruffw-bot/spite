@@ -143,6 +143,7 @@ mod tests {
             panic!()
         };
         realm
+            .agent
             .objects
             .define(
                 &target,
@@ -177,6 +178,7 @@ mod tests {
             .throw_type_error
             .clone();
         realm
+            .agent
             .objects
             .define(
                 &bound,
@@ -215,6 +217,7 @@ mod tests {
             panic!()
         };
         realm
+            .agent
             .objects
             .set_prototype(&target, None, &mut Budget::new(1000))
             .unwrap();
@@ -236,6 +239,7 @@ mod tests {
         };
         for _ in 0..10_000 {
             target = realm
+                .agent
                 .objects
                 .create_bound(
                     BoundFunction {
@@ -256,7 +260,7 @@ mod tests {
             ),
             Ok(true)
         );
-        realm.remaining_steps = Some(5);
+        realm.agent.remaining_steps = Some(5);
         assert!(matches!(
             realm.instance_of(instance, Value::Object(target), Span::new(0, 0)),
             Err(Error::Limit { .. })

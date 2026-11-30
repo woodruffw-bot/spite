@@ -53,7 +53,7 @@ impl Realm {
 
     /// Creates a retained Module record without executing its body.
     pub fn create_module(&mut self, source: &str) -> Result<ModuleHandle, Error> {
-        let module = match self.limits.max_source_bytes {
+        let module = match self.agent.limits.max_source_bytes {
             Some(limit) => spite_parser::parse_module_with_source_limit(source, limit),
             None => spite_parser::parse_module(source),
         }
@@ -64,8 +64,8 @@ impl Realm {
     /// Creates a retained record from a validated Module, including UTF-16 input.
     pub fn create_module_from_ast(&mut self, module: &Module) -> Result<ModuleHandle, Error> {
         self.initialize_realm()?;
-        if !self.job_active {
-            self.remaining_steps = self.limits.max_steps;
+        if !self.agent.job_active {
+            self.agent.remaining_steps = self.agent.limits.max_steps;
         }
         let root = self.object_work(Span::new(0, 0), |objects, budget| {
             let record = objects.create_module_record(module.clone(), budget)?;
@@ -89,8 +89,8 @@ impl Realm {
     /// returned from this method remain unrooted; the Module handle retains the
     /// Promise until its last clone is dropped.
     pub fn evaluate_module_record(&mut self, module: &ModuleHandle) -> Result<Value, Error> {
-        if !self.job_active {
-            self.remaining_steps = self.limits.max_steps;
+        if !self.agent.job_active {
+            self.agent.remaining_steps = self.agent.limits.max_steps;
         }
         self.evaluate_module_record_handle(module.root.handle())
     }
@@ -100,6 +100,7 @@ impl Realm {
         record: &ObjectHandle,
     ) -> Result<Value, Error> {
         let record = self
+            .agent
             .objects
             .module_execution(record)
             .map_err(Error::InvalidObject)?
@@ -107,6 +108,7 @@ impl Realm {
             .unwrap_or_else(|| record.clone());
         let record = &record;
         if let Some(promise) = self
+            .agent
             .objects
             .module_evaluation(record)
             .map_err(Error::InvalidObject)?
@@ -134,6 +136,7 @@ impl Realm {
         // InitializeEnvironment uses module.[[Realm]].[[GlobalEnv]], even
         // when another Realm drives the module graph's linking (16.2.1.6.1).
         let global = self
+            .agent
             .objects
             .module_realm(record)
             .map_err(Error::InvalidObject)?
@@ -247,13 +250,23 @@ mod tests {
         let Value::Object(capture) = realm.eval("capture").unwrap() else {
             panic!("capture")
         };
-        let Callable::Arrow(function) =
-            realm.objects.inspect(&capture).unwrap().callable().unwrap()
+        let Callable::Arrow(function) = realm
+            .agent
+            .objects
+            .inspect(&capture)
+            .unwrap()
+            .callable()
+            .unwrap()
         else {
             panic!("arrow")
         };
         let environment = function.environment.clone();
-        realm.objects.environment(&environment).unwrap().bindings["*default*"]
+        realm
+            .agent
+            .objects
+            .environment(&environment)
+            .unwrap()
+            .bindings["*default*"]
             .value
             .clone()
     }
@@ -298,6 +311,7 @@ mod tests {
                 panic!("function")
             };
             let Callable::Ordinary(code) = realm
+                .agent
                 .objects
                 .inspect(&function)
                 .unwrap()

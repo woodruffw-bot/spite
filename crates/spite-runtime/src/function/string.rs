@@ -260,6 +260,7 @@ impl Realm {
 
     fn copy_string_units(&mut self, units: &[u16], span: Span) -> Result<Value, Error> {
         if self
+            .agent
             .limits
             .max_string_units
             .is_some_and(|limit| units.len() > limit)

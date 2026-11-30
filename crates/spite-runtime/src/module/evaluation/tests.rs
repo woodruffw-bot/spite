@@ -291,10 +291,10 @@ fn selected_work_refusals_release_active_states_and_cached_bodies_never_replay()
             ],
         );
         realm.link_module(&modules[0]).unwrap();
-        realm.remaining_steps = Some(steps);
-        realm.job_active = true;
+        realm.agent.remaining_steps = Some(steps);
+        realm.agent.job_active = true;
         let result = realm.evaluate_module_record(&modules[0]);
-        realm.job_active = false;
+        realm.agent.job_active = false;
         if let Ok(promise) = &result {
             fulfilled(&realm, promise);
             continue;
@@ -306,6 +306,7 @@ fn selected_work_refusals_release_active_states_and_cached_bodies_never_replay()
         for module in &modules {
             assert!(
                 realm
+                    .agent
                     .objects
                     .module_execution(module.root.handle())
                     .unwrap()
@@ -314,6 +315,7 @@ fn selected_work_refusals_release_active_states_and_cached_bodies_never_replay()
             );
         }
         if let Some(promise) = realm
+            .agent
             .objects
             .module_evaluation(modules[0].root.handle())
             .unwrap()

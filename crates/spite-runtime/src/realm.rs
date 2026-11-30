@@ -1,10 +1,10 @@
 //! Realm storage, host entry points and Script evaluation.
 
+use crate::agent::Agent;
 use crate::execution_context::{CodeContext, ExecutionContext};
-use crate::{CompletionKind, Error, Limits, ModuleImportRequest, RootedValue, Value};
-use crate::{function, object, realm_record};
+use crate::realm_record;
+use crate::{CompletionKind, Error, Limits, Value};
 use spite_parser::ast::Script;
-use std::collections::VecDeque;
 
 /// An isolated execution realm with persistent global lexical bindings.
 ///
@@ -21,24 +21,8 @@ use std::collections::VecDeque;
 #[derive(Debug)]
 pub struct Realm {
     pub(crate) record: realm_record::RealmRecord,
-    pub(crate) test262_agents: Option<function::AgentContext>,
     pub(crate) execution: ExecutionContext,
-    pub(crate) limits: Limits,
-    pub(crate) remaining_steps: Option<usize>,
-    pub(crate) call_depth: usize,
-    pub(crate) tail_scope: Option<usize>,
-    pub(crate) evaluation_depth: usize,
-    pub(crate) objects: object::Objects,
-    // 9.11: retained until the embedding explicitly ends its synchronous sequence.
-    pub(crate) kept_alive: Vec<RootedValue>,
-    // One host job is one execution sequence and one work allowance.
-    pub(crate) job_active: bool,
-    pub(crate) promise_jobs: VecDeque<function::PromiseJob>,
-    pub(crate) module_async_order: usize,
-    pub(crate) module_import_requests: Option<VecDeque<ModuleImportRequest>>,
-    pub(crate) gc_requests: VecDeque<function::GcRequest>,
-    pub(crate) atomic_waits: Option<function::WaitRegistry>,
-    pub(crate) can_suspend: bool,
+    pub(crate) agent: Agent,
 }
 
 impl Default for Realm {
@@ -53,22 +37,8 @@ impl Realm {
     pub fn new(limits: Limits) -> Self {
         Self {
             record: realm_record::RealmRecord::default(),
-            test262_agents: None,
             execution: ExecutionContext::default(),
-            limits,
-            remaining_steps: limits.max_steps,
-            call_depth: 0,
-            tail_scope: None,
-            evaluation_depth: 0,
-            objects: object::Objects::with_limits(limits.max_heap_entries, limits.max_properties),
-            kept_alive: Vec::new(),
-            job_active: false,
-            promise_jobs: VecDeque::new(),
-            module_async_order: 0,
-            module_import_requests: None,
-            gc_requests: VecDeque::new(),
-            atomic_waits: None,
-            can_suspend: false,
+            agent: Agent::new(limits),
         }
     }
 
@@ -80,7 +50,7 @@ impl Realm {
     #[must_use]
     pub fn new_suspending(limits: Limits) -> Self {
         let mut realm = Self::new(limits);
-        realm.can_suspend = true;
+        realm.agent.can_suspend = true;
         realm
     }
 
@@ -116,7 +86,7 @@ impl Realm {
     /// Returned and thrown object values are unrooted. Use [`Self::root_value`]
     /// to retain them across explicit collection. Evaluation never collects.
     pub fn eval(&mut self, source: &str) -> Result<Value, Error> {
-        let script = match self.limits.max_source_bytes {
+        let script = match self.agent.limits.max_source_bytes {
             Some(limit) => spite_parser::parse_script_with_source_limit(source, limit),
             None => spite_parser::parse_script(source),
         }
@@ -133,8 +103,8 @@ impl Realm {
             None,
         );
         let mut caller = std::mem::replace(&mut self.execution.code, code);
-        if !self.job_active {
-            self.remaining_steps = self.limits.max_steps;
+        if !self.agent.job_active {
+            self.agent.remaining_steps = self.agent.limits.max_steps;
         }
         let result = (|| {
             self.instantiate_global(script)?;
@@ -143,7 +113,7 @@ impl Realm {
             debug_assert_eq!(completion.kind, CompletionKind::Normal);
             Ok(completion.value.unwrap_or(Value::Undefined))
         })();
-        if !self.job_active {
+        if !self.agent.job_active {
             caller.variable_environment = self.execution.code.variable_environment.take();
             caller.strict = self.execution.code.strict;
         }

@@ -13,7 +13,7 @@ impl Realm {
         // Realm initialization (9.3.1) precedes the per-Script work allowance.
         // Its fixed intrinsic graph runs no user code. Opted-in heap/property
         // quotas and checked allocation still apply.
-        self.remaining_steps = None;
+        self.agent.remaining_steps = None;
         let span = Span::new(0, 0);
         if self.execution.scopes.is_empty() {
             self.push_scope(BTreeMap::new(), span)?;
@@ -498,7 +498,8 @@ impl Realm {
         // 9.1.1.4.5–7 select the live binding. A reentrant Script can introduce
         // a lexical declaration after resolution or Annex B var instantiation.
         let environment = self.execution.scopes.first().expect("global environment");
-        self.objects
+        self.agent
+            .objects
             .environment(environment)
             .expect("global environment")
             .bindings
@@ -589,6 +590,7 @@ impl Realm {
             return Ok(Some(&self.record));
         }
         let Some(owner) = self
+            .agent
             .objects
             .inspect(object)
             .map_err(Error::InvalidObject)?
@@ -597,6 +599,7 @@ impl Realm {
             return Ok(None);
         };
         let record = self
+            .agent
             .objects
             .environment(owner)
             .map_err(Error::InvalidObject)?
@@ -640,6 +643,7 @@ mod tests {
         let global = realm.global_object();
         assert!(
             realm
+                .agent
                 .objects
                 .define(&global, name, descriptor, &mut Budget::new(1000))
                 .unwrap()
@@ -775,6 +779,7 @@ mod tests {
         let mut realm = Realm::default();
         realm.eval("this.present=7").unwrap();
         realm
+            .agent
             .objects
             .prevent_extensions(&realm.global_object())
             .unwrap();
@@ -826,6 +831,7 @@ mod tests {
             panic!()
         };
         realm
+            .agent
             .objects
             .define(
                 &prototype,
@@ -842,6 +848,7 @@ mod tests {
             )
             .unwrap();
         realm
+            .agent
             .objects
             .set_prototype(
                 &realm.global_object(),
@@ -898,10 +905,8 @@ mod tests {
     #[test]
     fn intrinsic_work_failure_does_not_publish_partial_graphs() {
         for work in (0..1000).chain([usize::MAX]) {
-            let mut realm = Realm {
-                remaining_steps: Some(work),
-                ..Realm::default()
-            };
+            let mut realm = Realm::default();
+            realm.agent.remaining_steps = Some(work);
             let result = realm.ensure_object_intrinsics(Span::new(0, 0));
             assert!(result.is_ok() || matches!(result, Err(Error::Limit { .. })));
             assert_eq!(realm.record.intrinsics.is_some(), result.is_ok());
@@ -924,6 +929,7 @@ mod tests {
                 );
                 assert_eq!(
                     realm
+                        .agent
                         .objects
                         .inspect(
                             &realm

@@ -64,10 +64,10 @@ impl Realm {
         };
         let parent = std::mem::replace(&mut self.record, child);
         let caller = std::mem::take(&mut self.execution);
-        let tail_scope = self.tail_scope.take();
-        let work = self.remaining_steps;
-        let job = std::mem::replace(&mut self.job_active, true);
-        self.objects.clear_active_function_realm();
+        let tail_scope = self.agent.tail_scope.take();
+        let work = self.agent.remaining_steps;
+        let job = std::mem::replace(&mut self.agent.job_active, true);
+        self.agent.objects.clear_active_function_realm();
         let result = self.initialize_realm().and_then(|()| initialize(self));
         let result = match result {
             Err(error @ Error::Exception { .. }) if self.record.intrinsics.is_some() => {
@@ -84,6 +84,7 @@ impl Realm {
             // Keep even a partially initialized record coherent until idle GC.
             // A thrown language value may also retain this Realm on failure.
             let target = self
+                .agent
                 .objects
                 .environment_mut(environment)
                 .expect("bootstrap environment remains live without collection");
@@ -91,10 +92,11 @@ impl Realm {
             target.inactive_realm = Some(Box::new(child));
         }
         self.execution = caller;
-        self.tail_scope = tail_scope;
-        self.remaining_steps = work;
-        self.job_active = job;
-        self.objects
+        self.agent.tail_scope = tail_scope;
+        self.agent.remaining_steps = work;
+        self.agent.job_active = job;
+        self.agent
+            .objects
             .set_active_function_realm(&parent_environment)
             .expect("caller remains live without collection");
         result.map(|value| (environment.expect("initialized child Realm"), value))
@@ -107,11 +109,11 @@ pub(crate) fn child_realm_fixture(
     source: &str,
 ) -> (EnvironmentHandle, crate::Value) {
     realm.initialize_realm().unwrap();
-    assert_eq!(realm.call_depth, 0);
-    assert_eq!(realm.evaluation_depth, 0);
+    assert_eq!(realm.agent.call_depth, 0);
+    assert_eq!(realm.agent.evaluation_depth, 0);
     realm
         .with_new_realm(Span::new(0, 0), |realm| {
-            realm.remaining_steps = realm.limits.max_steps;
+            realm.agent.remaining_steps = realm.agent.limits.max_steps;
             realm.eval(source)
         })
         .unwrap()
@@ -134,6 +136,7 @@ mod tests {
                  delete Object.prototype.constructor;delete globalThis.Object;held",
         );
         let child = realm
+            .agent
             .objects
             .environment(&child_environment)
             .unwrap()
@@ -152,19 +155,19 @@ mod tests {
         assert!(matches!(&function, Value::Object(_)));
         let root = realm.root_value(function, 1000).unwrap();
         realm.collect(usize::MAX).unwrap();
-        assert!(realm.objects.environment(&child_environment).is_ok());
-        assert!(realm.objects.inspect(&child_global).is_ok());
-        assert!(realm.objects.inspect(&child_object).is_ok());
-        assert!(realm.objects.inspect(&child_template).is_ok());
+        assert!(realm.agent.objects.environment(&child_environment).is_ok());
+        assert!(realm.agent.objects.inspect(&child_global).is_ok());
+        assert!(realm.agent.objects.inspect(&child_object).is_ok());
+        assert!(realm.agent.objects.inspect(&child_template).is_ok());
 
         drop(root);
         assert_eq!(
             realm.collect(usize::MAX).unwrap().live,
             crate::test_support::REALM_ENTRIES
         );
-        assert!(realm.objects.environment(&child_environment).is_err());
-        assert!(realm.objects.inspect(&child_global).is_err());
-        assert!(realm.objects.inspect(&child_object).is_err());
-        assert!(realm.objects.inspect(&child_template).is_err());
+        assert!(realm.agent.objects.environment(&child_environment).is_err());
+        assert!(realm.agent.objects.inspect(&child_global).is_err());
+        assert!(realm.agent.objects.inspect(&child_object).is_err());
+        assert!(realm.agent.objects.inspect(&child_template).is_err());
     }
 }

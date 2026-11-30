@@ -121,6 +121,7 @@ mod tests {
     fn replace(realm: &mut Realm, object: &ObjectHandle, name: &str, value: Value) {
         assert!(
             realm
+                .agent
                 .objects
                 .define(
                     object,
@@ -157,6 +158,7 @@ mod tests {
             assert!(!length.is_sign_negative());
         }
         realm
+            .agent
             .objects
             .delete(&target, &JsString::from("length"), &mut Budget::new(1000))
             .unwrap();
@@ -164,6 +166,7 @@ mod tests {
         let prototype = intrinsics.function_prototype.clone();
         let thrower = intrinsics.throw_type_error.clone();
         realm
+            .agent
             .objects
             .define(
                 &prototype,
@@ -213,6 +216,7 @@ mod tests {
         let target = target(&mut realm);
         realm.eval("let bind = target.bind").unwrap();
         realm
+            .agent
             .objects
             .set_prototype(&target, None, &mut Budget::new(1000))
             .unwrap();
@@ -222,7 +226,15 @@ mod tests {
         else {
             panic!("function")
         };
-        assert!(realm.objects.inspect(&bound).unwrap().prototype().is_none());
+        assert!(
+            realm
+                .agent
+                .objects
+                .inspect(&bound)
+                .unwrap()
+                .prototype()
+                .is_none()
+        );
         assert_eq!(
             realm.eval("bound()"),
             Ok(Value::String(JsString::from("[object Null]")))
@@ -237,6 +249,7 @@ mod tests {
             .throw_type_error
             .clone();
         realm
+            .agent
             .objects
             .define(
                 &target,
@@ -275,6 +288,7 @@ mod tests {
             .function_bind
             .clone();
         realm
+            .agent
             .objects
             .define(
                 &target,
@@ -295,7 +309,7 @@ mod tests {
             panic!("host nesting limit")
         };
         assert_eq!(message, "call nesting limit exceeded");
-        assert_eq!(realm.call_depth, 0);
+        assert_eq!(realm.agent.call_depth, 0);
         assert_eq!(realm.eval("flag"), Ok(Value::Number(0.0)));
         let result = realm.collect(usize::MAX).unwrap();
         assert!(result.reclaimed > 0);
@@ -316,6 +330,7 @@ mod tests {
         let mut function = target(&mut realm);
         for _ in 0..10_000 {
             function = realm
+                .agent
                 .objects
                 .create_bound(
                     BoundFunction {
@@ -337,7 +352,7 @@ mod tests {
             realm.call(value, Value::Undefined, Vec::new(), Span::new(0, 0)),
             Ok(Value::String(JsString::from("[object Null]")))
         );
-        assert_eq!(realm.call_depth, 0);
+        assert_eq!(realm.agent.call_depth, 0);
         drop(root);
         assert_eq!(realm.collect(usize::MAX).unwrap().reclaimed, 10_000);
     }

@@ -17,8 +17,8 @@ impl Realm {
     /// are unrooted; use [`Self::root_value`] across explicit collection.
     pub fn import_module_record(&mut self, module: &ModuleHandle) -> Result<Value, Error> {
         self.initialize_realm()?;
-        if !self.job_active {
-            self.remaining_steps = self.limits.max_steps;
+        if !self.agent.job_active {
+            self.agent.remaining_steps = self.agent.limits.max_steps;
         }
         let span = Span::new(0, 0);
         let capability = self.intrinsic_promise_capability(span)?;

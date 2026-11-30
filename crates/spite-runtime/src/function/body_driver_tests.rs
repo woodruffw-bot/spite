@@ -81,7 +81,7 @@ fn drivers_return_owned_state_from_initialized_ordinary_and_arrow_contexts() {
         )
         .unwrap();
         assert_eq!(value, Value::Number(7.0));
-        let retained = realm.objects.environment(&environment).unwrap();
+        let retained = realm.agent.objects.environment(&environment).unwrap();
         assert_eq!(retained.bindings["a"].value, Some(Value::Number(4.0)));
         assert_eq!(retained.bindings["b"].value, Some(Value::Number(3.0)));
         assert_eq!(realm.execution.scopes, scopes);

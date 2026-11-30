@@ -227,7 +227,8 @@ impl Realm {
         if status != GeneratorStatus::SuspendedYield
             && matches!(kind, Builtin::GeneratorReturn | Builtin::GeneratorThrow)
         {
-            self.objects
+            self.agent
+                .objects
                 .complete_generator(&generator)
                 .expect("validated generator");
             return if matches!(kind, Builtin::GeneratorThrow) {
@@ -278,7 +279,8 @@ impl Realm {
             Err(error) => Err(error),
         };
         // Completing and releasing captures must work even after budget exhaustion.
-        self.objects
+        self.agent
+            .objects
             .complete_generator(&generator)
             .expect("executing generator");
         self.iterator_result(completion?, true, span)

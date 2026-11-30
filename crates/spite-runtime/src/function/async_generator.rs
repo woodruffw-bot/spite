@@ -50,7 +50,8 @@ impl Realm {
         if kind == RequestKind::Throw
             && matches!(status, Status::SuspendedStart | Status::Completed)
         {
-            self.objects
+            self.agent
+                .objects
                 .set_async_generator_status(&generator, Status::Completed)
                 .map_err(Error::InvalidObject)?;
             self.call(capability.reject, Value::Undefined, vec![value], span)?;
@@ -72,7 +73,8 @@ impl Realm {
         let result = if kind == RequestKind::Return
             && matches!(status, Status::SuspendedStart | Status::Completed)
         {
-            self.objects
+            self.agent
+                .objects
                 .set_async_generator_status(&generator, Status::DrainingQueue)
                 .map_err(Error::InvalidObject)?;
             self.drain_async_generator(&generator, span)
@@ -90,6 +92,7 @@ impl Realm {
     fn drive_async_generator(&mut self, generator: &ObjectHandle, span: Span) -> Result<(), Error> {
         loop {
             let status = self
+                .agent
                 .objects
                 .async_generator_status(generator)
                 .map_err(Error::InvalidObject)?
@@ -116,11 +119,13 @@ impl Realm {
             } else {
                 debug_assert!(matches!(status, Status::SuspendedYield | Status::Executing));
                 let request = self
+                    .agent
                     .objects
                     .async_generator_front(generator)
                     .map_err(Error::InvalidObject)?
                     .expect("queued async-generator request");
-                self.objects
+                self.agent
+                    .objects
                     .set_async_generator_status(generator, Status::Executing)
                     .map_err(Error::InvalidObject)?;
                 let completion = match request.kind {
@@ -130,6 +135,7 @@ impl Realm {
                         // AsyncGeneratorUnwrapYieldResumption awaits a return
                         // argument before injecting it into catch/finally.
                         let owner = self
+                            .agent
                             .objects
                             .async_execution_global_environment(generator)
                             .map_err(Error::InvalidObject)?;
@@ -165,6 +171,7 @@ impl Realm {
         span: Span,
     ) -> Result<AsyncBodyOutcome, Error> {
         let mut data = self
+            .agent
             .objects
             .take_async_execution(generator)
             .map_err(Error::InvalidObject)?
@@ -189,6 +196,7 @@ impl Realm {
                 // Reentrant methods enqueue instead of entering the body twice.
                 self.complete_async_generator_step(generator, Ok(value), false, span)?;
                 if self
+                    .agent
                     .objects
                     .async_generator_front(generator)
                     .map_err(Error::InvalidObject)?
@@ -196,7 +204,8 @@ impl Realm {
                 {
                     Ok(true)
                 } else {
-                    self.objects
+                    self.agent
+                        .objects
                         .set_async_generator_status(generator, Status::SuspendedYield)
                         .map_err(Error::InvalidObject)?;
                     Ok(false)
@@ -211,7 +220,8 @@ impl Realm {
                     Err(error) => return Err(error),
                     _ => unreachable!("completed async-generator body"),
                 };
-                self.objects
+                self.agent
+                    .objects
                     .set_async_generator_status(generator, Status::DrainingQueue)
                     .map_err(Error::InvalidObject)?;
                 self.complete_async_generator_step(generator, completion, true, span)?;
@@ -256,6 +266,7 @@ impl Realm {
 
     fn drain_async_generator(&mut self, generator: &ObjectHandle, span: Span) -> Result<(), Error> {
         while let Some(request) = self
+            .agent
             .objects
             .async_generator_front(generator)
             .map_err(Error::InvalidObject)?
@@ -278,7 +289,8 @@ impl Realm {
             };
             self.complete_async_generator_step(generator, completion, true, span)?;
         }
-        self.objects
+        self.agent
+            .objects
             .set_async_generator_status(generator, Status::Completed)
             .map_err(Error::InvalidObject)
     }
@@ -291,6 +303,7 @@ impl Realm {
         span: Span,
     ) -> Result<Value, Error> {
         if self
+            .agent
             .objects
             .async_generator_status(&generator)
             .map_err(Error::InvalidObject)?
@@ -321,6 +334,7 @@ impl Realm {
         span: Span,
     ) -> Result<Value, Error> {
         if self
+            .agent
             .objects
             .async_generator_status(&generator)
             .map_err(Error::InvalidObject)?
@@ -362,18 +376,21 @@ impl Realm {
         // Host aborts release prepaid resource records without executing disposal
         // or settling queued Promises. Already registered reactions become inert.
         if let Some(data) = self
+            .agent
             .objects
             .take_async_execution(generator)
             .expect("async-generator object")
             && let Some(context) = &data.context
         {
             for environment in context.scopes.iter().skip(1) {
-                self.objects
+                self.agent
+                    .objects
                     .take_environment_disposable_resources(environment)
                     .expect("captured async-generator scope");
             }
         }
-        self.objects
+        self.agent
+            .objects
             .abort_async_generator(generator)
             .expect("async-generator object");
         error

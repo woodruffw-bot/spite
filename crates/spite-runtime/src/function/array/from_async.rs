@@ -347,6 +347,7 @@ impl Realm {
     ) -> Result<(), Error> {
         // Release captures even after a host allowance is exhausted.
         let data = self
+            .agent
             .objects
             .take_array_from_async(state)
             .map_err(Error::InvalidObject)?;

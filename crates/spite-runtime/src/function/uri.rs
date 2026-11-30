@@ -19,7 +19,7 @@ impl Realm {
         let mut index = 0;
         // Literal UTF-16 units need no decoding, including lone surrogates.
         // Keep the per-unit checks for work accounting and agent control.
-        if self.remaining_steps.is_none() && self.atomic_waits.is_none() {
+        if self.agent.remaining_steps.is_none() && self.agent.atomic_waits.is_none() {
             index = units
                 .iter()
                 .position(|&unit| unit == u16::from(b'%'))
@@ -81,7 +81,7 @@ impl Realm {
         let units = string.code_units();
         let mut result = Vec::new();
         let mut start = 0;
-        if self.remaining_steps.is_none() && self.atomic_waits.is_none() {
+        if self.agent.remaining_steps.is_none() && self.agent.atomic_waits.is_none() {
             // Every unchanged prefix unit is ASCII, so its end is also a
             // code-point boundary for the remaining UTF-16 decoder.
             start = units
@@ -125,6 +125,7 @@ impl Realm {
             .checked_add(part.len())
             .ok_or_else(|| uri_limit(span))?;
         if self
+            .agent
             .limits
             .max_string_units
             .is_some_and(|limit| length > limit)
@@ -190,7 +191,7 @@ mod tests {
         for component in [false, true] {
             let mut realm = Realm::default();
             realm.eval("").unwrap();
-            realm.limits.max_string_units = Some(2);
+            realm.agent.limits.max_string_units = Some(2);
             let input = |units: &[u16]| Value::String(JsString::from_code_units(units.to_vec()));
             let span = Span::default();
             assert!(matches!(
@@ -205,8 +206,8 @@ mod tests {
                 })
             ));
             // Three unchanged ASCII points consume both scan and append work.
-            realm.limits.max_string_units = None;
-            realm.remaining_steps = Some(5);
+            realm.agent.limits.max_string_units = None;
+            realm.agent.remaining_steps = Some(5);
             assert!(matches!(
                 realm.encode_uri(Value::String(JsString::from("abc")), component, span),
                 Err(Error::Limit { .. })

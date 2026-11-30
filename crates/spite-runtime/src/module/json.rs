@@ -15,6 +15,7 @@ impl Realm {
     pub fn create_json_module(&mut self, source: &str) -> Result<ModuleHandle, Error> {
         let span = Span::new(0, 0);
         if self
+            .agent
             .limits
             .max_source_bytes
             .is_some_and(|limit| source.len() > limit)
@@ -25,8 +26,8 @@ impl Realm {
             });
         }
         self.initialize_realm()?;
-        if !self.job_active {
-            self.remaining_steps = self.limits.max_steps;
+        if !self.agent.job_active {
+            self.agent.remaining_steps = self.agent.limits.max_steps;
         }
         self.object_work(span, |_, budget| budget.charge(source.len()))?;
         self.retain_json_module_text(&JsString::from(source), span)
@@ -39,7 +40,7 @@ impl Realm {
     /// three bytes per unpaired surrogate, matching the Script/Module source APIs.
     pub fn create_json_module_utf16(&mut self, source: &JsString) -> Result<ModuleHandle, Error> {
         let span = Span::new(0, 0);
-        if let Some(limit) = self.limits.max_source_bytes {
+        if let Some(limit) = self.agent.limits.max_source_bytes {
             let mut bytes = 0usize;
             for point in char::decode_utf16(source.code_units().iter().copied()) {
                 bytes = bytes
@@ -52,8 +53,8 @@ impl Realm {
             }
         }
         self.initialize_realm()?;
-        if !self.job_active {
-            self.remaining_steps = self.limits.max_steps;
+        if !self.agent.job_active {
+            self.agent.remaining_steps = self.agent.limits.max_steps;
         }
         self.object_work(span, |_, budget| budget.charge(source.len()))?;
         self.retain_json_module_text(source, span)
@@ -78,6 +79,7 @@ impl Realm {
         span: Span,
     ) -> Result<bool, Error> {
         if self
+            .agent
             .objects
             .module_json_value(record)
             .map_err(Error::InvalidObject)?
@@ -86,6 +88,7 @@ impl Realm {
             return Ok(false);
         }
         let global = self
+            .agent
             .objects
             .module_realm(record)
             .map_err(Error::InvalidObject)?
@@ -115,6 +118,7 @@ impl Realm {
         span: Span,
     ) -> Result<bool, Error> {
         if self
+            .agent
             .objects
             .module_json_value(record)
             .map_err(Error::InvalidObject)?

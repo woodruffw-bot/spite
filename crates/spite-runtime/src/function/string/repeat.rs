@@ -37,6 +37,7 @@ impl Realm {
         // A single repetition can retain S after the same output and work checks.
         if count == 1 {
             if self
+                .agent
                 .limits
                 .max_string_units
                 .is_some_and(|limit| length > limit)
@@ -98,6 +99,7 @@ impl Realm {
 
     fn repeated_string_buffer(&mut self, length: usize, span: Span) -> Result<Vec<u16>, Error> {
         if self
+            .agent
             .limits
             .max_string_units
             .is_some_and(|limit| length > limit)

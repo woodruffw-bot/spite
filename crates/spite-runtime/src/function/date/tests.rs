@@ -43,6 +43,7 @@ fn date_slot_survives_collection_and_stays_independent_of_prototype_identity() {
         Some(-1.0)
     );
     realm
+        .agent
         .objects
         .set_prototype(object, None, &mut crate::object::Budget::new(usize::MAX))
         .unwrap();
@@ -109,7 +110,7 @@ fn fixed_size_iso_output_obeys_opt_in_quotas_and_restores_call_state() {
     realm
         .eval("let d=new Date(0),expanded=new Date(8640000000000000);let flag=0")
         .unwrap();
-    realm.limits.max_string_units = Some(24);
+    realm.agent.limits.max_string_units = Some(24);
     assert_eq!(
         realm.eval("d.toISOString()"),
         Ok(Value::String(JsString::from("1970-01-01T00:00:00.000Z")))
@@ -120,12 +121,12 @@ fn fixed_size_iso_output_obeys_opt_in_quotas_and_restores_call_state() {
     ));
     assert_eq!(realm.eval("flag"), Ok(Value::Number(0.0)));
     assert_eq!(realm.eval("d.getTime()"), Ok(Value::Number(0.0)));
-    realm.limits.max_string_units = Some(23);
+    realm.agent.limits.max_string_units = Some(23);
     assert!(matches!(
         realm.eval("d.toISOString()"),
         Err(Error::Limit { .. })
     ));
-    realm.limits.max_string_units = None;
+    realm.agent.limits.max_string_units = None;
     assert_eq!(
         realm.eval("expanded.toISOString()"),
         Ok(Value::String(JsString::from("+275760-09-13T00:00:00.000Z")))
@@ -138,7 +139,7 @@ fn utc_string_output_uses_exact_year_width_for_opt_in_quotas() {
     realm
         .eval("let d=new Date(0),lo=new Date(-8640000000000000);let flag=0")
         .unwrap();
-    realm.limits.max_string_units = Some(29);
+    realm.agent.limits.max_string_units = Some(29);
     assert_eq!(
         realm.eval("d.toUTCString()"),
         Ok(Value::String(JsString::from(
@@ -162,22 +163,22 @@ fn utc_string_output_uses_exact_year_width_for_opt_in_quotas() {
         ("-012345-01-01", 31),
         ("-123456-01-01", 32),
     ] {
-        realm.limits.max_string_units = None;
+        realm.agent.limits.max_string_units = None;
         realm
             .eval(&format!("d.setTime(Date.parse('{text}'))"))
             .unwrap();
-        realm.limits.max_string_units = Some(length - 1);
+        realm.agent.limits.max_string_units = Some(length - 1);
         assert!(
             matches!(realm.eval("d.toUTCString()"), Err(Error::Limit { .. })),
             "{text}"
         );
-        realm.limits.max_string_units = Some(length);
+        realm.agent.limits.max_string_units = Some(length);
         let Value::String(output) = realm.eval("d.toUTCString()").unwrap() else {
             panic!("UTC string");
         };
         assert_eq!(output.len(), length, "{text}");
     }
-    realm.limits.max_string_units = None;
+    realm.agent.limits.max_string_units = None;
     assert_eq!(
         realm.eval("lo.toUTCString()"),
         Ok(Value::String(JsString::from(
@@ -189,12 +190,12 @@ fn utc_string_output_uses_exact_year_width_for_opt_in_quotas() {
 #[test]
 fn utc_number_calendar_work_ignores_bigint_value_quotas_and_preserves_opt_in_work_failures() {
     let mut realm = Realm::default();
-    realm.limits.max_bigint_bits = Some(0);
+    realm.agent.limits.max_bigint_bits = Some(0);
     assert_eq!(
         realm.eval("Date.UTC(-Number.MAX_VALUE/12,Number.MAX_VALUE,1)"),
         Ok(Value::Number(-62146137600000.0))
     );
-    realm.remaining_steps = Some(1000);
+    realm.agent.remaining_steps = Some(1000);
     assert!(matches!(
         realm.date_utc(
             vec![
@@ -207,7 +208,7 @@ fn utc_number_calendar_work_ignores_bigint_value_quotas_and_preserves_opt_in_wor
         ),
         Err(Error::Limit { .. })
     ));
-    realm.remaining_steps = None;
+    realm.agent.remaining_steps = None;
     assert_eq!(
         realm.eval("Date.UTC(-Number.MAX_VALUE/12,Number.MAX_VALUE,1)"),
         Ok(Value::Number(-62146137600000.0))
@@ -230,7 +231,7 @@ fn utc_calendar_setter_work_failure_does_not_write_the_date_slot() {
                 Value::Number(1.0),
             ]
         };
-        realm.remaining_steps = Some(1000);
+        realm.agent.remaining_steps = Some(1000);
         assert!(matches!(
             realm.date_set_utc_calendar(
                 method,
@@ -241,13 +242,13 @@ fn utc_calendar_setter_work_failure_does_not_write_the_date_slot() {
             ),
             Err(Error::Limit { .. })
         ));
-        realm.remaining_steps = None;
+        realm.agent.remaining_steps = None;
         assert_eq!(
             realm.inspect_object(&object).unwrap().date_value(),
             Some(7.0)
         );
         assert_eq!(realm.eval("d.getTime()"), Ok(Value::Number(7.0)));
-        realm.limits.max_bigint_bits = Some(0);
+        realm.agent.limits.max_bigint_bits = Some(0);
         assert_eq!(
             realm.eval("d.setUTCFullYear(-Number.MAX_VALUE/12,Number.MAX_VALUE,1)"),
             Ok(Value::Number(-62146137599993.0))

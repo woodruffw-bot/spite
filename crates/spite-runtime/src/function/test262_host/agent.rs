@@ -51,6 +51,7 @@ impl Realm {
         span: Span,
     ) -> Result<ObjectHandle, Error> {
         let worker = self
+            .agent
             .test262_agents
             .as_ref()
             .is_some_and(|context| context.worker.is_some());
@@ -87,11 +88,11 @@ impl Realm {
     }
 
     fn agent_context(&mut self) -> &mut AgentContext {
-        if self.test262_agents.is_none() {
+        if self.agent.test262_agents.is_none() {
             let control = self.agent_control();
-            self.test262_agents = Some(AgentContext::main(control));
+            self.agent.test262_agents = Some(AgentContext::main(control));
         }
-        self.test262_agents.as_mut().expect("agent context")
+        self.agent.test262_agents.as_mut().expect("agent context")
     }
 
     pub(in crate::function) fn test262_agent_method(
@@ -115,7 +116,7 @@ impl Realm {
                 self.object_work(span, |_, budget| {
                     Ok(hub.charge_worker_start(thread_count, budget, span))
                 })??;
-                let limits = self.limits;
+                let limits = self.agent.limits;
                 self.agent_context().start_worker(source, limits, span)?;
                 Ok(Value::Undefined)
             }
@@ -165,7 +166,7 @@ impl Realm {
                         "receiveBroadcast requires a callable",
                     ));
                 }
-                let context = self.test262_agents.as_ref().expect("worker context");
+                let context = self.agent.test262_agents.as_ref().expect("worker context");
                 let id = context.worker.expect("worker receiver");
                 let hub = context.hub.clone();
                 let control = self.agent_control();
@@ -206,7 +207,7 @@ impl Realm {
                 Ok(Value::Undefined)
             }
             Method::GetReport => {
-                let Some(context) = &self.test262_agents else {
+                let Some(context) = &self.agent.test262_agents else {
                     return Ok(Value::Null);
                 };
                 let hub = context.hub.clone();
@@ -234,7 +235,12 @@ impl Realm {
                 let timeout = millis
                     .is_finite()
                     .then(|| object::WaitTimeout::new(millis, Instant::now()));
-                let owner = self.atomic_waits.get_or_insert_default().owner().clone();
+                let owner = self
+                    .agent
+                    .atomic_waits
+                    .get_or_insert_default()
+                    .owner()
+                    .clone();
                 self.object_work(span, |_, budget| owner.sleep(timeout, budget))?;
                 Ok(Value::Undefined)
             }
@@ -248,7 +254,8 @@ impl Realm {
     }
 
     pub(crate) fn agent_termination(&self, span: Span) -> Error {
-        self.test262_agents
+        self.agent
+            .test262_agents
             .as_ref()
             .and_then(|context| context.failure(span))
             .unwrap_or_else(|| Error::Host {
@@ -263,13 +270,14 @@ impl Realm {
     /// also stops its workers. Their heap values remain isolated throughout.
     pub fn finish_test262_agents(&mut self) -> Result<(), Error> {
         let span = Span::new(0, 0);
-        if self.call_depth != 0 || self.evaluation_depth != 0 || self.job_active {
+        if self.agent.call_depth != 0 || self.agent.evaluation_depth != 0 || self.agent.job_active {
             return Err(Error::Host {
                 span,
                 message: "cannot retire Test262 workers during active execution".into(),
             });
         }
         if self
+            .agent
             .test262_agents
             .as_ref()
             .is_some_and(|context| context.worker.is_some())
@@ -279,7 +287,8 @@ impl Realm {
                 message: "only the parent can retire Test262 workers".into(),
             });
         }
-        self.test262_agents
+        self.agent
+            .test262_agents
             .take()
             .map_or(Ok(()), |context| context.finish(span))
     }
@@ -309,6 +318,7 @@ fn run_worker(
             crate::PromiseJobOutcome::NoJob => (),
         }
         if !realm
+            .agent
             .atomic_waits
             .as_ref()
             .is_some_and(|waits| waits.has_pending())

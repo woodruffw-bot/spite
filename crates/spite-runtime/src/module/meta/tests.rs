@@ -151,18 +151,19 @@ fn escaped_functions_retain_metadata_records_and_symbols_after_a_refused_host_re
     let module=realm.create_module("export function meta(){return import.meta};export function store(){import.meta.held=Symbol();weak=new WeakRef(import.meta.held)}").unwrap();
     realm.link_module(&module).unwrap();
     let environment = realm
+        .agent
         .objects
         .module_environment(module.root.handle())
         .unwrap()
         .unwrap();
     realm.execution.scopes.push(environment);
-    realm.job_active = true;
-    realm.remaining_steps = Some(0);
+    realm.agent.job_active = true;
+    realm.agent.remaining_steps = Some(0);
     assert!(matches!(
         realm.import_meta_value(Span::new(0, 0)),
         Err(Error::Limit { .. })
     ));
-    realm.job_active = false;
+    realm.agent.job_active = false;
     realm.execution.scopes.pop();
     expose(&mut realm, &module);
     realm.eval("ns.store();let get=ns.meta;ns=null").unwrap();

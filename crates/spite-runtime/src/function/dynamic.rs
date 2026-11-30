@@ -54,6 +54,7 @@ impl Realm {
                 message: "dynamic source capacity exceeded".into(),
             })?;
         if self
+            .agent
             .limits
             .max_string_units
             .is_some_and(|limit| units > limit)
@@ -92,6 +93,7 @@ impl Realm {
                 message: "dynamic source capacity exceeded".into(),
             })?;
         if self
+            .agent
             .limits
             .max_source_bytes
             .is_some_and(|limit| bytes > limit)

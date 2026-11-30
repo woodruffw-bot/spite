@@ -13,19 +13,21 @@ impl Realm {
     pub fn module_namespace(&mut self, module: &ModuleHandle) -> Result<Value, Error> {
         let record = module.root.handle();
         if self
+            .agent
             .objects
             .module_link_state(record)
             .map_err(Error::InvalidObject)?
             == crate::object::ModuleLinkState::Linked
             && let Some(namespace) = self
+                .agent
                 .objects
                 .module_namespace(record)
                 .map_err(Error::InvalidObject)?
         {
             return Ok(namespace);
         }
-        if !self.job_active {
-            self.remaining_steps = self.limits.max_steps;
+        if !self.agent.job_active {
+            self.agent.remaining_steps = self.agent.limits.max_steps;
         }
         self.link_module_record(record, Span::new(0, 0))?;
         self.module_namespace_record(record, Span::new(0, 0))
@@ -37,6 +39,7 @@ impl Realm {
         span: Span,
     ) -> Result<Value, Error> {
         if let Some(namespace) = self
+            .agent
             .objects
             .module_namespace(record)
             .map_err(Error::InvalidObject)?
@@ -94,6 +97,7 @@ impl Realm {
     ) -> Result<Option<Property>, Error> {
         // Ordinary objects take no extra evaluator step for this brand check.
         if !self
+            .agent
             .objects
             .inspect(object)
             .map_err(Error::InvalidObject)?
@@ -125,6 +129,7 @@ impl Realm {
     ) -> Result<Option<bool>, Error> {
         if key.as_string().is_none()
             || !self
+                .agent
                 .objects
                 .inspect(object)
                 .map_err(Error::InvalidObject)?

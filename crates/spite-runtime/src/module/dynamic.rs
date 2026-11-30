@@ -42,13 +42,14 @@ impl Realm {
     /// dependency graphs and call [`Self::finish_module_import`]. Without this
     /// opt-in, valid import calls report Unsupported after operand validation.
     pub fn enable_module_imports(&mut self) {
-        self.module_import_requests
+        self.agent
+            .module_import_requests
             .get_or_insert_with(VecDeque::new);
     }
 
     /// Takes the oldest pending host request without running JavaScript.
     pub fn take_module_import_request(&mut self) -> Option<ModuleImportRequest> {
-        self.module_import_requests.as_mut()?.pop_front()
+        self.agent.module_import_requests.as_mut()?.pop_front()
     }
 
     pub(crate) fn queue_module_import(
@@ -57,7 +58,7 @@ impl Realm {
         capability: PromiseCapability,
         span: Span,
     ) -> Result<(), Error> {
-        let Some(queue) = &self.module_import_requests else {
+        let Some(queue) = &self.agent.module_import_requests else {
             return Err(Self::unsupported(
                 span,
                 "dynamic module loading requires an enabled host loader",
@@ -69,7 +70,8 @@ impl Realm {
             1
         };
         self.object_work(span, |_, budget| budget.charge(work))?;
-        self.module_import_requests
+        self.agent
+            .module_import_requests
             .as_mut()
             .expect("enabled loader")
             .try_reserve(1)
@@ -88,7 +90,8 @@ impl Realm {
             let state = objects.create_module_import(capability, budget)?;
             objects.root(&state, budget)
         })?;
-        self.module_import_requests
+        self.agent
+            .module_import_requests
             .as_mut()
             .expect("enabled loader")
             .push_back(ModuleImportRequest {
@@ -110,22 +113,29 @@ impl Realm {
         request: ModuleImportRequest,
         completion: Result<ModuleHandle, Value>,
     ) -> Result<(), Error> {
-        if !self.job_active {
-            self.remaining_steps = self.limits.max_steps;
+        if !self.agent.job_active {
+            self.agent.remaining_steps = self.agent.limits.max_steps;
         }
         let span = Span::new(0, 0);
         let state = request.state.handle();
         // Embedding handles are untrusted at the public boundary; object_work
         // assumes that heap identity and liveness have already been checked.
-        self.objects.inspect(state).map_err(Error::InvalidObject)?;
+        self.agent
+            .objects
+            .inspect(state)
+            .map_err(Error::InvalidObject)?;
         match &completion {
             Ok(module) => {
-                self.objects
+                self.agent
+                    .objects
                     .module_realm(module.root.handle())
                     .map_err(Error::InvalidObject)?;
             }
             Err(Value::Object(reason)) => {
-                self.objects.inspect(reason).map_err(Error::InvalidObject)?;
+                self.agent
+                    .objects
+                    .inspect(reason)
+                    .map_err(Error::InvalidObject)?;
             }
             Err(_) => (),
         }

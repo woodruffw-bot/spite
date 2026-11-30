@@ -283,6 +283,7 @@ fn resumed_dependency_host_aborts_leave_all_ancestors_pending_without_language_c
     for module in &modules {
         assert_eq!(
             realm
+                .agent
                 .objects
                 .module_execution(module.root.handle())
                 .unwrap()
@@ -326,6 +327,7 @@ fn a_host_abort_in_a_ready_ancestor_preserves_completed_dependencies_and_stops_o
     for module in &modules[..3] {
         assert_eq!(
             realm
+                .agent
                 .objects
                 .module_execution(module.root.handle())
                 .unwrap()
@@ -413,9 +415,9 @@ fn job_work_refusals_preserve_preflight_queues_and_abort_started_module_reaction
             if completion_job {
                 next(&mut realm);
             }
-            realm.limits.max_steps = Some(steps);
+            realm.agent.limits.max_steps = Some(steps);
             let outcome = realm.run_next_promise_job();
-            realm.limits.max_steps = None;
+            realm.agent.limits.max_steps = None;
             match outcome {
                 Err(Error::Limit { .. }) => {
                     drain(&mut realm);
@@ -425,6 +427,7 @@ fn job_work_refusals_preserve_preflight_queues_and_abort_started_module_reaction
                 Ok(PromiseJobOutcome::Reported(Error::Limit { .. })) => {
                     for module in &modules {
                         let status = realm
+                            .agent
                             .objects
                             .module_execution(module.root.handle())
                             .unwrap()

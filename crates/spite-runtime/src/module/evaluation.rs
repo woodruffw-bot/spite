@@ -36,12 +36,14 @@ impl Realm {
                 continue;
             }
             let pending_promise = match self
+                .agent
                 .objects
                 .module_evaluation(&current)
                 .map_err(Error::InvalidObject)?
             {
                 Some(Value::Object(promise)) => matches!(
-                    self.objects
+                    self.agent
+                        .objects
                         .inspect(&promise)
                         .map_err(Error::InvalidObject)?
                         .promise_state(),
@@ -50,6 +52,7 @@ impl Realm {
                 _ => false,
             };
             let execution = self
+                .agent
                 .objects
                 .module_execution_mut(&current)
                 .map_err(Error::InvalidObject)?;
@@ -86,6 +89,7 @@ impl Realm {
         })?;
         let capability = self.intrinsic_promise_capability(span)?;
         let previous = self
+            .agent
             .objects
             .module_execution(root)
             .map_err(Error::InvalidObject)?
@@ -122,6 +126,7 @@ impl Realm {
                 if let Some(&child) = catalog.nodes[node].dependencies.get(frame.next) {
                     let record = &catalog.nodes[child].record;
                     let previous = self
+                        .agent
                         .objects
                         .module_execution(record)
                         .map_err(Error::InvalidObject)?;
@@ -152,6 +157,7 @@ impl Realm {
                             .unwrap_or_else(|| record.clone()),
                     };
                     let execution = self
+                        .agent
                         .objects
                         .module_execution(&dependency)
                         .map_err(Error::InvalidObject)?
@@ -219,6 +225,7 @@ impl Realm {
         let settled = (|| match result {
             Ok(())
                 if self
+                    .agent
                     .objects
                     .module_execution(root)
                     .map_err(Error::InvalidObject)?
@@ -242,6 +249,7 @@ impl Realm {
                         for member in &stack {
                             let record = &catalog.nodes[*member].record;
                             if self
+                                .agent
                                 .objects
                                 .module_execution(record)
                                 .map_err(Error::InvalidObject)?
@@ -253,6 +261,7 @@ impl Realm {
                                 continue;
                             }
                             let execution = self
+                                .agent
                                 .objects
                                 .module_execution_mut(record)
                                 .map_err(Error::InvalidObject)?;
@@ -274,6 +283,7 @@ impl Realm {
             for (index, node) in catalog.nodes.iter().enumerate() {
                 if indices[index].is_some()
                     && self
+                        .agent
                         .objects
                         .module_execution(&node.record)
                         .map_err(Error::InvalidObject)?

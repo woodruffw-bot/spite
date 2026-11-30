@@ -101,6 +101,7 @@ impl Realm {
             .checked_add(units.len())
             .ok_or_else(capacity_error)?;
         if self
+            .agent
             .limits
             .max_string_units
             .is_some_and(|limit| length > limit)
@@ -174,7 +175,7 @@ mod tests {
             escape.length === 1 && unescape.length === 1
         "#);
         assert_eq!(result, Ok(Value::Boolean(true)));
-        realm.limits.max_string_units = Some(3);
+        realm.agent.limits.max_string_units = Some(3);
         assert!(matches!(
             realm.eval("escape('€')"),
             Err(Error::Limit { .. })

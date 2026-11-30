@@ -37,7 +37,12 @@ impl Realm {
     /// caller. Requesting it preserves the current execution allowance.
     pub fn agent_control(&mut self) -> AgentControl {
         AgentControl {
-            owner: self.atomic_waits.get_or_insert_default().owner().clone(),
+            owner: self
+                .agent
+                .atomic_waits
+                .get_or_insert_default()
+                .owner()
+                .clone(),
         }
     }
 }
@@ -74,7 +79,7 @@ mod tests {
         });
         let control = Arc::new(realm.agent_control());
         assert!(realm.record.intrinsics.is_none());
-        assert_eq!(realm.remaining_steps, Some(0));
+        assert_eq!(realm.agent.remaining_steps, Some(0));
         assert!(!control.is_terminated());
         let first = control.clone();
         let second = control.clone();

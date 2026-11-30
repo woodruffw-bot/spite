@@ -117,10 +117,11 @@ impl Realm {
     ) -> Result<bool, Error> {
         self.tick(span)?;
         let state = self
+            .agent
             .objects
             .limit_mut(helper)
             .expect("validated executing limit helper");
-        let mut budget = Budget::with_limits(None, self.remaining_steps);
+        let mut budget = Budget::with_limits(None, self.agent.remaining_steps);
         let result = if let Some(remaining) = &mut state.remaining {
             if remaining.is_zero() {
                 Ok(false)
@@ -130,7 +131,7 @@ impl Realm {
         } else {
             Ok(true)
         };
-        self.remaining_steps = budget.remaining_work();
+        self.agent.remaining_steps = budget.remaining_work();
         result.map_err(|error| Self::integer_error(error, span))
     }
 }

@@ -139,12 +139,13 @@ impl Realm {
         // cannot modify its brand/captures, and collection only occurs between
         // host operations, so this executing helper remains valid here.
         let state = self
+            .agent
             .objects
             .callback_mut(helper)
             .expect("validated executing callback helper");
-        let mut budget = Budget::with_limits(None, self.remaining_steps);
+        let mut budget = Budget::with_limits(None, self.agent.remaining_steps);
         let result = work(state, &mut budget);
-        self.remaining_steps = budget.remaining_work();
+        self.agent.remaining_steps = budget.remaining_work();
         result.map_err(|error| Self::integer_error(error, span))
     }
 }
@@ -181,6 +182,7 @@ mod tests {
             }
             assert_eq!(realm.iterator_callback_step(&helper, span), Ok(None));
             realm
+                .agent
                 .objects
                 .finish_iterator_helper(&helper, false)
                 .unwrap();

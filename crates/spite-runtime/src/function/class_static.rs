@@ -48,7 +48,7 @@ impl Realm {
                         span,
                     );
                     let result = result.and_then(|outcome| self.finish_call_outcome(outcome));
-                    self.call_depth -= 1;
+                    self.agent.call_depth -= 1;
                     result?;
                 }
             }

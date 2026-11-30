@@ -187,13 +187,13 @@ fn tag_recursion_and_output_are_bounded_before_allocation() {
     }).unwrap().join().unwrap();
     let mut realm = realm_with_symbols();
     realm.eval("let o={[tag]:'xxxx'},flag=0").unwrap();
-    realm.limits.max_string_units = Some(12);
+    realm.agent.limits.max_string_units = Some(12);
     assert!(matches!(
         realm.eval("try{Object.prototype.toString.call(o);}catch{flag=1;}finally{flag=2;}"),
         Err(Error::Limit { .. })
     ));
     check(&mut realm, "flag===0");
-    realm.limits.max_string_units = Some(13);
+    realm.agent.limits.max_string_units = Some(13);
     assert_eq!(
         realm.eval("Object.prototype.toString.call(o)"),
         Ok(Value::String(JsString::from("[object xxxx]")))
@@ -203,7 +203,7 @@ fn tag_recursion_and_output_are_bounded_before_allocation() {
         realm.eval("Object.prototype.toString.call(array)"),
         Err(Error::Limit { message, .. }) if message == "Object tag string output limit exceeded"
     ));
-    realm.limits.max_string_units = Some(14);
+    realm.agent.limits.max_string_units = Some(14);
     assert_eq!(
         realm.eval("Object.prototype.toString.call(array)"),
         Ok(Value::String(JsString::from("[object Array]")))

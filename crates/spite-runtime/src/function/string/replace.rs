@@ -60,6 +60,7 @@ impl Realm {
             // The callback's literal text is the complete result. Retain it,
             // preserving both remaining append ticks and the output check.
             if self
+                .agent
                 .limits
                 .max_string_units
                 .is_some_and(|limit| replacement.len() > limit)
@@ -310,6 +311,7 @@ impl Realm {
             .checked_add(part.len())
             .ok_or_else(|| replacement_limit(span))?;
         if self
+            .agent
             .limits
             .max_string_units
             .is_some_and(|limit| length > limit)

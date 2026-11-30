@@ -128,6 +128,7 @@ fn iterators_trace_unreferenced_sources_and_release_them_at_completion() {
         panic!("iterator");
     };
     let source = realm
+        .agent
         .objects
         .inspect(&iterator)
         .unwrap()
@@ -141,7 +142,7 @@ fn iterators_trace_unreferenced_sources_and_release_them_at_completion() {
     check(&mut realm, "i.next().value.x===7 && i.next().done");
     realm.collect(usize::MAX).unwrap();
     assert!(matches!(
-        realm.objects.inspect(&source),
+        realm.agent.objects.inspect(&source),
         Err(crate::object::Error::Heap(spite_heap::Error::StaleHandle))
     ));
     check(&mut realm, "i.next().done && i.next().value===undefined");
@@ -157,6 +158,7 @@ fn iterator_indices_cover_the_entire_array_like_length_range() {
         panic!("iterator");
     };
     realm
+        .agent
         .objects
         .set_array_iterator_index(&iterator, 9_007_199_254_740_990)
         .unwrap();

@@ -176,7 +176,8 @@ impl Realm {
         // bindings start at undefined and use assignment initialization.
         if duplicates {
             for name in names {
-                self.objects
+                self.agent
+                    .objects
                     .environment_mut(&environment)
                     .expect("parameter environment")
                     .bindings
@@ -245,6 +246,7 @@ impl Realm {
             for (name, span) in declarations {
                 self.object_work(span, |_, budget| budget.charge(name.len() + 1))?;
                 if self
+                    .agent
                     .objects
                     .environment(&environment)
                     .expect("active environment")
@@ -271,7 +273,8 @@ impl Realm {
                         }
                     })?
                 };
-                self.objects
+                self.agent
+                    .objects
                     .environment_mut(&environment)
                     .expect("active environment")
                     .bindings
@@ -434,6 +437,7 @@ mod tests {
                 panic!("setter")
             };
             realm
+                .agent
                 .objects
                 .define(
                     &list,
@@ -464,6 +468,7 @@ mod tests {
             panic!("getter")
         };
         realm
+            .agent
             .objects
             .define(
                 &list,
@@ -486,8 +491,8 @@ mod tests {
             })
         ));
         assert_eq!(realm.eval("log"), Ok(Value::String(JsString::from(""))));
-        assert_eq!(realm.call_depth, 0);
-        assert_eq!(realm.evaluation_depth, 0);
+        assert_eq!(realm.agent.call_depth, 0);
+        assert_eq!(realm.agent.evaluation_depth, 0);
         assert_eq!(realm.execution.scopes.len(), 1);
     }
 }

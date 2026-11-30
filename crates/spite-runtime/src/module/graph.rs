@@ -21,7 +21,8 @@ fn capacity_error() -> Error {
 impl Realm {
     /// Returns distinct static requests in source order, with canonical attributes.
     pub fn module_requests(&self, module: &ModuleHandle) -> Result<Vec<ModuleRequest>, Error> {
-        self.objects
+        self.agent
+            .objects
             .module_requests(module.root.handle())
             .map_err(Error::InvalidObject)
     }
@@ -39,6 +40,7 @@ impl Realm {
         mut resolve: impl FnMut(&ModuleHandle, &ModuleRequest) -> Result<ModuleHandle, Error>,
     ) -> Result<(), Error> {
         if self
+            .agent
             .objects
             .module_dependencies(root.root.handle())
             .map_err(Error::InvalidObject)?
@@ -46,8 +48,8 @@ impl Realm {
         {
             return Ok(());
         };
-        if !self.job_active {
-            self.remaining_steps = self.limits.max_steps;
+        if !self.agent.job_active {
+            self.agent.remaining_steps = self.agent.limits.max_steps;
         }
         let span = Span::new(0, 0);
         let mut nodes = Vec::new();
@@ -77,6 +79,7 @@ impl Realm {
             let record = dependency.root.handle();
             // Validate ownership before installing any graph edge.
             let loaded = self
+                .agent
                 .objects
                 .module_dependencies(record)
                 .map_err(Error::InvalidObject)?

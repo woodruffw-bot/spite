@@ -21,6 +21,7 @@ impl Realm {
         // only the static fallback survives into the observable tag Get.
         let builtin_tag = {
             let record = self
+                .agent
                 .objects
                 .inspect(&object)
                 .expect("IsArray validated the local handle");
@@ -56,6 +57,7 @@ impl Realm {
 
     fn check_object_tag_length(&mut self, length: usize, span: Span) -> Result<(), Error> {
         if self
+            .agent
             .limits
             .max_string_units
             .is_some_and(|limit| length > limit)

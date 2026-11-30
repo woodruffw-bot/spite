@@ -164,6 +164,7 @@ fn missing_ambiguous_and_cyclic_indirect_exports_fail_during_linking() {
         );
         assert_eq!(
             realm
+                .agent
                 .objects
                 .module_link_state(modules[0].root.handle())
                 .unwrap(),
@@ -218,6 +219,7 @@ fn failed_component_rolls_back_ancestors_but_preserves_completed_dependency_iden
         for module in &modules[..2] {
             assert_eq!(
                 realm
+                    .agent
                     .objects
                     .module_link_state(module.root.handle())
                     .unwrap(),
@@ -225,6 +227,7 @@ fn failed_component_rolls_back_ancestors_but_preserves_completed_dependency_iden
             );
             assert!(
                 realm
+                    .agent
                     .objects
                     .module_environment(module.root.handle())
                     .unwrap()
@@ -233,6 +236,7 @@ fn failed_component_rolls_back_ancestors_but_preserves_completed_dependency_iden
         }
         assert_eq!(
             realm
+                .agent
                 .objects
                 .module_link_state(modules[2].root.handle())
                 .unwrap(),
@@ -265,10 +269,10 @@ fn linker_rejects_unloaded_and_foreign_records_and_host_aborts_leave_no_active_c
     // environment initialization and SCC publication, without raising quotas.
     let mut completed = false;
     for steps in 0..1000 {
-        realm.remaining_steps = Some(steps);
-        realm.job_active = true;
+        realm.agent.remaining_steps = Some(steps);
+        realm.agent.job_active = true;
         let result = realm.link_module(&modules[0]);
-        realm.job_active = false;
+        realm.agent.job_active = false;
         if result.is_ok() {
             completed = true;
             break;
@@ -277,6 +281,7 @@ fn linker_rejects_unloaded_and_foreign_records_and_host_aborts_leave_no_active_c
         for module in &modules {
             assert_ne!(
                 realm
+                    .agent
                     .objects
                     .module_link_state(module.root.handle())
                     .unwrap(),

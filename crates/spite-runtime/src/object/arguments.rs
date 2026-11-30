@@ -107,6 +107,7 @@ mod tests {
     }
     fn descriptor(realm: &Realm, arguments: &Handle) -> super::super::Property {
         realm
+            .agent
             .objects
             .get_own(
                 arguments,
@@ -127,6 +128,7 @@ mod tests {
         );
         assert!(
             realm
+                .agent
                 .objects
                 .define(
                     &arguments,
@@ -143,6 +145,7 @@ mod tests {
         assert_eq!(realm.eval("args[0]"), Ok(Value::Number(7.0)));
         assert!(
             realm
+                .agent
                 .objects
                 .define(
                     &arguments,
@@ -160,6 +163,7 @@ mod tests {
         let (mut realm, arguments) = setup();
         assert!(
             realm
+                .agent
                 .objects
                 .define(
                     &arguments,
@@ -186,6 +190,7 @@ mod tests {
         };
         assert!(
             realm
+                .agent
                 .objects
                 .define(
                     &arguments,
@@ -204,6 +209,7 @@ mod tests {
         assert_eq!(realm.eval("set(9);args[0]"), Ok(Value::Number(7.0)));
         assert!(
             realm
+                .agent
                 .objects
                 .define(
                     &arguments,
@@ -221,6 +227,7 @@ mod tests {
         let (mut realm, arguments) = setup();
         assert!(
             realm
+                .agent
                 .objects
                 .define(
                     &arguments,
@@ -235,6 +242,7 @@ mod tests {
         );
         assert!(
             !realm
+                .agent
                 .objects
                 .delete(
                     &arguments,
@@ -245,6 +253,7 @@ mod tests {
         );
         assert!(
             !realm
+                .agent
                 .objects
                 .define(
                     &arguments,
@@ -262,6 +271,7 @@ mod tests {
         );
         assert!(
             !realm
+                .agent
                 .objects
                 .define(
                     &arguments,
@@ -284,7 +294,7 @@ mod tests {
         let (mut realm, arguments) = setup();
         let before = descriptor(&realm, &arguments);
         assert_eq!(
-            realm.objects.define(
+            realm.agent.objects.define(
                 &arguments,
                 "0",
                 DataDescriptor {

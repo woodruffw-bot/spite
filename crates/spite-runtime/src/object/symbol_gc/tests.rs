@@ -766,6 +766,7 @@ fn each_strong_holding_location_marks_when_live_and_is_counted_when_unreachable(
             .unwrap();
         let value = object(realm.eval("({})").unwrap());
         realm
+            .agent
             .objects
             .weak_map_set_symbol(&map, &key, Value::Object(value.clone()), &mut unlimited())
             .unwrap();
@@ -774,7 +775,7 @@ fn each_strong_holding_location_marks_when_live_and_is_counted_when_unreachable(
         realm.collect(usize::MAX).unwrap();
         assert!(weak.upgrade().is_some(), "live {name}");
         assert!(
-            realm.objects.inspect(&value).is_ok(),
+            realm.agent.objects.inspect(&value).is_ok(),
             "conditional value for live {name}"
         );
         realm.eval("holder=null").unwrap();
@@ -784,8 +785,8 @@ fn each_strong_holding_location_marks_when_live_and_is_counted_when_unreachable(
             None,
             "unreachable {name} must not look like an external Arc owner"
         );
-        stale(&realm.objects, &value);
-        assert_eq!(symbol_entries(&realm.objects, &map), 0, "{name}");
+        stale(&realm.agent.objects, &value);
+        assert_eq!(symbol_entries(&realm.agent.objects, &map), 0, "{name}");
     }
 }
 
@@ -845,6 +846,7 @@ fn a_pending_private_assignment_counts_its_internal_name_without_creating_an_ext
     let map = object(realm.eval("map").unwrap());
     let instance = object(realm.eval("holder.instance").unwrap());
     let key = realm
+        .agent
         .objects
         .inspect(&instance)
         .unwrap()
@@ -855,8 +857,9 @@ fn a_pending_private_assignment_counts_its_internal_name_without_creating_an_ext
         .symbol()
         .clone();
     let weak = key.downgrade();
-    let value = realm.objects.create(None).unwrap();
+    let value = realm.agent.objects.create(None).unwrap();
     realm
+        .agent
         .objects
         .weak_map_set_symbol(&map, &key, Value::Object(value.clone()), &mut unlimited())
         .unwrap();
@@ -864,12 +867,12 @@ fn a_pending_private_assignment_counts_its_internal_name_without_creating_an_ext
     drop(instance);
     realm.collect(usize::MAX).unwrap();
     assert!(weak.upgrade().is_some());
-    assert!(realm.objects.inspect(&value).is_ok());
+    assert!(realm.agent.objects.inspect(&value).is_ok());
     realm.eval("holder=null").unwrap();
     realm.collect(usize::MAX).unwrap();
     assert_eq!(weak.upgrade(), None);
-    stale(&realm.objects, &value);
-    assert_eq!(symbol_entries(&realm.objects, &map), 0);
+    stale(&realm.agent.objects, &value);
+    assert_eq!(symbol_entries(&realm.agent.objects, &map), 0);
 }
 
 #[test]
@@ -886,6 +889,7 @@ fn another_realms_strong_symbol_cell_is_external_to_the_collecting_heap() {
     let holder = object(other.eval("({})").unwrap());
     assert!(
         other
+            .agent
             .objects
             .define(
                 &holder,

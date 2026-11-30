@@ -109,7 +109,8 @@ impl Realm {
                     .underlying()
                     .cloned())
             });
-            self.objects
+            self.agent
+                .objects
                 .finish_iterator_helper(&helper, false)
                 .expect("validated executing helper");
             if let Some(iterator) = iterator? {
@@ -153,7 +154,8 @@ impl Realm {
         // run even after a host quota failure, without calling JavaScript cleanup.
         // Internal handles remain valid throughout a resume; collection occurs
         // only between host operations. Captures stayed traced while executing.
-        self.objects
+        self.agent
+            .objects
             .finish_iterator_helper(&helper, matches!(&result, Ok(Some(_))))
             .expect("validated executing helper");
         // GeneratorStart creates its completion result after popping the

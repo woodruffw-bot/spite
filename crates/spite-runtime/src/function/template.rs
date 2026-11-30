@@ -141,6 +141,7 @@ impl Realm {
         span: Span,
     ) -> Result<Value, Error> {
         if self
+            .agent
             .limits
             .max_string_units
             .is_some_and(|limit| string.len() > limit)

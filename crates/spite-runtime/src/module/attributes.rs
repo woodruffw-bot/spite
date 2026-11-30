@@ -28,7 +28,7 @@ impl Realm {
         keys: impl IntoIterator<Item = JsString>,
     ) -> Self {
         let mut realm = Self::new_with_supported_import_attributes(limits, keys);
-        realm.can_suspend = true;
+        realm.agent.can_suspend = true;
         realm
     }
 

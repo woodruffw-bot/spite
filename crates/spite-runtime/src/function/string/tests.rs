@@ -46,7 +46,7 @@ fn string_output_and_work_limits_skip_language_handlers() {
     realm
         .eval("let flag=0,s=Object('abcdef'),convert=String.prototype.valueOf")
         .unwrap();
-    realm.limits.max_string_units = Some(3);
+    realm.agent.limits.max_string_units = Some(3);
     for expression in [
         "String(1234)",
         "String(1234n)",
@@ -68,9 +68,9 @@ fn string_output_and_work_limits_skip_language_handlers() {
         realm.eval("String(12)"),
         Ok(Value::String(JsString::from("12")))
     );
-    realm.limits.max_string_units = Some(1000);
+    realm.agent.limits.max_string_units = Some(1000);
     let input = Value::String(JsString::from("x".repeat(100).as_str()));
-    realm.remaining_steps = Some(50);
+    realm.agent.remaining_steps = Some(50);
     assert!(matches!(
         realm.this_string_value(&input, Span::new(0, 0)),
         Err(Error::Limit { .. })
@@ -83,7 +83,7 @@ fn code_construction_charges_each_utf16_unit_against_output_limits() {
     realm
         .eval("let flag=0,f=String.fromCodePoint,g=String.fromCharCode")
         .unwrap();
-    realm.limits.max_string_units = Some(1);
+    realm.agent.limits.max_string_units = Some(1);
     for expression in ["f(0x10000)", "g(65,66)"] {
         assert!(
             matches!(
@@ -104,26 +104,26 @@ fn well_formedness_bounds_scans_and_replacement_allocation() {
     let mut realm = Realm::default();
     let input = Value::String(JsString::from_code_units(vec![0xd800; 100]));
     for replace in [false, true] {
-        realm.remaining_steps = Some(50);
+        realm.agent.remaining_steps = Some(50);
         assert!(matches!(
             realm.string_well_formed(input.clone(), replace, Span::new(0, 0)),
             Err(Error::Limit { .. })
         ));
     }
-    realm.remaining_steps = Some(1000);
-    realm.limits.max_string_units = Some(99);
+    realm.agent.remaining_steps = Some(1000);
+    realm.agent.limits.max_string_units = Some(99);
     for limited in [
         input.clone(),
         Value::String(JsString::from("x".repeat(100).as_str())),
         Value::String(JsString::from("💩".repeat(50).as_str())),
     ] {
-        realm.remaining_steps = Some(1000);
+        realm.agent.remaining_steps = Some(1000);
         assert!(matches!(
             realm.string_well_formed(limited, true, Span::new(0, 0)),
             Err(Error::Limit { .. })
         ));
     }
-    realm.limits.max_string_units = Some(100);
+    realm.agent.limits.max_string_units = Some(100);
     assert_eq!(
         realm.string_well_formed(input, true, Span::new(0, 0)),
         Ok(Value::String(JsString::from_code_units(vec![0xfffd; 100])))
@@ -135,13 +135,13 @@ fn sequence_methods_bound_copying_and_output_lengths() {
     let mut realm = Realm::default();
     let input = Value::String(JsString::from("a".repeat(100).as_str()));
     let span = Span::new(0, 0);
-    realm.remaining_steps = Some(50);
+    realm.agent.remaining_steps = Some(50);
     assert!(matches!(
         realm.string_concat(input.clone(), vec![].into_iter(), span),
         Err(Error::Limit { .. })
     ));
     for relative in [false, true] {
-        realm.remaining_steps = Some(50);
+        realm.agent.remaining_steps = Some(50);
         assert!(matches!(
             realm.string_substring(
                 input.clone(),
@@ -152,8 +152,8 @@ fn sequence_methods_bound_copying_and_output_lengths() {
             ),
             Err(Error::Limit { .. })
         ));
-        realm.remaining_steps = Some(1000);
-        realm.limits.max_string_units = Some(99);
+        realm.agent.remaining_steps = Some(1000);
+        realm.agent.limits.max_string_units = Some(99);
         assert!(matches!(
             realm.string_substring(
                 input.clone(),
@@ -174,9 +174,9 @@ fn sequence_methods_bound_copying_and_output_lengths() {
             ),
             Ok(Value::String(JsString::from("a")))
         );
-        realm.limits.max_string_units = Some(100);
+        realm.agent.limits.max_string_units = Some(100);
     }
-    realm.remaining_steps = Some(1000);
+    realm.agent.remaining_steps = Some(1000);
     assert!(matches!(
         realm.string_concat(
             input.clone(),
@@ -220,7 +220,7 @@ fn whole_functional_replacement_retains_returned_storage_and_output_checks() {
         assert_eq!(result, expected);
         assert_eq!(result.code_units().as_ptr(), expected.code_units().as_ptr());
     }
-    realm.limits.max_string_units = Some(expected.len() - 1);
+    realm.agent.limits.max_string_units = Some(expected.len() - 1);
     assert!(matches!(
         realm.string_replace(
             Value::String(JsString::from("a")),
@@ -230,7 +230,7 @@ fn whole_functional_replacement_retains_returned_storage_and_output_checks() {
         ),
         Err(Error::Limit { message, .. }) if message == "string length limit exceeded"
     ));
-    realm.limits.max_string_units = None;
+    realm.agent.limits.max_string_units = None;
     assert_eq!(realm.eval("calls"), Ok(Value::Number(3.0)));
 }
 
@@ -241,7 +241,7 @@ fn splitting_without_matches_retains_source_storage_and_output_checks() {
     let span = Span::new(0, 0);
     let string = JsString::from_code_units(vec![0x61, 0xd800, 0x4e2d, 0xdc00]);
     for separator in [",", "long separator"] {
-        realm.remaining_steps = Some(1000);
+        realm.agent.remaining_steps = Some(1000);
         let Value::Object(array) = realm
             .string_split(
                 Value::String(string.clone()),
@@ -262,8 +262,8 @@ fn splitting_without_matches_retains_source_storage_and_output_checks() {
         assert_eq!(part, string);
         assert_eq!(part.code_units().as_ptr(), string.code_units().as_ptr());
     }
-    realm.remaining_steps = Some(1000);
-    realm.limits.max_string_units = Some(string.len() - 1);
+    realm.agent.remaining_steps = Some(1000);
+    realm.agent.limits.max_string_units = Some(string.len() - 1);
     assert!(matches!(
         realm.string_split(
             Value::String(string),
@@ -285,13 +285,13 @@ fn trimming_bounds_scans_and_copies_only_the_result() {
         Builtin::StringTrimStart,
         Builtin::StringTrimEnd,
     ] {
-        realm.remaining_steps = Some(50);
+        realm.agent.remaining_steps = Some(50);
         assert!(matches!(
             realm.string_trim(builtin, input.clone(), span),
             Err(Error::Limit { .. })
         ));
-        realm.remaining_steps = Some(1000);
-        realm.limits.max_string_units = Some(0);
+        realm.agent.remaining_steps = Some(1000);
+        realm.agent.limits.max_string_units = Some(0);
         assert_eq!(
             realm.string_trim(builtin, input.clone(), span),
             Ok(Value::String(JsString::from("")))
@@ -308,13 +308,13 @@ fn repetition_and_padding_charge_output_work_before_allocating() {
     let mut realm = Realm::default();
     let input = Value::String(JsString::from("a"));
     let span = Span::new(0, 0);
-    realm.remaining_steps = Some(50);
+    realm.agent.remaining_steps = Some(50);
     assert!(matches!(
         realm.string_repeat(input.clone(), Value::Number(100.0), span),
         Err(Error::Limit { .. })
     ));
     for at_start in [false, true] {
-        realm.remaining_steps = Some(50);
+        realm.agent.remaining_steps = Some(50);
         assert!(matches!(
             realm.string_pad(
                 input.clone(),
@@ -328,8 +328,8 @@ fn repetition_and_padding_charge_output_work_before_allocating() {
     }
     // Platform capacity overflow must be a host limit, even if the embedding
     // disables practical work/length bounds. This cannot request real storage.
-    realm.remaining_steps = None;
-    realm.limits.max_string_units = None;
+    realm.agent.remaining_steps = None;
+    realm.agent.limits.max_string_units = None;
     let count = (usize::MAX / 2 + 1) as f64;
     assert!(matches!(
         realm.string_repeat(input, Value::Number(count), span),
@@ -344,7 +344,7 @@ fn substring_search_observes_agent_termination_without_a_work_quota() {
     for backwards in [false, true] {
         let mut realm = Realm::default();
         realm.agent_control().terminate();
-        assert_eq!(realm.remaining_steps, None);
+        assert_eq!(realm.agent.remaining_steps, None);
         assert!(matches!(
             realm.find_string(&input, &search, if backwards { 8 } else { 0 }, backwards, Span::new(0, 0)),
             Err(Error::Host { message, .. }) if message == "agent terminated by host"
@@ -358,7 +358,7 @@ fn substring_search_bounds_repeated_candidate_comparisons() {
     let input = Value::String(JsString::from("a".repeat(100).as_str()));
     let search = Value::String(JsString::from(format!("{}b", "a".repeat(39)).as_str()));
     for backwards in [false, true] {
-        realm.remaining_steps = Some(500);
+        realm.agent.remaining_steps = Some(500);
         assert!(matches!(
             realm.string_index_of(
                 input.clone(),
@@ -369,7 +369,7 @@ fn substring_search_bounds_repeated_candidate_comparisons() {
             ),
             Err(Error::Limit { .. })
         ));
-        realm.remaining_steps = Some(500);
+        realm.agent.remaining_steps = Some(500);
         let expected = if backwards { 60.0 } else { 0.0 };
         assert_eq!(
             realm.string_index_of(
@@ -393,7 +393,7 @@ fn search_predicates_charge_comparisons_before_inspecting_code_units() {
         Builtin::StringStartsWith,
         Builtin::StringEndsWith,
     ] {
-        realm.remaining_steps = Some(50);
+        realm.agent.remaining_steps = Some(50);
         assert!(matches!(
             realm.string_search_predicate(
                 builtin,
@@ -413,27 +413,27 @@ fn single_repetition_keeps_output_work_and_agent_checks() {
     let input = Value::String(JsString::from_code_units(vec![0xd800, 0, 0x4e2d, 0xdc00]));
     for count in [1.0, 1.75] {
         let mut realm = Realm::default();
-        realm.limits.max_string_units = Some(4);
-        realm.remaining_steps = Some(5);
+        realm.agent.limits.max_string_units = Some(4);
+        realm.agent.remaining_steps = Some(5);
         assert_eq!(
             realm.string_repeat(input.clone(), Value::Number(count), span),
             Ok(input.clone())
         );
-        assert_eq!(realm.remaining_steps, Some(0));
-        realm.remaining_steps = Some(4);
+        assert_eq!(realm.agent.remaining_steps, Some(0));
+        realm.agent.remaining_steps = Some(4);
         assert!(matches!(
             realm.string_repeat(input.clone(), Value::Number(count), span),
             Err(Error::Limit { .. })
         ));
         // Length rejection precedes work debit, as in repeated_string_buffer.
-        realm.limits.max_string_units = Some(3);
-        realm.remaining_steps = Some(5);
+        realm.agent.limits.max_string_units = Some(3);
+        realm.agent.remaining_steps = Some(5);
         assert!(
             matches!(realm.string_repeat(input.clone(), Value::Number(count), span), Err(Error::Limit { message, .. }) if message == "string allocation limit exceeded")
         );
-        assert_eq!(realm.remaining_steps, Some(5));
-        realm.limits.max_string_units = Some(4);
-        realm.remaining_steps = None;
+        assert_eq!(realm.agent.remaining_steps, Some(5));
+        realm.agent.limits.max_string_units = Some(4);
+        realm.agent.remaining_steps = None;
         realm.agent_control().terminate();
         assert!(
             matches!(realm.string_repeat(input.clone(), Value::Number(count), span), Err(Error::Host { message, .. }) if message == "agent terminated by host")

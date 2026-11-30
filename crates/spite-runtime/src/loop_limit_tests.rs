@@ -23,7 +23,7 @@ fn infinite_loops_exhaust_the_host_budget_and_restore_scopes() {
         // the fixture before enabling the original loop-execution quota.
         let mut realm = Realm::default();
         realm.eval("let x = 1").unwrap();
-        realm.limits.max_steps = Some(100);
+        realm.agent.limits.max_steps = Some(100);
         assert!(
             matches!(realm.eval(source), Err(Error::Limit { .. })),
             "{source}"
@@ -35,7 +35,7 @@ fn infinite_loops_exhaust_the_host_budget_and_restore_scopes() {
     // the same realm, so both host and language failures must unwind scopes.
     let mut realm = Realm::default();
     realm.eval("let x = 1").unwrap();
-    realm.limits.max_steps = Some(100);
+    realm.agent.limits.max_steps = Some(100);
     assert!(matches!(
         realm.eval("a: while (true) { let x = 2; while (true) continue a; }"),
         Err(Error::Limit { .. })

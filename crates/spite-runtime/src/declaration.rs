@@ -35,6 +35,7 @@ impl Realm {
         for statement in statements {
             for (name, span, _) in lexical_declarations(statement, functions_lexical) {
                 if self
+                    .agent
                     .objects
                     .environment(&handle)
                     .expect("active environment")
@@ -69,6 +70,7 @@ impl Realm {
             .expect("active environment")
             .clone();
         let scope = &mut self
+            .agent
             .objects
             .environment_mut(&handle)
             .expect("active environment")
@@ -124,6 +126,7 @@ impl Realm {
         for binding in &declarations {
             self.tick(binding.span)?;
             if self
+                .agent
                 .objects
                 .environment(&self.execution.scopes[0])
                 .expect("global environment")
@@ -150,6 +153,7 @@ impl Realm {
             let name = function.name.as_ref().expect("named declaration");
             self.tick(name.span)?;
             if self
+                .agent
                 .objects
                 .environment(&self.execution.scopes[0])
                 .expect("global environment")

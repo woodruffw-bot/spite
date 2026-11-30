@@ -272,7 +272,8 @@ impl Realm {
                 .scopes
                 .last()
                 .expect("class private environment");
-            self.objects
+            self.agent
+                .objects
                 .environment_mut(environment)
                 .expect("class private environment")
                 .private_names = private_names;
@@ -482,7 +483,8 @@ impl Realm {
         // The name remains uninitialized during *all* computed names. Methods
         // capture this immutable binding, not the mutable declaration binding.
         if let Some(name) = &syntax.name {
-            self.objects
+            self.agent
+                .objects
                 .environment_mut(&context.environment)
                 .expect("class environment")
                 .bindings
@@ -512,7 +514,7 @@ impl Realm {
                 ExprKind::Parenthesized(inner) => self.named_class_expression(inner, name),
                 _ => unreachable!("anonymous class definition"),
             });
-        self.evaluation_depth -= 1;
+        self.agent.evaluation_depth -= 1;
         result
     }
 }
@@ -559,31 +561,34 @@ mod tests {
         ] {
             assert_eq!(
                 realm
+                    .agent
                     .objects
                     .make_class_constructor(&function, &home, false, false),
                 Err(expected)
             );
             assert!(matches!(
-                realm.objects.inspect(&function).unwrap().callable(),
+                realm.agent.objects.inspect(&function).unwrap().callable(),
                 Some(Callable::Ordinary(_))
             ));
         }
         assert_eq!(
             realm
+                .agent
                 .objects
                 .make_class_constructor(&method, &home, false, false),
             Err(ObjectError::WrongKind)
         );
         assert!(matches!(
-            realm.objects.inspect(&method).unwrap().callable(),
+            realm.agent.objects.inspect(&method).unwrap().callable(),
             Some(Callable::Method(_))
         ));
         realm
+            .agent
             .objects
             .make_class_constructor(&function, &home, false, false)
             .unwrap();
         let Some(Callable::ClassConstructor(method)) =
-            realm.objects.inspect(&function).unwrap().callable()
+            realm.agent.objects.inspect(&function).unwrap().callable()
         else {
             panic!("class constructor")
         };
@@ -604,7 +609,7 @@ mod tests {
             (stale, ObjectError::Heap(spite_heap::Error::StaleHandle)),
             (non_constructor, ObjectError::WrongKind),
         ] {
-            let result = realm.objects.create_function_environment(
+            let result = realm.agent.objects.create_function_environment(
                 realm.execution.scopes.last().unwrap().clone(),
                 BTreeMap::new(),
                 Value::Undefined,
@@ -624,12 +629,12 @@ mod tests {
     fn opt_in_class_name_limit_restores_outer_strictness_and_environment() {
         let mut realm = Realm::default();
         realm.eval("let flag=0;").unwrap();
-        realm.limits.max_string_units = Some(8);
+        realm.agent.limits.max_string_units = Some(8);
         assert!(matches!(
             realm.eval("try{class LongClassName{}}catch{flag=1;}finally{flag=2;}"),
             Err(Error::Limit { .. })
         ));
-        realm.limits.max_string_units = None;
+        realm.agent.limits.max_string_units = None;
         assert_eq!(realm.eval("flag"), Ok(Value::Number(0.0)));
         assert_eq!(realm.eval("after=3"), Ok(Value::Number(3.0)));
         assert_eq!(

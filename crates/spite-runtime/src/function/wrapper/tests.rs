@@ -31,6 +31,7 @@ fn number_accessor_receivers_preserve_negative_zero_and_box_only_for_non_strict_
             panic!("setter")
         };
         realm
+            .agent
             .objects
             .define(
                 &prototype,
@@ -69,6 +70,7 @@ fn number_slots_and_tags_do_not_depend_on_the_current_prototype() {
         panic!("wrapper")
     };
     realm
+        .agent
         .objects
         .set_prototype(&handle, None, &mut Budget::new(100))
         .unwrap();
@@ -88,7 +90,7 @@ fn number_string_limits_abort_without_running_catch_or_finally() {
     realm
         .eval("Number.prototype.s=Number.prototype.toString; let flag=0;")
         .unwrap();
-    realm.limits.max_string_units = Some(3);
+    realm.agent.limits.max_string_units = Some(3);
     assert_eq!(
         realm.eval("(100).s()"),
         Ok(Value::String(JsString::from("100")))

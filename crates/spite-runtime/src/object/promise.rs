@@ -191,8 +191,12 @@ mod tests {
     }
 
     fn fulfilled(realm: &Realm, promise: &Handle, expected: Value) {
-        let Some(PromiseState::Fulfilled(value)) =
-            realm.objects.inspect(promise).unwrap().promise_state()
+        let Some(PromiseState::Fulfilled(value)) = realm
+            .agent
+            .objects
+            .inspect(promise)
+            .unwrap()
+            .promise_state()
         else {
             panic!("fulfilled")
         };
@@ -200,8 +204,12 @@ mod tests {
     }
 
     fn rejected(realm: &Realm, promise: &Handle, expected: Value) {
-        let Some(PromiseState::Rejected(value)) =
-            realm.objects.inspect(promise).unwrap().promise_state()
+        let Some(PromiseState::Rejected(value)) = realm
+            .agent
+            .objects
+            .inspect(promise)
+            .unwrap()
+            .promise_state()
         else {
             panic!("rejected")
         };
@@ -244,7 +252,7 @@ mod tests {
         );
         assert_eq!(realm.eval("log"), Ok(Value::String("ge".into())));
         assert!(matches!(
-            realm.objects.inspect(&p).unwrap().promise_state(),
+            realm.agent.objects.inspect(&p).unwrap().promise_state(),
             Some(PromiseState::Pending)
         ));
         assert!(matches!(
@@ -289,7 +297,7 @@ mod tests {
             "let resolve,p=new Promise(r=>{resolve=r});resolve(p);p",
         );
         let Some(PromiseState::Rejected(value)) =
-            realm.objects.inspect(&p).unwrap().promise_state()
+            realm.agent.objects.inspect(&p).unwrap().promise_state()
         else {
             panic!("rejected")
         };
@@ -365,20 +373,20 @@ mod tests {
         realm
             .eval("Promise.resolve({then(resolve){resolve(1)}})")
             .unwrap();
-        realm.job_active = true;
+        realm.agent.job_active = true;
         assert!(matches!(
             realm.run_next_promise_job(),
             Err(RuntimeError::Host { .. })
         ));
-        assert_eq!(realm.promise_jobs.len(), 1);
-        realm.job_active = false;
-        realm.limits.max_steps = Some(0);
+        assert_eq!(realm.agent.promise_jobs.len(), 1);
+        realm.agent.job_active = false;
+        realm.agent.limits.max_steps = Some(0);
         assert!(matches!(
             realm.run_next_promise_job(),
             Err(RuntimeError::Limit { .. })
         ));
-        assert_eq!(realm.promise_jobs.len(), 1);
-        realm.limits.max_steps = None;
+        assert_eq!(realm.agent.promise_jobs.len(), 1);
+        realm.agent.limits.max_steps = None;
         assert!(matches!(
             realm.run_next_promise_job(),
             Ok(PromiseJobOutcome::Completed)

@@ -25,8 +25,8 @@ impl Realm {
     /// Ordinary realms have no Test262 host unless this method is called.
     pub fn install_test262_host(&mut self) -> Result<(), Error> {
         self.initialize_realm()?;
-        if !self.job_active {
-            self.remaining_steps = self.limits.max_steps;
+        if !self.agent.job_active {
+            self.agent.remaining_steps = self.agent.limits.max_steps;
         }
         let span = Span::new(0, 0);
         let intrinsics = self.record.intrinsics.as_ref().expect("initialized realm");
@@ -150,10 +150,10 @@ impl Realm {
         let context = ExecutionContext::new(scopes, Some(global), false, None);
         // Re-entry belongs to the current execution sequence. In particular,
         // evaluate() must not reset the work allowance for each nested Script.
-        let caller_job = std::mem::replace(&mut self.job_active, true);
+        let caller_job = std::mem::replace(&mut self.agent.job_active, true);
         let result =
             self.with_source_execution_context(context, span, |realm| realm.evaluate(&script));
-        self.job_active = caller_job;
+        self.agent.job_active = caller_job;
         result
     }
 
@@ -171,6 +171,7 @@ impl Realm {
                 message: "Script source capacity exceeded".into(),
             })?;
         if self
+            .agent
             .limits
             .max_source_bytes
             .is_some_and(|limit| bytes > limit)

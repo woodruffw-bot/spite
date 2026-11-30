@@ -80,7 +80,7 @@ impl Realm {
         work: impl FnOnce(&mut Registry, &mut Budget) -> Result<T, RegistryError>,
     ) -> Result<T, Error> {
         self.tick(span)?;
-        let mut budget = Budget::with_work_limit(self.remaining_steps);
+        let mut budget = Budget::with_work_limit(self.agent.remaining_steps);
         let result = {
             let mut registry = REGISTRY
                 .get_or_init(|| Mutex::new(Registry::new(None, None)))
@@ -93,7 +93,7 @@ impl Realm {
             // an output conversion that could re-enter the realm.
             work(&mut registry, &mut budget)
         };
-        self.remaining_steps = budget.remaining_work();
+        self.agent.remaining_steps = budget.remaining_work();
         result.map_err(|error| Error::Limit {
             span,
             message: match error {
@@ -108,6 +108,7 @@ impl Realm {
         // Conversion can call Symbol.for itself; it must finish before locking.
         let key = self.string(key, span)?;
         if self
+            .agent
             .limits
             .max_string_units
             .is_some_and(|limit| key.len() > limit)

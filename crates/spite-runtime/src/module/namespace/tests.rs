@@ -260,11 +260,11 @@ fn namespace_and_evaluation_host_calls_reset_opted_in_work_without_resetting_act
     assert!(realm.module_namespace(&other).is_ok());
     let waiting = realm.create_module("export let z=3").unwrap();
     realm.module_namespace(&waiting).unwrap();
-    realm.remaining_steps = Some(0);
-    realm.job_active = true;
+    realm.agent.remaining_steps = Some(0);
+    realm.agent.job_active = true;
     assert!(matches!(
         realm.evaluate_module_record(&waiting),
         Err(Error::Limit { .. })
     ));
-    realm.job_active = false;
+    realm.agent.job_active = false;
 }

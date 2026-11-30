@@ -12,16 +12,19 @@ pub(crate) struct GcRequest {
 
 impl Realm {
     pub(super) fn request_host_gc(&mut self, span: Span) -> Result<Value, Error> {
-        let capacity_work = if self.gc_requests.len() == self.gc_requests.capacity() {
-            self.gc_requests.len() + 1
+        let capacity_work = if self.agent.gc_requests.len() == self.agent.gc_requests.capacity() {
+            self.agent.gc_requests.len() + 1
         } else {
             1
         };
         self.object_work(span, |_, budget| budget.charge(capacity_work))?;
-        self.gc_requests.try_reserve(1).map_err(|_| Error::Limit {
-            span,
-            message: "collection request capacity exceeded".into(),
-        })?;
+        self.agent
+            .gc_requests
+            .try_reserve(1)
+            .map_err(|_| Error::Limit {
+                span,
+                message: "collection request capacity exceeded".into(),
+            })?;
         let capability = self.intrinsic_promise_capability(span)?;
         let roots = [
             self.root_host_value(&capability.promise, span)?,
@@ -29,7 +32,7 @@ impl Realm {
             self.root_host_value(&capability.reject, span)?,
         ];
         let promise = capability.promise.clone();
-        self.gc_requests.push_back(GcRequest {
+        self.agent.gc_requests.push_back(GcRequest {
             capability,
             _roots: roots,
         });
@@ -50,7 +53,7 @@ impl Realm {
     /// Reports pending collection requests from the explicitly installed host.
     #[must_use]
     pub fn has_requested_gc(&self) -> bool {
-        !self.gc_requests.is_empty()
+        !self.agent.gc_requests.is_empty()
     }
 
     /// Services pending host collection requests between JavaScript executions.
@@ -66,21 +69,25 @@ impl Realm {
     /// never become JavaScript rejections. An empty queue returns false.
     pub fn run_requested_gc(&mut self, max_work: usize) -> Result<bool, Error> {
         let span = Span::new(0, 0);
-        if self.call_depth != 0 || self.evaluation_depth != 0 || self.job_active {
+        if self.agent.call_depth != 0 || self.agent.evaluation_depth != 0 || self.agent.job_active {
             return Err(Error::Host {
                 span,
                 message: "cannot service collection during active execution".into(),
             });
         }
-        if self.gc_requests.is_empty() {
+        if self.agent.gc_requests.is_empty() {
             return Ok(false);
         }
         self.clear_kept_objects()?;
-        let caller_work = self.remaining_steps;
-        self.remaining_steps = self.limits.max_steps;
-        self.job_active = true;
+        let caller_work = self.agent.remaining_steps;
+        self.agent.remaining_steps = self.agent.limits.max_steps;
+        self.agent.job_active = true;
         let result = (|| {
-            let budget = self.remaining_steps.unwrap_or(usize::MAX).min(max_work);
+            let budget = self
+                .agent
+                .remaining_steps
+                .unwrap_or(usize::MAX)
+                .min(max_work);
             let collected = self.collect(budget).map_err(|error| match error {
                 spite_heap::Error::Capacity | spite_heap::Error::Limit => Error::Limit {
                     span,
@@ -91,12 +98,12 @@ impl Realm {
                     message: error.to_string(),
                 },
             })?;
-            if let Some(remaining) = &mut self.remaining_steps {
+            if let Some(remaining) = &mut self.agent.remaining_steps {
                 *remaining -= collected.work_used;
             }
             // Root guards remain live throughout collection and settlement.
             // Resolving with undefined queues reactions without calling user code.
-            let requests = std::mem::take(&mut self.gc_requests);
+            let requests = std::mem::take(&mut self.agent.gc_requests);
             for request in requests {
                 self.call(
                     request.capability.resolve,
@@ -107,8 +114,8 @@ impl Realm {
             }
             Ok(true)
         })();
-        self.job_active = false;
-        self.remaining_steps = caller_work;
+        self.agent.job_active = false;
+        self.agent.remaining_steps = caller_work;
         result
     }
 }

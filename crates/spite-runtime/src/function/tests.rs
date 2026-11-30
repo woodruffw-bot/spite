@@ -10,22 +10,32 @@ fn object_prototype_is_immutable_and_function_prototype_is_callable() {
     let intrinsics = realm.record.intrinsics.as_ref().unwrap();
     let object = intrinsics.object_prototype.clone();
     let function = intrinsics.function_prototype.clone();
-    assert!(realm.objects.inspect(&object).unwrap().is_extensible());
     assert!(
         realm
+            .agent
+            .objects
+            .inspect(&object)
+            .unwrap()
+            .is_extensible()
+    );
+    assert!(
+        realm
+            .agent
             .objects
             .set_prototype(&object, None, &mut Budget::new(100))
             .unwrap()
     );
     assert!(
         !realm
+            .agent
             .objects
             .set_prototype(&object, Some(&function), &mut Budget::new(100))
             .unwrap()
     );
-    let independent = realm.objects.create(None).unwrap();
+    let independent = realm.agent.objects.create(None).unwrap();
     assert!(
         !realm
+            .agent
             .objects
             .set_prototype(&object, Some(&independent), &mut Budget::new(100))
             .unwrap()
@@ -48,7 +58,7 @@ fn restricted_descriptors_share_a_frozen_nonextensible_thrower() {
     let intrinsics = realm.record.intrinsics.as_ref().unwrap();
     let function = intrinsics.function_prototype.clone();
     let thrower = intrinsics.throw_type_error.clone();
-    let object = realm.objects.inspect(&thrower).unwrap();
+    let object = realm.agent.objects.inspect(&thrower).unwrap();
     assert!(object.is_callable());
     assert!(!object.is_extensible());
     assert_eq!(object.prototype(), Some(&function));
@@ -66,6 +76,7 @@ fn restricted_descriptors_share_a_frozen_nonextensible_thrower() {
     }
     for name in ["caller", "arguments"] {
         let crate::object::Property::Accessor(property) = realm
+            .agent
             .objects
             .inspect(&function)
             .unwrap()
@@ -79,6 +90,7 @@ fn restricted_descriptors_share_a_frozen_nonextensible_thrower() {
         assert!(!property.enumerable && property.configurable);
         assert!(
             realm
+                .agent
                 .objects
                 .delete(&function, &JsString::from(name), &mut Budget::new(1000))
                 .unwrap()
@@ -94,7 +106,7 @@ fn restricted_descriptors_share_a_frozen_nonextensible_thrower() {
         realm.collect(usize::MAX).unwrap().live,
         crate::test_support::REALM_ENTRIES
     );
-    assert!(realm.objects.inspect(&thrower).is_ok());
+    assert!(realm.agent.objects.inspect(&thrower).is_ok());
 }
 
 #[test]
@@ -110,7 +122,7 @@ fn call_forwarding_is_iterative_and_budgeted() {
         realm.call(call.clone(), call.clone(), arguments, Span::new(0, 0)),
         Ok(Value::String(JsString::from("[object Null]")))
     );
-    realm.remaining_steps = Some(3);
+    realm.agent.remaining_steps = Some(3);
     assert!(matches!(
         realm.call(call.clone(), call.clone(), vec![call; 10], Span::new(0, 0)),
         Err(Error::Limit { .. })
@@ -130,6 +142,7 @@ fn native_source_does_not_read_the_name_property() {
     let function = intrinsics.object_value_of.clone();
     let thrower = intrinsics.throw_type_error.clone();
     realm
+        .agent
         .objects
         .define(
             &function,
@@ -172,6 +185,7 @@ fn apply_reads_every_index_with_the_list_receiver_before_calling_the_target() {
     let value_of = intrinsics.object_value_of.clone();
     let thrower = intrinsics.throw_type_error.clone();
     realm
+        .agent
         .objects
         .define(
             &base,
@@ -191,6 +205,7 @@ fn apply_reads_every_index_with_the_list_receiver_before_calling_the_target() {
         Ok(Value::Boolean(true))
     );
     realm
+        .agent
         .objects
         .define(
             &base,

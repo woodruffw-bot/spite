@@ -252,11 +252,16 @@ mod tests {
                 .expect("Proxy state");
             // The native trap uses only argument0 (the target), avoiding any
             // second language-function argument copy of the BigInt receiver.
-            realm.remaining_steps = Some(10_000);
+            realm.agent.remaining_steps = Some(10_000);
             let result = realm.proxy_call(state, &this, &[], span);
-            realm.remaining_steps = None;
+            realm.agent.remaining_steps = None;
             assert_eq!(realm.eval("getterCalls").unwrap(), Value::Number(1.0));
-            let extensible = realm.objects.inspect(&target).unwrap().is_extensible();
+            let extensible = realm
+                .agent
+                .objects
+                .inspect(&target)
+                .unwrap()
+                .is_extensible();
             if large {
                 assert!(matches!(result, Err(Error::Limit { .. })));
                 assert!(extensible);

@@ -17,6 +17,7 @@ impl Realm {
             .checked_add(units.len())
             .ok_or_else(|| capacity_error(span))?;
         if self
+            .agent
             .limits
             .max_string_units
             .is_some_and(|limit| length > limit)
@@ -44,7 +45,7 @@ impl Realm {
         let mut index = 0;
         // Copy an ordinary BMP prefix at once when no per-unit work or agent
         // checks are needed. Escapes and surrogates keep the shared loop below.
-        if self.remaining_steps.is_none() && self.atomic_waits.is_none() {
+        if self.agent.remaining_steps.is_none() && self.agent.atomic_waits.is_none() {
             index = units
                 .iter()
                 .position(|&unit| {

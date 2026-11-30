@@ -24,7 +24,7 @@ impl Realm {
             // GroupBy has already deduplicated these converted keys. The
             // null-prototype result stays private and extensible throughout
             // materialization. Retain the charged dispatch for quotas/agents.
-            if self.remaining_steps.is_none() && self.atomic_waits.is_none() {
+            if self.agent.remaining_steps.is_none() && self.agent.atomic_waits.is_none() {
                 self.object_work(span, |objects, budget| {
                     objects.append_unique_data_property(&result, key, value, budget)
                 })?;
@@ -75,8 +75,9 @@ impl Realm {
         // PropertyKey hashes immutable UTF-16 contents or Symbol identity.
         // Keep the existing charged scan for explicit work limits and agents.
         #[allow(clippy::mutable_key_type)]
-        let mut lookup =
-            (self.remaining_steps.is_none() && self.atomic_waits.is_none()).then(HashMap::new);
+        let mut lookup = (self.agent.remaining_steps.is_none()
+            && self.agent.atomic_waits.is_none())
+        .then(HashMap::new);
         loop {
             self.tick(span)?;
             // This specification bound precedes the next step, even when that
@@ -126,7 +127,9 @@ impl Realm {
         // AddValueToKeyedGroup compares converted strings by code units and
         // Symbols by identity. Preserve first-key and within-group value order.
         // Callbacks can lazily register atomic waits and enable agent control.
-        if lookup.is_some() && (self.remaining_steps.is_some() || self.atomic_waits.is_some()) {
+        if lookup.is_some()
+            && (self.agent.remaining_steps.is_some() || self.agent.atomic_waits.is_some())
+        {
             *lookup = None;
         }
         let existing = if let Some(lookup) = lookup.as_ref() {

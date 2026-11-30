@@ -54,7 +54,7 @@ impl Realm {
             StatementKind::Return(_) => unreachable!("return statement dispatched above"),
             _ => self.statement_inner(statement, labels),
         };
-        self.evaluation_depth -= 1;
+        self.agent.evaluation_depth -= 1;
         result
     }
 
@@ -81,7 +81,8 @@ impl Realm {
                     .scopes
                     .last()
                     .expect("declaration environment");
-                self.objects
+                self.agent
+                    .objects
                     .environment_mut(environment)
                     .expect("declaration environment")
                     .bindings
@@ -163,9 +164,9 @@ impl Realm {
                 // Calls in the protected body must still reach its handler or
                 // finalizer. A catch without finally and the finalizer itself
                 // can contain tail positions (15.10.2).
-                let tail_scope = self.tail_scope.take();
+                let tail_scope = self.agent.tail_scope.take();
                 let body_result = self.statement(body);
-                self.tail_scope = if finalizer.is_none() {
+                self.agent.tail_scope = if finalizer.is_none() {
                     tail_scope
                 } else {
                     None
@@ -177,7 +178,7 @@ impl Realm {
                     },
                     other => other,
                 };
-                self.tail_scope = tail_scope;
+                self.agent.tail_scope = tail_scope;
                 // Host failures cannot enter or be suppressed by language control.
                 if result.as_ref().is_err_and(|e| !e.is_language_exception()) {
                     return result;
@@ -313,9 +314,9 @@ impl Realm {
                     "for-await-of is handled by the async execution driver"
                 );
                 // IteratorClose must observe the actual call completion.
-                let tail_scope = self.tail_scope.take();
+                let tail_scope = self.agent.tail_scope.take();
                 let result = self.for_of(binding, iterable, body, labels, statement.span);
-                self.tail_scope = tail_scope;
+                self.agent.tail_scope = tail_scope;
                 result
             }
             StatementKind::ForIn {
@@ -426,8 +427,8 @@ impl Realm {
         update: Option<&Expr>,
         body: &Statement,
     ) -> bool {
-        if self.limits.max_steps.is_some()
-            || self.limits.max_heap_entries.is_some()
+        if self.agent.limits.max_steps.is_some()
+            || self.agent.limits.max_heap_entries.is_some()
             || bindings.is_empty()
         {
             return false;
@@ -435,7 +436,7 @@ impl Realm {
         let Some(current) = self.execution.scopes.last() else {
             return false;
         };
-        let Ok(environment) = self.objects.environment(current) else {
+        let Ok(environment) = self.agent.objects.environment(current) else {
             return false;
         };
         for binding in bindings {
@@ -612,6 +613,7 @@ impl Realm {
                 .last()
                 .expect("loop environment exists");
             let scope = &self
+                .agent
                 .objects
                 .environment(handle)
                 .expect("active environment")
@@ -639,6 +641,7 @@ impl Realm {
             .last()
             .expect("loop environment exists");
         let outer = self
+            .agent
             .objects
             .environment(current)
             .expect("active environment")
@@ -710,7 +713,8 @@ impl Realm {
             .clone();
         #[cfg(feature = "annex_b")]
         {
-            self.objects
+            self.agent
+                .objects
                 .environment_mut(&environment)
                 .expect("catch environment")
                 .is_catch_parameter = true;

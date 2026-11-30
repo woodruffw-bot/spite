@@ -31,6 +31,7 @@ impl Realm {
     pub fn link_module(&mut self, module: &ModuleHandle) -> Result<(), Error> {
         let record = module.root.handle();
         if self
+            .agent
             .objects
             .module_link_state(record)
             .map_err(Error::InvalidObject)?
@@ -38,8 +39,8 @@ impl Realm {
         {
             return Ok(());
         };
-        if !self.job_active {
-            self.remaining_steps = self.limits.max_steps;
+        if !self.agent.job_active {
+            self.agent.remaining_steps = self.agent.limits.max_steps;
         }
         self.link_module_record(record, Span::new(0, 0))
     }
@@ -50,6 +51,7 @@ impl Realm {
         span: Span,
     ) -> Result<(), Error> {
         if self
+            .agent
             .objects
             .module_link_state(record)
             .map_err(Error::InvalidObject)?
@@ -97,6 +99,7 @@ impl Realm {
                 if let Some(&dependency) = catalog.nodes[node].dependencies.get(frame.next) {
                     frame.next += 1;
                     match self
+                        .agent
                         .objects
                         .module_link_state(&catalog.nodes[dependency].record)
                         .map_err(Error::InvalidObject)?
@@ -144,6 +147,7 @@ impl Realm {
                 frames.pop();
                 if let Some(parent) = frames.last()
                     && self
+                        .agent
                         .objects
                         .module_link_state(&catalog.nodes[node].record)
                         .map_err(Error::InvalidObject)?
@@ -157,7 +161,8 @@ impl Realm {
         if result.is_err() {
             // Release the active groups even when a host work budget is zero.
             for node in stack {
-                self.objects
+                self.agent
+                    .objects
                     .rollback_module_links(std::slice::from_ref(&catalog.nodes[node].record))
                     .expect("active module record");
             }
@@ -188,6 +193,7 @@ impl Realm {
             return Ok(());
         }
         let source = self
+            .agent
             .objects
             .module_source(&info.record)
             .map_err(Error::InvalidObject)?

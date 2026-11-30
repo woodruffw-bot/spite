@@ -31,6 +31,7 @@ impl Realm {
             return Ok(());
         };
         let Some(Callable::AsyncResume { state, kind, .. }) = self
+            .agent
             .objects
             .inspect(handler)
             .map_err(Error::InvalidObject)?
@@ -43,6 +44,7 @@ impl Realm {
         let record = match kind {
             AsyncResumeKind::ModuleExecution => Some(state.clone()),
             AsyncResumeKind::Execution => self
+                .agent
                 .objects
                 .async_execution_module(&state)
                 .map_err(Error::InvalidObject)?,
@@ -51,6 +53,7 @@ impl Realm {
         if let Some(record) = record {
             if matches!(kind, AsyncResumeKind::Execution)
                 && let Some(data) = self
+                    .agent
                     .objects
                     .take_async_execution(&state)
                     .map_err(Error::InvalidObject)?
@@ -61,7 +64,8 @@ impl Realm {
                     .expect("suspended source context")
                     .scopes[1..]
                 {
-                    self.objects
+                    self.agent
+                        .objects
                         .take_environment_disposable_resources(environment)
                         .map_err(Error::InvalidObject)?;
                 }
@@ -107,6 +111,7 @@ impl Realm {
         span: Span,
     ) -> Result<(), Error> {
         let next = self
+            .agent
             .module_async_order
             .checked_add(1)
             .ok_or_else(|| capacity_error(span))?;
@@ -117,7 +122,7 @@ impl Realm {
             execution.async_order = Some(next);
             Ok(())
         })?;
-        self.module_async_order = next;
+        self.agent.module_async_order = next;
         Ok(())
     }
 

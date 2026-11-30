@@ -11,7 +11,7 @@ use spite_parser::ast::{Argument, BinaryOp, Expr, ExprKind, UnaryOp};
 impl Realm {
     pub(crate) fn check_evaluation_depth(&self, span: Span) -> Result<(), Error> {
         // Bound recursive statement/expression work across function calls.
-        if self.evaluation_depth >= 64 {
+        if self.agent.evaluation_depth >= 64 {
             return Err(Error::Limit {
                 span,
                 message: "evaluation nesting limit exceeded".into(),
@@ -22,7 +22,7 @@ impl Realm {
 
     pub(crate) fn enter_evaluation(&mut self, span: Span) -> Result<(), Error> {
         self.check_evaluation_depth(span)?;
-        self.evaluation_depth += 1;
+        self.agent.evaluation_depth += 1;
         Ok(())
     }
 
@@ -40,7 +40,7 @@ impl Realm {
             }
             _ => self.expression_inner(expr),
         };
-        self.evaluation_depth -= 1;
+        self.agent.evaluation_depth -= 1;
         result
     }
 
@@ -351,7 +351,8 @@ impl Realm {
                     let a = self.string(left, span)?;
                     let b = self.string(right, span)?;
                     if a.len().checked_add(b.len()).is_none_or(|length| {
-                        self.limits
+                        self.agent
+                            .limits
                             .max_string_units
                             .is_some_and(|limit| length > limit)
                     }) {

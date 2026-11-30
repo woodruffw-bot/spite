@@ -751,6 +751,7 @@ impl Realm {
             }
             ObjectOperation::Set(key, assigned, receiver) => {
                 if self
+                    .agent
                     .objects
                     .inspect(&object)
                     .map_err(Error::InvalidObject)?

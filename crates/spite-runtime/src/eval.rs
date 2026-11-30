@@ -33,7 +33,7 @@ impl Realm {
         }
         let result = self.eval_string(&source, mode, span);
         if direct {
-            self.call_depth -= 1;
+            self.agent.call_depth -= 1;
         }
         result
     }
@@ -53,6 +53,7 @@ impl Realm {
                 message: "eval source capacity exceeded".into(),
             })?;
         if self
+            .agent
             .limits
             .max_source_bytes
             .is_some_and(|limit| bytes > limit)
@@ -251,6 +252,7 @@ impl Realm {
                 self.create_global_function_binding(&name.name, value, true, name.span)?;
             } else {
                 let exists = self
+                    .agent
                     .objects
                     .environment(variable)
                     .expect("eval variable environment")
@@ -263,7 +265,8 @@ impl Realm {
                         name.span,
                     )?;
                 } else {
-                    self.objects
+                    self.agent
+                        .objects
                         .environment_mut(variable)
                         .expect("eval variable environment")
                         .bindings
@@ -287,6 +290,7 @@ impl Realm {
                 self.create_global_var_binding(binding.name, true, binding.span)?;
             } else {
                 let bindings = &mut self
+                    .agent
                     .objects
                     .environment_mut(variable)
                     .expect("eval variable environment")
@@ -315,6 +319,7 @@ impl Realm {
         for &(name, span) in names {
             self.tick(span)?;
             if self
+                .agent
                 .objects
                 .environment(environment)
                 .expect("eval environment")

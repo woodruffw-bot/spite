@@ -139,7 +139,14 @@ mod tests {
                 realm.get_property(handle, &JsString::from("length"), Span::new(0, 0)),
                 Ok(Value::Number(length))
             );
-            assert!(!realm.objects.inspect(handle).unwrap().is_constructor());
+            assert!(
+                !realm
+                    .agent
+                    .objects
+                    .inspect(handle)
+                    .unwrap()
+                    .is_constructor()
+            );
         }
         let stale = object(realm.eval("(()=>{})").unwrap());
         realm.collect(usize::MAX).unwrap();
@@ -161,7 +168,7 @@ mod tests {
             }]
             .into();
             assert_eq!(
-                realm.objects.set_class_private_methods(
+                realm.agent.objects.set_class_private_methods(
                     &constructor,
                     replacement.clone(),
                     &mut Budget::with_work_limit(None)
@@ -170,7 +177,7 @@ mod tests {
             );
             let target = object(realm.eval("({})").unwrap());
             assert_eq!(
-                realm.objects.private_method_add(
+                realm.agent.objects.private_method_add(
                     &target,
                     &replacement[0],
                     &mut Budget::with_work_limit(None)
@@ -179,6 +186,7 @@ mod tests {
             );
             assert!(
                 !realm
+                    .agent
                     .objects
                     .private_has(
                         &target,
@@ -190,7 +198,7 @@ mod tests {
             assert_eq!(realm.eval("new C().read()"), Ok(Value::Number(7.0)));
         }
         assert_eq!(
-            realm.objects.set_class_private_methods(
+            realm.agent.objects.set_class_private_methods(
                 &constructor,
                 methods.clone(),
                 &mut Budget::new(0)
@@ -199,26 +207,32 @@ mod tests {
         );
         assert_eq!(
             realm
+                .agent
                 .objects
                 .private_method_add(&plain, &methods[0], &mut Budget::new(1)),
             Err(ObjectError::WorkLimit)
         );
         assert!(
             !realm
+                .agent
                 .objects
                 .private_has(&plain, &methods[0].name, &mut Budget::with_work_limit(None))
                 .unwrap()
         );
         assert_eq!(
-            realm.objects.set_class_private_methods(
+            realm.agent.objects.set_class_private_methods(
                 &plain,
                 methods,
                 &mut Budget::with_work_limit(None)
             ),
             Err(ObjectError::WrongKind)
         );
-        let Some(Callable::ClassConstructor(class)) =
-            realm.objects.inspect(&constructor).unwrap().callable()
+        let Some(Callable::ClassConstructor(class)) = realm
+            .agent
+            .objects
+            .inspect(&constructor)
+            .unwrap()
+            .callable()
         else {
             panic!("class")
         };

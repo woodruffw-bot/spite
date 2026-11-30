@@ -31,6 +31,7 @@ fn primitive_accessor_receivers_are_preserved_and_non_strict_accessors_box_them(
         };
         assert!(
             realm
+                .agent
                 .objects
                 .define(
                     &prototype,
@@ -85,6 +86,7 @@ fn boolean_slot_is_independent_of_prototype_identity() {
     };
     assert!(
         realm
+            .agent
             .objects
             .set_prototype(&wrapper, None, &mut Budget::new(100))
             .unwrap()
@@ -105,7 +107,7 @@ fn generated_strings_obey_limits_and_restore_call_state_after_failure() {
     realm
         .eval("Boolean.prototype.s=Boolean.prototype.toString; let flag=0")
         .unwrap();
-    realm.limits.max_string_units = Some(4);
+    realm.agent.limits.max_string_units = Some(4);
     assert_eq!(
         realm.eval("true.s()"),
         Ok(Value::String(JsString::from("true")))

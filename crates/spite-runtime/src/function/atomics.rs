@@ -259,7 +259,7 @@ impl Realm {
         } else {
             timeout.max(0.0)
         };
-        if matches!(method, Member::AtomicsWait) && !self.can_suspend {
+        if matches!(method, Member::AtomicsWait) && !self.agent.can_suspend {
             // This agent cannot suspend its execution thread.
             return Err(Self::exception(
                 ExceptionKind::TypeError,

@@ -150,6 +150,7 @@ impl Realm {
         } else {
             let description = self.string(description, span)?;
             if self
+                .agent
                 .limits
                 .max_string_units
                 .is_some_and(|limit| description.len() > limit)
@@ -233,6 +234,7 @@ impl Realm {
             .and_then(|length| length.checked_add(suffix.encode_utf16().count()))
             .ok_or_else(limit)?;
         if self
+            .agent
             .limits
             .max_string_units
             .is_some_and(|limit| length > limit)

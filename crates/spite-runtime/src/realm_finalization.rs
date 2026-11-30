@@ -40,20 +40,20 @@ impl Realm {
     /// creation Realm; callbacks enter their own creation Realms.
     pub fn run_finalization_cleanup_job(&mut self) -> Result<FinalizationCleanupOutcome, Error> {
         let span = Span::new(0, 0);
-        if self.call_depth != 0 || self.evaluation_depth != 0 || self.job_active {
+        if self.agent.call_depth != 0 || self.agent.evaluation_depth != 0 || self.agent.job_active {
             return Err(Error::Host {
                 span,
                 message: "cannot run a finalization cleanup job during active execution".into(),
             });
         }
-        if !self.objects.has_finalization_cleanup_job() {
+        if !self.agent.objects.has_finalization_cleanup_job() {
             return Ok(FinalizationCleanupOutcome::NoJob);
         }
 
         // Only this entry initializes the job allowance. All early failures
         // restore the caller's allowance; prepare never removes cells/captures.
-        let caller_work = self.remaining_steps;
-        self.remaining_steps = self.limits.max_steps;
+        let caller_work = self.agent.remaining_steps;
+        self.agent.remaining_steps = self.agent.limits.max_steps;
         let prepared = (|| -> Result<_, Error> {
             let job = self
                 .object_work(span, |objects, budget| {
@@ -76,7 +76,7 @@ impl Realm {
         let (job, transition, mut arguments, mut cell) = match prepared {
             Ok(prepared) => prepared,
             Err(error) => {
-                self.remaining_steps = caller_work;
+                self.agent.remaining_steps = caller_work;
                 return Err(error);
             }
         };
@@ -92,7 +92,7 @@ impl Realm {
         let caller_variable = self.execution.code.variable_environment.replace(global);
         let caller_strict = std::mem::replace(&mut self.execution.code.strict, false);
         let caller_scope_depth = self.execution.scopes.len();
-        self.job_active = true;
+        self.agent.job_active = true;
         let result = loop {
             let Some(prepared_cell) = cell else {
                 break Ok(());
@@ -100,7 +100,10 @@ impl Realm {
             // All fallible copying, removal work, root metadata and real
             // argument capacity precede this commit. The queue roots callback
             // and registry; commit installs the held-object root before removal.
-            let call = self.objects.commit_finalization_cleanup_cell(prepared_cell);
+            let call = self
+                .agent
+                .objects
+                .commit_finalization_cleanup_cell(prepared_cell);
             arguments.push(call.held);
             let result = self.call(
                 Value::Object(call.callback),
@@ -110,7 +113,7 @@ impl Realm {
             );
             // Both normal and abrupt calls retain the transient held root until
             // Call has returned. No object borrow or Symbol gate spans JavaScript.
-            self.objects.finish_finalization_cleanup_argument();
+            self.agent.objects.finish_finalization_cleanup_argument();
             if let Err(error) = result {
                 break Err(error);
             }
@@ -126,14 +129,14 @@ impl Realm {
         };
         // The pre-reserved capture remains queued when cleared cells remain.
         // This finish is infallible even after the optional allowance is spent.
-        self.objects.finish_finalization_cleanup_job(job);
-        self.job_active = false;
+        self.agent.objects.finish_finalization_cleanup_job(job);
+        self.agent.job_active = false;
         self.execution.code.strict = caller_strict;
         self.execution.code.variable_environment = caller_variable;
         debug_assert_eq!(self.execution.scopes.len(), caller_scope_depth);
         let result = self.leave_function_realm(transition, result);
-        self.remaining_steps = caller_work;
-        debug_assert_eq!((self.call_depth, self.evaluation_depth), (0, 0));
+        self.agent.remaining_steps = caller_work;
+        debug_assert_eq!((self.agent.call_depth, self.agent.evaluation_depth), (0, 0));
         Ok(match result {
             Ok(()) => FinalizationCleanupOutcome::Completed,
             Err(error) => FinalizationCleanupOutcome::Reported(error),
@@ -169,23 +172,21 @@ mod tests {
 
     #[test]
     fn no_job_is_inert_and_active_refusal_preserves_uninitialized_execution_state() {
-        let mut realm = Realm {
-            remaining_steps: Some(11),
-            ..Realm::default()
-        };
+        let mut realm = Realm::default();
+        realm.agent.remaining_steps = Some(11);
         assert!(matches!(
             realm.run_finalization_cleanup_job(),
             Ok(FinalizationCleanupOutcome::NoJob)
         ));
         assert!(realm.record.intrinsics.is_none());
         assert!(realm.execution.scopes.is_empty());
-        assert_eq!(realm.remaining_steps, Some(11));
+        assert_eq!(realm.agent.remaining_steps, Some(11));
         for (call_depth, evaluation_depth, job_active) in
             [(1, 0, false), (0, 1, false), (0, 0, true)]
         {
-            realm.call_depth = call_depth;
-            realm.evaluation_depth = evaluation_depth;
-            realm.job_active = job_active;
+            realm.agent.call_depth = call_depth;
+            realm.agent.evaluation_depth = evaluation_depth;
+            realm.agent.job_active = job_active;
             assert!(matches!(
                 realm.run_finalization_cleanup_job(),
                 Err(Error::Host { .. })
@@ -196,9 +197,13 @@ mod tests {
             ));
             assert!(realm.record.intrinsics.is_none());
             assert!(realm.execution.scopes.is_empty());
-            assert_eq!(realm.remaining_steps, Some(11));
+            assert_eq!(realm.agent.remaining_steps, Some(11));
             assert_eq!(
-                (realm.call_depth, realm.evaluation_depth, realm.job_active),
+                (
+                    realm.agent.call_depth,
+                    realm.agent.evaluation_depth,
+                    realm.agent.job_active
+                ),
                 (call_depth, evaluation_depth, job_active)
             );
         }
@@ -211,39 +216,54 @@ mod tests {
         let key = spite_core::JsString::from("value");
         // Setup is unrestricted. An explicitly exhausted job allowance must not
         // be replaced by the separate, positive allowance on any host entry.
-        realm.limits.max_steps = Some(1000);
-        realm.remaining_steps = Some(0);
-        realm.job_active = true;
+        realm.agent.limits.max_steps = Some(1000);
+        realm.agent.remaining_steps = Some(0);
+        realm.agent.job_active = true;
         realm.execution.code.strict = true;
         realm.execution.code.variable_environment = None;
         assert!(matches!(realm.eval("0"), Err(Error::Limit { .. })));
-        assert_eq!(realm.remaining_steps, Some(0));
+        assert_eq!(realm.agent.remaining_steps, Some(0));
         assert!(realm.execution.code.strict);
         assert!(realm.execution.code.variable_environment.is_none());
         assert!(matches!(
             realm.read_property(&object, &key),
             Err(Error::Limit { .. })
         ));
-        assert_eq!(realm.remaining_steps, Some(0));
+        assert_eq!(realm.agent.remaining_steps, Some(0));
         let thrown = Error::Thrown(Value::Number(7.0));
         assert!(matches!(
             realm.exception_value(&thrown),
             Err(Error::Limit { .. })
         ));
-        assert_eq!(realm.remaining_steps, Some(0));
+        assert_eq!(realm.agent.remaining_steps, Some(0));
         assert!(realm.execution.code.strict);
         assert!(realm.execution.code.variable_environment.is_none());
-        assert!(realm.job_active);
+        assert!(realm.agent.job_active);
 
         // Idle host entries still receive their ordinary fresh allowance.
-        realm.job_active = false;
+        realm.agent.job_active = false;
         assert_eq!(realm.eval("1"), Ok(Value::Number(1.0)));
-        assert!(realm.remaining_steps.is_some_and(|remaining| remaining > 0));
-        realm.remaining_steps = Some(0);
+        assert!(
+            realm
+                .agent
+                .remaining_steps
+                .is_some_and(|remaining| remaining > 0)
+        );
+        realm.agent.remaining_steps = Some(0);
         assert_eq!(realm.read_property(&object, &key), Err(thrown.clone()));
-        assert!(realm.remaining_steps.is_some_and(|remaining| remaining > 0));
-        realm.remaining_steps = Some(0);
+        assert!(
+            realm
+                .agent
+                .remaining_steps
+                .is_some_and(|remaining| remaining > 0)
+        );
+        realm.agent.remaining_steps = Some(0);
         assert_eq!(realm.exception_value(&thrown), Ok(Some(Value::Number(7.0))));
-        assert!(realm.remaining_steps.is_some_and(|remaining| remaining > 0));
+        assert!(
+            realm
+                .agent
+                .remaining_steps
+                .is_some_and(|remaining| remaining > 0)
+        );
     }
 }

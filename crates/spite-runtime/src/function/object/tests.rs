@@ -48,6 +48,7 @@ fn own_property_predicates_do_not_invoke_accessors() {
         panic!("getter");
     };
     realm
+        .agent
         .objects
         .define(
             &object,

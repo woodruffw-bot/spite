@@ -16,6 +16,7 @@ impl Realm {
         while let Some(handle) = next {
             self.tick(span)?;
             let scope = self
+                .agent
                 .objects
                 .environment(&handle)
                 .expect("active environment");
@@ -125,6 +126,7 @@ impl Realm {
                 self.get_object_binding(object, name, &key, span)
             }
             Reference::Lexical(handle, name) => self
+                .agent
                 .objects
                 .environment(handle)
                 .expect("resolved environment")
@@ -205,6 +207,7 @@ impl Realm {
             }
             Reference::Lexical(handle, name) => {
                 let bindings = &mut self
+                    .agent
                     .objects
                     .environment_mut(&handle)
                     .expect("resolved environment")

@@ -46,7 +46,8 @@ impl Realm {
                 )
             };
             if result.len().checked_add(count).is_none_or(|length| {
-                self.limits
+                self.agent
+                    .limits
                     .max_string_units
                     .is_some_and(|limit| length > limit)
             }) {

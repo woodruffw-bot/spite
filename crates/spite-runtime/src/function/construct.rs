@@ -40,7 +40,7 @@ impl Realm {
         span: Span,
     ) -> Result<Value, Error> {
         self.enter_call(span)?;
-        let tail_scope = self.tail_scope.take();
+        let tail_scope = self.agent.tail_scope.take();
         let mut pending = Vec::new();
         let mut result = self.construct_inner(function, arguments, new_target, &mut pending, span);
         while let Some(frame) = pending.pop() {
@@ -52,8 +52,8 @@ impl Realm {
             // an initializer error. Only successful construction runs fields.
             result = self.leave_function_realm(frame.transition, result);
         }
-        self.call_depth -= 1;
-        self.tail_scope = tail_scope;
+        self.agent.call_depth -= 1;
+        self.agent.tail_scope = tail_scope;
         result
     }
 
@@ -258,8 +258,8 @@ impl Realm {
             || !class.elements.is_empty()
             || !class.method.code.parameters.is_empty()
             || creation_realm != self.record.global_environment.as_ref()
-            || self.limits.max_steps.is_some()
-            || self.limits.max_heap_entries.is_some()
+            || self.agent.limits.max_steps.is_some()
+            || self.agent.limits.max_heap_entries.is_some()
         {
             return Ok(None);
         }
@@ -746,6 +746,7 @@ mod tests {
             .throw_type_error
             .clone();
         realm
+            .agent
             .objects
             .define(
                 &bound,
@@ -788,6 +789,7 @@ mod tests {
         };
         for _ in 0..10_000 {
             target = realm
+                .agent
                 .objects
                 .create_bound(
                     BoundFunction {
@@ -810,7 +812,7 @@ mod tests {
             realm.get_property_value(&instance, &JsString::from("x"), Span::new(0, 0)),
             Ok(Value::Number(7.0))
         );
-        assert_eq!(realm.call_depth, 0);
+        assert_eq!(realm.agent.call_depth, 0);
         drop(root);
         assert_eq!(
             realm.collect(usize::MAX).unwrap().live,
@@ -825,15 +827,15 @@ mod tests {
             .eval("let effect=0;function F(){'use strict';throw 7;}")
             .unwrap();
         assert_eq!(realm.eval("new F"), Err(Error::Thrown(Value::Number(7.0))));
-        assert_eq!(realm.call_depth, 0);
-        assert_eq!(realm.evaluation_depth, 0);
+        assert_eq!(realm.agent.call_depth, 0);
+        assert_eq!(realm.agent.evaluation_depth, 0);
         assert_eq!(realm.execution.scopes.len(), 1);
         assert!(!realm.execution.code.strict);
         assert_eq!(realm.eval("sloppy=7;sloppy"), Ok(Value::Number(7.0)));
         realm.eval("function G(){new G;}").unwrap();
         assert!(matches!(realm.eval("new G"), Err(Error::Limit { .. })));
-        assert_eq!(realm.call_depth, 0);
-        assert_eq!(realm.evaluation_depth, 0);
+        assert_eq!(realm.agent.call_depth, 0);
+        assert_eq!(realm.agent.evaluation_depth, 0);
         assert_eq!(realm.execution.scopes.len(), 1);
         assert_eq!(realm.eval("effect"), Ok(Value::Number(0.0)));
     }

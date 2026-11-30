@@ -12,9 +12,10 @@ impl Realm {
     ) -> Result<Value, Error> {
         Self::require_object_coercible(&receiver, span)?;
         let string = self.string(receiver, span)?;
-        if self.remaining_steps.is_none()
-            && self.atomic_waits.is_none()
+        if self.agent.remaining_steps.is_none()
+            && self.agent.atomic_waits.is_none()
             && self
+                .agent
                 .limits
                 .max_string_units
                 .is_none_or(|limit| string.len() <= limit)
@@ -95,6 +96,7 @@ impl Realm {
         };
         let length = result.len().checked_add(units.len()).ok_or_else(limit)?;
         if self
+            .agent
             .limits
             .max_string_units
             .is_some_and(|limit| length > limit)
@@ -119,23 +121,23 @@ mod tests {
         let span = Span::default();
         for (text, uppercase) in [("abc", false), ("ABC", true)] {
             let input = Value::String(text.into());
-            realm.limits.max_string_units = Some(3);
+            realm.agent.limits.max_string_units = Some(3);
             assert_eq!(
                 realm.string_case(input.clone(), uppercase, span),
                 Ok(input.clone())
             );
-            realm.limits.max_string_units = Some(2);
+            realm.agent.limits.max_string_units = Some(2);
             assert!(matches!(
                 realm.string_case(input.clone(), uppercase, span),
                 Err(Error::Limit { .. })
             ));
-            realm.limits.max_string_units = None;
-            realm.remaining_steps = Some(0);
+            realm.agent.limits.max_string_units = None;
+            realm.agent.remaining_steps = Some(0);
             assert!(matches!(
                 realm.string_case(input, uppercase, span),
                 Err(Error::Limit { .. })
             ));
-            realm.remaining_steps = None;
+            realm.agent.remaining_steps = None;
         }
         realm.agent_control().terminate();
         assert!(matches!(

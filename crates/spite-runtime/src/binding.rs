@@ -75,7 +75,7 @@ impl Realm {
         // property/iterator hooks; this introduces no new host quota.
         self.enter_evaluation(pattern.span)?;
         let result = self.initialize_pattern_inner(pattern, value, environment, reference);
-        self.evaluation_depth -= 1;
+        self.agent.evaluation_depth -= 1;
         result
     }
 
@@ -91,7 +91,8 @@ impl Realm {
         match &pattern.kind {
             BindingPatternKind::Identifier(name) => {
                 if let Some(environment) = environment {
-                    self.objects
+                    self.agent
+                        .objects
                         .environment_mut(environment)
                         .expect("binding environment")
                         .bindings

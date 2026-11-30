@@ -31,7 +31,7 @@ impl Realm {
     pub(super) fn source_may_observe_arguments(&self, source: &FunctionSource) -> bool {
         // An escaped identifier may hide its decoded spelling. Keep the
         // conservative path for escapes, direct eval, and lossless UTF-16.
-        self.limits.max_steps.is_some()
+        self.agent.limits.max_steps.is_some()
             || source.as_str().is_none_or(|source| {
                 source.contains('\\') || source.contains("arguments") || source.contains("eval")
             })
@@ -197,7 +197,8 @@ impl Realm {
                         span,
                     )?
                 };
-                self.objects
+                self.agent
+                    .objects
                     .environment_mut(&environment)
                     .expect("parameter environment")
                     .bindings
@@ -331,7 +332,8 @@ impl Realm {
             span,
         )?;
         if let Some(name) = local_name {
-            self.objects
+            self.agent
+                .objects
                 .environment_mut(&environment)
                 .expect("function name environment")
                 .bindings
@@ -447,7 +449,8 @@ impl Realm {
             let name = function.name.as_ref().expect("named declaration");
             let value = self.ordinary_function(function, false, name.span)?;
             if let Some(target) = target {
-                self.objects
+                self.agent
+                    .objects
                     .environment_mut(target)
                     .expect("declaration environment")
                     .bindings
@@ -541,7 +544,7 @@ mod tests {
             panic!()
         };
         assert!(code.strict);
-        let scope = realm.objects.environment(&code.environment).unwrap();
+        let scope = realm.agent.objects.environment(&code.environment).unwrap();
         assert!(matches!(
             scope.bindings["captured"].value,
             Some(Value::Object(_))
@@ -551,7 +554,7 @@ mod tests {
             Some(Value::Object(handle.clone()))
         );
         assert_eq!(realm.execution.scopes.len(), 1);
-        assert_eq!(realm.call_depth, 0);
-        assert_eq!(realm.evaluation_depth, 0);
+        assert_eq!(realm.agent.call_depth, 0);
+        assert_eq!(realm.agent.evaluation_depth, 0);
     }
 }

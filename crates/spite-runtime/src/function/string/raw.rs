@@ -62,23 +62,23 @@ mod tests {
         let template = realm.eval("({raw:['x\\uD800\\u4E2D\\uDC00']})").unwrap();
         let span = Span::default();
         let expected = Value::String(JsString::from([0x78_u16, 0xd800, 0x4e2d, 0xdc00]));
-        realm.limits.max_string_units = Some(4);
+        realm.agent.limits.max_string_units = Some(4);
         assert_eq!(
             realm.string_raw(template.clone(), Vec::new().into_iter(), span),
             Ok(expected)
         );
-        realm.limits.max_string_units = Some(3);
+        realm.agent.limits.max_string_units = Some(3);
         assert!(matches!(
             realm.string_raw(template.clone(), Vec::new().into_iter(), span),
             Err(Error::Limit { .. })
         ));
-        realm.limits.max_string_units = None;
-        realm.remaining_steps = Some(0);
+        realm.agent.limits.max_string_units = None;
+        realm.agent.remaining_steps = Some(0);
         assert!(matches!(
             realm.string_raw(template.clone(), Vec::new().into_iter(), span),
             Err(Error::Limit { .. })
         ));
-        realm.remaining_steps = None;
+        realm.agent.remaining_steps = None;
         realm.agent_control().terminate();
         assert!(matches!(
             realm.string_raw(template, Vec::new().into_iter(), span),

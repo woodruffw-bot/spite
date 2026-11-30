@@ -186,6 +186,7 @@ impl Realm {
 
     fn check_json_string(&self, string: &JsString, span: Span) -> Result<(), Error> {
         if self
+            .agent
             .limits
             .max_string_units
             .is_some_and(|limit| string.len() > limit)
@@ -235,7 +236,7 @@ mod tests {
         };
         assert_eq!(result, source);
         assert_eq!(result.code_units().as_ptr(), source.code_units().as_ptr());
-        realm.limits.max_string_units = Some(0);
+        realm.agent.limits.max_string_units = Some(0);
         assert!(matches!(
             realm.json_parse_text(&JsString::from("0"), reviver, span),
             Err(Error::Limit { .. })

@@ -175,12 +175,12 @@ fn internal_job_preflight_rollback_and_host_failures_preserve_later_jobs() {
     let good = realm.eval("()=>{calls++}").unwrap();
     subscribe(&mut realm, &promise, bad, Value::Undefined);
     subscribe(&mut realm, &promise, good, Value::Undefined);
-    realm.limits.max_steps = Some(0);
+    realm.agent.limits.max_steps = Some(0);
     assert!(matches!(
         realm.run_next_promise_job(),
         Err(Error::Limit { .. })
     ));
-    realm.limits.max_steps = None;
+    realm.agent.limits.max_steps = None;
     assert!(matches!(
         realm.run_next_promise_job(),
         Ok(PromiseJobOutcome::Reported(Error::Unsupported { .. }))

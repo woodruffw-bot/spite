@@ -53,6 +53,7 @@ impl Realm {
         span: Span,
     ) -> Result<Completion, Error> {
         let resources = self
+            .agent
             .objects
             .take_environment_disposable_resources(environment)
             .expect("active resource environment");

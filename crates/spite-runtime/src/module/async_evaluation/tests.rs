@@ -152,6 +152,7 @@ fn initial_host_aborts_preserve_pending_evaluation_identity_without_language_cle
     check(&mut realm, "started===1&&caught===0&&finalized===0");
     assert_eq!(
         realm
+            .agent
             .objects
             .module_execution(module.root.handle())
             .unwrap()
@@ -182,6 +183,7 @@ fn resumed_host_aborts_mark_the_record_aborted_and_never_settle_its_top_level_pr
     check(&mut realm, "started===1&&caught===0&&finalized===0");
     assert_eq!(
         realm
+            .agent
             .objects
             .module_execution(module.root.handle())
             .unwrap()

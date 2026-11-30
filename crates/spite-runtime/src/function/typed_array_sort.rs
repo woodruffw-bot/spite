@@ -223,13 +223,13 @@ mod tests {
         let numbers = realm.eval("numbers").unwrap();
         let integers = realm.eval("integers").unwrap();
         loop {
-            match realm.objects.create(None) {
+            match realm.agent.objects.create(None) {
                 Ok(_) => {}
                 Err(object::Error::Heap(spite_heap::Error::Capacity)) => break,
                 other => panic!("unexpected heap-fill result: {other:?}"),
             }
         }
-        realm.limits.max_bigint_bits = Some(8);
+        realm.agent.limits.max_bigint_bits = Some(8);
         let span = Span::new(0, 0);
         let arguments = || Vec::new().into_iter();
         // Collection is explicit only. No eval or collect occurs after filling
@@ -273,7 +273,7 @@ mod tests {
                 .eval("let a=new Uint8Array([3,1,2]),calls=0,flag=0")
                 .unwrap();
             // Enable the comparator-focused quota after constructing the fixture.
-            realm.limits.max_steps = Some(5_000);
+            realm.agent.limits.max_steps = Some(5_000);
             assert!(matches!(realm.eval(&format!("try{{a.{method}(()=>{{calls++;a[0]=99;while(true){{}}}});}}catch{{flag=1;}}finally{{flag=2;}}")),Err(Error::Limit { .. })));
             assert_eq!(
                 realm.eval("calls===1 && flag===0 && a.join()==='99,1,2'"),

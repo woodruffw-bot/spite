@@ -67,9 +67,10 @@ impl Realm {
         span: Span,
     ) -> Result<JsString, Error> {
         // ASCII has no decomposition, reordering or composition in any form.
-        if self.remaining_steps.is_none()
-            && self.atomic_waits.is_none()
+        if self.agent.remaining_steps.is_none()
+            && self.agent.atomic_waits.is_none()
             && self
+                .agent
                 .limits
                 .max_string_units
                 .is_none_or(|limit| string.len() <= limit)
@@ -238,6 +239,7 @@ impl Realm {
             .checked_add(units.len())
             .ok_or_else(|| normalization_limit(span))?;
         if self
+            .agent
             .limits
             .max_string_units
             .is_some_and(|limit| length > limit)

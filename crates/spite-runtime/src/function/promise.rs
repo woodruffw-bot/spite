@@ -369,8 +369,8 @@ impl Realm {
             realm,
             module: self.execution.code.module.clone(),
         };
-        let moved = if self.promise_jobs.len() == self.promise_jobs.capacity() {
-            self.promise_jobs.len()
+        let moved = if self.agent.promise_jobs.len() == self.agent.promise_jobs.capacity() {
+            self.agent.promise_jobs.len()
         } else {
             0
         };
@@ -381,11 +381,14 @@ impl Realm {
                     .ok_or(crate::object::Error::WorkLimit)?,
             )
         })?;
-        self.promise_jobs.try_reserve(1).map_err(|_| Error::Limit {
-            span,
-            message: "Promise job capacity exceeded".into(),
-        })?;
-        self.promise_jobs.push_back(job);
+        self.agent
+            .promise_jobs
+            .try_reserve(1)
+            .map_err(|_| Error::Limit {
+                span,
+                message: "Promise job capacity exceeded".into(),
+            })?;
+        self.agent.promise_jobs.push_back(job);
         Ok(())
     }
 
@@ -555,20 +558,20 @@ impl Realm {
     /// controls subsequent jobs and explicit collection checkpoints.
     pub fn run_next_promise_job(&mut self) -> Result<PromiseJobOutcome, Error> {
         let span = Span::new(0, 0);
-        if self.call_depth != 0 || self.evaluation_depth != 0 || self.job_active {
+        if self.agent.call_depth != 0 || self.agent.evaluation_depth != 0 || self.agent.job_active {
             return Err(Error::Host {
                 span,
                 message: "cannot run a Promise job during active execution".into(),
             });
         }
-        if self.promise_jobs.is_empty() {
+        if self.agent.promise_jobs.is_empty() {
             return Ok(PromiseJobOutcome::NoJob);
         }
-        let caller_work = self.remaining_steps;
-        self.remaining_steps = self.limits.max_steps;
+        let caller_work = self.agent.remaining_steps;
+        self.agent.remaining_steps = self.agent.limits.max_steps;
         // Allocation never collects. Temporarily owning the front job avoids
         // copying arbitrary reaction arguments; rollback cannot allocate.
-        let job = self.promise_jobs.pop_front().expect("queued job");
+        let job = self.agent.promise_jobs.pop_front().expect("queued job");
         // Enter before CreateResolvingFunctions so their observable prototype
         // and immutable owner belong to the captured job Realm. Entry and
         // preflight refusals preserve the queue and caller context.
@@ -576,8 +579,8 @@ impl Realm {
             Some(realm) => match self.enter_function_realm(realm, span) {
                 Ok(transition) => transition,
                 Err(error) => {
-                    self.promise_jobs.push_front(job);
-                    self.remaining_steps = caller_work;
+                    self.agent.promise_jobs.push_front(job);
+                    self.agent.remaining_steps = caller_work;
                     return Err(error);
                 }
             },
@@ -615,8 +618,8 @@ impl Realm {
                 let error = self
                     .leave_function_realm::<()>(transition, Err(error))
                     .expect_err("preflight failed");
-                self.promise_jobs.push_front(job);
-                self.remaining_steps = caller_work;
+                self.agent.promise_jobs.push_front(job);
+                self.agent.remaining_steps = caller_work;
                 return Err(error);
             }
         };
@@ -631,7 +634,7 @@ impl Realm {
         let caller_scope_depth = self.execution.scopes.len();
         let caller_module =
             std::mem::replace(&mut self.execution.code.module, job.module().cloned());
-        self.job_active = true;
+        self.agent.job_active = true;
         let result = (|| -> Result<(), Error> {
             match job.kind {
                 PromiseJobKind::Thenable { thenable, then, .. } => {
@@ -683,13 +686,13 @@ impl Realm {
             Ok(())
         })();
         self.execution.code.module = caller_module;
-        self.job_active = false;
+        self.agent.job_active = false;
         self.execution.code.strict = caller_strict;
         self.execution.code.variable_environment = caller_variable;
         debug_assert_eq!(self.execution.scopes.len(), caller_scope_depth);
         let result = self.leave_function_realm(transition, result);
-        self.remaining_steps = caller_work;
-        debug_assert_eq!((self.call_depth, self.evaluation_depth), (0, 0));
+        self.agent.remaining_steps = caller_work;
+        debug_assert_eq!((self.agent.call_depth, self.agent.evaluation_depth), (0, 0));
         Ok(match result {
             Ok(()) => PromiseJobOutcome::Completed,
             Err(error) => PromiseJobOutcome::Reported(error),

@@ -280,7 +280,7 @@ fn string_iterators_retain_captured_text_without_retaining_the_original_receiver
     realm.eval("o=null").unwrap();
     realm.collect(usize::MAX).unwrap();
     assert!(matches!(
-        realm.objects.inspect(&source),
+        realm.agent.objects.inspect(&source),
         Err(crate::object::Error::Heap(spite_heap::Error::StaleHandle))
     ));
     check(

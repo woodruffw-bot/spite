@@ -248,6 +248,7 @@ impl Realm {
     // Shared immutable output still obeys each logical substring's host limits.
     fn regexp_string_work(&mut self, length: usize, span: Span) -> Result<(), Error> {
         if self
+            .agent
             .limits
             .max_string_units
             .is_some_and(|limit| length > limit)
@@ -410,7 +411,7 @@ impl Realm {
                     self.check_argument_count(1, span)?;
                     self.regexp_builtin_exec_impl(Value::Object(object.clone()), string, true, span)
                 })();
-                self.call_depth -= 1;
+                self.agent.call_depth -= 1;
                 return result;
             }
         }

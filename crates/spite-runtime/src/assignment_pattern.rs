@@ -16,7 +16,7 @@ impl Realm {
     ) -> Result<(), Error> {
         self.enter_evaluation(pattern.span)?;
         let result = self.destructuring_assignment_inner(pattern, value);
-        self.evaluation_depth -= 1;
+        self.agent.evaluation_depth -= 1;
         result
     }
 

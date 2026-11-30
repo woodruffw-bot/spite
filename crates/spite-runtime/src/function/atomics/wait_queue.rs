@@ -78,7 +78,7 @@ impl Realm {
             self.root_host_value(&capability.resolve, span)?,
             self.root_host_value(&capability.reject, span)?,
         ];
-        let moved = self.atomic_waits.as_ref().map_or(1, |waits| {
+        let moved = self.agent.atomic_waits.as_ref().map_or(1, |waits| {
             if waits.pending.len() == waits.pending.capacity() {
                 waits.pending.len() + 1
             } else {
@@ -86,7 +86,7 @@ impl Realm {
             }
         });
         self.object_work(span, |_, budget| budget.charge(moved))?;
-        let waits = self.atomic_waits.get_or_insert_default();
+        let waits = self.agent.atomic_waits.get_or_insert_default();
         waits.pending.try_reserve(1).map_err(|_| Error::Limit {
             span,
             message: "asynchronous waiter capacity exceeded".into(),
@@ -103,7 +103,7 @@ impl Realm {
         if !registered {
             return Ok(false);
         }
-        let waits = self.atomic_waits.as_mut().expect("prepared registry");
+        let waits = self.agent.atomic_waits.as_mut().expect("prepared registry");
         waits.next_id = next_id;
         waits.pending.push(PendingWait {
             id,
@@ -124,7 +124,11 @@ impl Realm {
         count: usize,
         span: Span,
     ) -> Result<usize, Error> {
-        let owner = self.atomic_waits.as_ref().map(|waits| waits.owner.clone());
+        let owner = self
+            .agent
+            .atomic_waits
+            .as_ref()
+            .map(|waits| waits.owner.clone());
         let mut batch =
             self.buffer_storage_work(span, |_, budget| backing.take_waiters(index, count, budget))?;
         let targets = batch.take_targets();
@@ -147,7 +151,11 @@ impl Realm {
     }
 
     fn fulfill_atomic_wait(&mut self, id: usize, result: &str, span: Span) -> Result<(), Error> {
-        let waits = self.atomic_waits.as_mut().expect("local wait registry");
+        let waits = self
+            .agent
+            .atomic_waits
+            .as_mut()
+            .expect("local wait registry");
         let position = waits
             .pending
             .iter()
@@ -171,7 +179,7 @@ impl Realm {
     #[must_use]
     pub fn next_atomics_wait_delay(&self) -> Option<Duration> {
         let now = Instant::now();
-        let waits = self.atomic_waits.as_ref()?;
+        let waits = self.agent.atomic_waits.as_ref()?;
         if waits.owner.has_ready() {
             return Some(Duration::ZERO);
         }
@@ -191,13 +199,13 @@ impl Realm {
     /// can leave the Promise unsettled and never become JavaScript rejections.
     pub fn run_next_atomics_wait_job(&mut self) -> Result<bool, Error> {
         let span = Span::new(0, 0);
-        if self.call_depth != 0 || self.evaluation_depth != 0 || self.job_active {
+        if self.agent.call_depth != 0 || self.agent.evaluation_depth != 0 || self.agent.job_active {
             return Err(Error::Host {
                 span,
                 message: "cannot service an Atomics wait job during active execution".into(),
             });
         }
-        let Some(waits) = self.atomic_waits.as_ref() else {
+        let Some(waits) = self.agent.atomic_waits.as_ref() else {
             return Ok(false);
         };
         let ready = waits.owner.front().map_err(|error| Error::Host {
@@ -219,9 +227,9 @@ impl Realm {
         let owner = waits.owner.clone();
         let work = waits.pending.len();
         self.clear_kept_objects()?;
-        let caller_work = self.remaining_steps;
-        self.remaining_steps = self.limits.max_steps;
-        self.job_active = true;
+        let caller_work = self.agent.remaining_steps;
+        self.agent.remaining_steps = self.agent.limits.max_steps;
+        self.agent.job_active = true;
         let result = (|| {
             self.object_work(span, |_, budget| budget.charge(work + 1))?;
             match job {
@@ -239,6 +247,7 @@ impl Realm {
                         // An earlier aborted host operation may also leave this
                         // Promise unsettled; neither case invents a timeout.
                         let wait = self
+                            .agent
                             .atomic_waits
                             .as_mut()
                             .expect("wait registry")
@@ -254,8 +263,8 @@ impl Realm {
             }
             Ok(true)
         })();
-        self.job_active = false;
-        self.remaining_steps = caller_work;
+        self.agent.job_active = false;
+        self.agent.remaining_steps = caller_work;
         result
     }
 }
@@ -273,20 +282,20 @@ mod tests {
         assert!(realm.next_atomics_wait_delay().is_none());
         assert!(!realm.run_next_atomics_wait_job().unwrap());
         assert!(realm.record.intrinsics.is_none());
-        assert_eq!(realm.remaining_steps, Some(0));
-        realm.call_depth = 1;
+        assert_eq!(realm.agent.remaining_steps, Some(0));
+        realm.agent.call_depth = 1;
         assert!(matches!(
             realm.run_next_atomics_wait_job(),
             Err(Error::Host { .. })
         ));
-        realm.call_depth = 0;
-        realm.evaluation_depth = 1;
+        realm.agent.call_depth = 0;
+        realm.agent.evaluation_depth = 1;
         assert!(matches!(
             realm.run_next_atomics_wait_job(),
             Err(Error::Host { .. })
         ));
-        realm.evaluation_depth = 0;
-        realm.job_active = true;
+        realm.agent.evaluation_depth = 0;
+        realm.agent.job_active = true;
         assert!(matches!(
             realm.run_next_atomics_wait_job(),
             Err(Error::Host { .. })
@@ -298,15 +307,15 @@ mod tests {
         let mut realm = Realm::default();
         realm.eval("let a=new Int32Array(new SharedArrayBuffer(8)),result='';Atomics.waitAsync(a,0,0,1).value.then(v=>result=v);").unwrap();
         std::thread::sleep(Duration::from_millis(2));
-        realm.limits.max_steps = Some(0);
-        realm.remaining_steps = Some(77);
+        realm.agent.limits.max_steps = Some(0);
+        realm.agent.remaining_steps = Some(77);
         assert!(matches!(
             realm.run_next_atomics_wait_job(),
             Err(Error::Limit { .. })
         ));
-        assert_eq!(realm.remaining_steps, Some(77));
-        assert!(!realm.job_active);
-        realm.limits.max_steps = None;
+        assert_eq!(realm.agent.remaining_steps, Some(77));
+        assert!(!realm.agent.job_active);
+        realm.agent.limits.max_steps = None;
         assert_eq!(realm.eval("Atomics.notify(a,0)"), Ok(Value::Number(1.0)));
         assert!(realm.next_atomics_wait_delay().is_none());
         realm.run_next_promise_job().unwrap();
@@ -325,7 +334,7 @@ mod tests {
                 "#,
             )
             .unwrap();
-        let waits = realm.atomic_waits.as_ref().unwrap();
+        let waits = realm.agent.atomic_waits.as_ref().unwrap();
         let backing = waits.pending[0].backing.clone();
         let owner = waits.owner.clone();
         let id = waits.pending[0].id;
@@ -338,7 +347,7 @@ mod tests {
         std::thread::sleep(Duration::from_millis(2));
         assert!(realm.run_next_atomics_wait_job().unwrap());
         assert!(realm.next_atomics_wait_delay().is_none());
-        assert_eq!(realm.atomic_waits.as_ref().unwrap().pending.len(), 1);
+        assert_eq!(realm.agent.atomic_waits.as_ref().unwrap().pending.len(), 1);
         assert_eq!(realm.eval("result===''"), Ok(Value::Boolean(true)));
         owner
             .enqueue(id, &mut object::Budget::with_work_limit(None))
@@ -367,7 +376,7 @@ mod tests {
             .eval("Atomics.waitAsync(new Int32Array(b),0,0)")
             .unwrap();
         // Keep the native owner alive independently while testing registry Drop.
-        let owner = realm.atomic_waits.as_ref().unwrap().owner.clone();
+        let owner = realm.agent.atomic_waits.as_ref().unwrap().owner.clone();
         drop(realm);
         let mut batch = backing
             .take_waiters(0, usize::MAX, &mut object::Budget::with_work_limit(None))

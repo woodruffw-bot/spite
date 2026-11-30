@@ -1204,7 +1204,7 @@ impl Realm {
         if result.is_err() && bootstrap_scope {
             self.execution.scopes.clear();
             self.record.global_environment = None;
-            self.objects.clear_active_function_realm();
+            self.agent.objects.clear_active_function_realm();
         }
         result
     }
@@ -1522,7 +1522,12 @@ impl Realm {
     }
 
     pub(super) fn check_argument_count(&self, count: usize, span: Span) -> Result<(), Error> {
-        if self.limits.max_arguments.is_some_and(|limit| count > limit) {
+        if self
+            .agent
+            .limits
+            .max_arguments
+            .is_some_and(|limit| count > limit)
+        {
             return Err(Error::Limit {
                 span,
                 message: "call argument limit exceeded".into(),
@@ -1546,10 +1551,12 @@ impl Realm {
         };
         let length = self.length_of_array_like(&object, span)?;
         if self
+            .agent
             .limits
             .max_arguments
             .is_some_and(|limit| length > limit as u64)
             || self
+                .agent
                 .remaining_steps
                 .is_some_and(|work| length > work as u64)
         {
@@ -1579,10 +1586,10 @@ impl Realm {
         span: Span,
     ) -> Result<Value, Error> {
         self.enter_call(span)?;
-        let tail_scope = self.tail_scope.take();
+        let tail_scope = self.agent.tail_scope.take();
         let result = self.call_inner(function, this, arguments, span, None);
-        self.call_depth -= 1;
-        self.tail_scope = tail_scope;
+        self.agent.call_depth -= 1;
+        self.agent.tail_scope = tail_scope;
         result
     }
 
@@ -1593,13 +1600,13 @@ impl Realm {
     fn reserve_call_frames(&mut self, count: usize, span: Span) -> Result<(), Error> {
         // Calls and construction share a bound. Bound/call/apply tail transfers
         // stay iterative; user code and getter/coercion re-entry grow the stack.
-        if count > 32usize.saturating_sub(self.call_depth) {
+        if count > 32usize.saturating_sub(self.agent.call_depth) {
             return Err(Error::Limit {
                 span,
                 message: "call nesting limit exceeded".into(),
             });
         }
-        self.call_depth += count;
+        self.agent.call_depth += count;
         Ok(())
     }
 

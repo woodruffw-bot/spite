@@ -102,7 +102,8 @@ impl Realm {
                 .len()
                 .checked_add(prefix_len)
                 .filter(|length| {
-                    self.limits
+                    self.agent
+                        .limits
                         .max_string_units
                         .is_none_or(|limit| *length <= limit)
                 })

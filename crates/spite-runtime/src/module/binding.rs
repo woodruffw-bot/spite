@@ -21,11 +21,13 @@ impl Realm {
             return self.module_namespace_record(&binding.module, span);
         };
         let value = self
+            .agent
             .objects
             .module_environment(&binding.module)
             .map_err(Error::InvalidObject)?
             .and_then(|environment| {
-                self.objects
+                self.agent
+                    .objects
                     .environment(&environment)
                     .expect("module environment")
                     .bindings

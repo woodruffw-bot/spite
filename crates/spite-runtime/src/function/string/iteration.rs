@@ -8,6 +8,7 @@ impl Realm {
         Self::require_object_coercible(&receiver, span)?;
         let string = self.string(receiver, span)?;
         if self
+            .agent
             .limits
             .max_string_units
             .is_some_and(|limit| string.len() > limit)

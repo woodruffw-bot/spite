@@ -67,6 +67,7 @@ impl Realm {
             Reference::Import(_) => false,
             Reference::Lexical(environment, name) => {
                 let bindings = &mut self
+                    .agent
                     .objects
                     .environment_mut(&environment)
                     .expect("resolved environment")

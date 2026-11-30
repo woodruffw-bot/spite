@@ -17,12 +17,14 @@ fn detached_methods_retain_home_objects_and_unrooted_cycles_are_collected() {
             .eval("let method=({payload:{n:7},m(){return this.payload;}}).m;method")
             .unwrap(),
     );
-    let Some(Callable::Method(code)) = realm.objects.inspect(&method).unwrap().callable() else {
+    let Some(Callable::Method(code)) = realm.agent.objects.inspect(&method).unwrap().callable()
+    else {
         panic!("method expected");
     };
     let home = code.home_object.clone();
     let payload = object(
         realm
+            .agent
             .objects
             .inspect(&home)
             .unwrap()
@@ -36,8 +38,8 @@ fn detached_methods_retain_home_objects_and_unrooted_cycles_are_collected() {
     // The hidden home edge survives changes to the method's public prototype.
     realm.eval("Object.setPrototypeOf(method,null)").unwrap();
     realm.collect(usize::MAX).unwrap();
-    assert!(realm.objects.inspect(&home).is_ok());
-    assert!(realm.objects.inspect(&payload).is_ok());
+    assert!(realm.agent.objects.inspect(&home).is_ok());
+    assert!(realm.agent.objects.inspect(&payload).is_ok());
     assert_eq!(
         realm.call(
             Value::Object(method.clone()),
@@ -51,7 +53,7 @@ fn detached_methods_retain_home_objects_and_unrooted_cycles_are_collected() {
     realm.collect(usize::MAX).unwrap();
     for handle in [&method, &home, &payload] {
         assert!(matches!(
-            realm.objects.inspect(handle),
+            realm.agent.objects.inspect(handle),
             Err(crate::object::Error::Heap(spite_heap::Error::StaleHandle))
         ));
     }
@@ -61,7 +63,8 @@ fn detached_methods_retain_home_objects_and_unrooted_cycles_are_collected() {
 fn method_creation_rejects_foreign_and_stale_home_objects_before_allocation() {
     let mut realm = Realm::default();
     let handle = object(realm.eval("let m=({m(){}}).m;m").unwrap());
-    let Some(Callable::Method(method)) = realm.objects.inspect(&handle).unwrap().callable() else {
+    let Some(Callable::Method(method)) = realm.agent.objects.inspect(&handle).unwrap().callable()
+    else {
         panic!("method expected");
     };
     let method = method.as_ref().clone();
@@ -80,7 +83,7 @@ fn method_creation_rejects_foreign_and_stale_home_objects_before_allocation() {
         (foreign_home, spite_heap::Error::ForeignHandle),
         (stale_home, spite_heap::Error::StaleHandle),
     ] {
-        let result = realm.objects.create_method(
+        let result = realm.agent.objects.create_method(
             &prototype,
             MethodFunction {
                 code: method.code.clone(),
@@ -98,18 +101,19 @@ fn method_creation_rejects_foreign_and_stale_home_objects_before_allocation() {
 fn accessor_name_prefixes_obey_utf16_limits_and_host_failures_bypass_handlers() {
     let mut realm = Realm::default();
     realm.eval("let key=Symbol('xyz'),flag=0").unwrap();
-    realm.limits.max_string_units = Some(8);
+    realm.agent.limits.max_string_units = Some(8);
     assert!(matches!(
         realm.eval("try{({get [key](){}});}catch{flag=1;}finally{flag=2;}"),
         Err(Error::Limit { .. }),
     ));
     assert_eq!(realm.eval("flag"), Ok(Value::Number(0.0)));
-    realm.limits.max_string_units = Some(9);
+    realm.agent.limits.max_string_units = Some(9);
     let home = object(realm.eval("({get [key](){}})").unwrap());
     let Value::Symbol(key) = realm.eval("key").unwrap() else {
         panic!("symbol expected");
     };
     let Property::Accessor(accessor) = realm
+        .agent
         .objects
         .inspect(&home)
         .unwrap()
@@ -119,6 +123,7 @@ fn accessor_name_prefixes_obey_utf16_limits_and_host_failures_bypass_handlers() 
         panic!("accessor expected");
     };
     let getter = realm
+        .agent
         .objects
         .inspect(accessor.get.as_ref().unwrap())
         .unwrap();

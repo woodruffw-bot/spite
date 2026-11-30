@@ -15,6 +15,7 @@ fn expose_child(
     function: Value,
 ) -> ObjectHandle {
     let global = realm
+        .agent
         .objects
         .environment(environment)
         .unwrap()
@@ -166,7 +167,7 @@ fn a_bare_global_retains_its_realm_and_releases_the_cycle_when_unreachable() {
         .unwrap();
     realm.clear_kept_objects().unwrap();
     realm.collect(usize::MAX).unwrap();
-    assert!(realm.objects.environment(&owner).is_ok());
+    assert!(realm.agent.objects.environment(&owner).is_ok());
     assert!(matches!(
         realm.eval("child.childOnly"),
         Err(Error::Unsupported { .. })
@@ -174,8 +175,8 @@ fn a_bare_global_retains_its_realm_and_releases_the_cycle_when_unreachable() {
     realm.eval("child=null").unwrap();
     realm.clear_kept_objects().unwrap();
     realm.collect(usize::MAX).unwrap();
-    assert!(realm.objects.environment(&owner).is_err());
-    assert!(realm.objects.inspect(&child).is_err());
+    assert!(realm.agent.objects.environment(&owner).is_err());
+    assert!(realm.agent.objects.inspect(&child).is_err());
 }
 
 #[test]
@@ -242,7 +243,7 @@ fn foreign_errors_and_host_aborts_restore_the_owned_records() {
         realm.eval("effects===0 && child.started===true"),
         Ok(Value::Boolean(true))
     );
-    realm.limits.max_steps = Some(10_000);
+    realm.agent.limits.max_steps = Some(10_000);
     assert!(matches!(
         realm.eval("child.started=false;try{foreign(3)}catch(e){effects=1}finally{effects=2}"),
         Err(Error::Limit { .. })
@@ -256,10 +257,15 @@ fn foreign_errors_and_host_aborts_restore_the_owned_records() {
         panic!()
     };
     assert_eq!(
-        realm.objects.inspect(&local).unwrap().function_realm(),
+        realm
+            .agent
+            .objects
+            .inspect(&local)
+            .unwrap()
+            .function_realm(),
         Some(&parent)
     );
-    assert_eq!(realm.call_depth, 0);
+    assert_eq!(realm.agent.call_depth, 0);
     assert_eq!(realm.execution.scopes.len(), 1);
 }
 
@@ -288,11 +294,12 @@ fn cross_realm_tail_calls_restore_each_record_before_forwarding() {
         realm.eval("parent(4096) && child.foreign(4097)"),
         Ok(Value::Boolean(true))
     );
-    assert_eq!(realm.call_depth, 0);
-    assert_eq!(realm.evaluation_depth, 0);
+    assert_eq!(realm.agent.call_depth, 0);
+    assert_eq!(realm.agent.evaluation_depth, 0);
     assert_eq!(realm.execution.scopes.len(), 1);
     assert!(
         realm
+            .agent
             .objects
             .environment(realm.record.global_environment.as_ref().unwrap())
             .unwrap()
@@ -301,6 +308,7 @@ fn cross_realm_tail_calls_restore_each_record_before_forwarding() {
     );
     assert!(
         realm
+            .agent
             .objects
             .environment(&environment)
             .unwrap()
@@ -708,6 +716,7 @@ fn builtin_creation_realm_and_new_target_realm_remain_independent() {
     let (third_environment, third_target) =
         child_realm_fixture(&mut realm, "function Third(){}Third");
     let third = realm
+        .agent
         .objects
         .environment(&third_environment)
         .unwrap()
@@ -817,7 +826,7 @@ fn recursive_foreign_builtin_construction_keeps_the_two_mebibyte_guard() {
                 Ok(Value::Boolean(true))
             );
             assert_eq!(realm.record.global_environment.as_ref(), Some(&parent));
-            assert_eq!(realm.call_depth, 0);
+            assert_eq!(realm.agent.call_depth, 0);
             assert_eq!(realm.execution.scopes.len(), 1);
         })
         .unwrap()
@@ -865,7 +874,7 @@ fn source_constructor_bodies_and_fields_use_their_creation_realm() {
         Ok(Value::String("[]".into()))
     );
     assert_eq!(realm.execution.scopes.len(), 1);
-    assert_eq!(realm.call_depth, 0);
+    assert_eq!(realm.agent.call_depth, 0);
 }
 
 #[test]
@@ -908,7 +917,7 @@ fn source_and_default_constructor_allocation_have_distinct_caller_realms() {
         Ok(Value::String("[]".into()))
     );
     assert_eq!(realm.execution.scopes.len(), 1);
-    assert_eq!(realm.call_depth, 0);
+    assert_eq!(realm.agent.call_depth, 0);
 }
 
 #[test]
@@ -959,7 +968,7 @@ fn source_constructor_late_errors_and_tail_forwarding_restore_the_caller_realm()
         realm.record.global_environment.as_ref(),
         realm.execution.scopes.first()
     );
-    assert_eq!(realm.call_depth, 0);
+    assert_eq!(realm.agent.call_depth, 0);
 }
 
 #[test]
@@ -992,19 +1001,19 @@ fn deep_default_constructor_realms_and_source_recursion_restore_on_all_exits() {
                 let caught=false;try{new D;}catch(e){caught=e instanceof child.TypeError;}
                 caught && Object.getPrototypeOf([])===Array.prototype"#
             ),Ok(Value::Boolean(true)));
-            realm.limits.max_steps=Some(1000);
+            realm.agent.limits.max_steps=Some(1000);
             assert!(matches!(realm.eval("try{new C;}catch(e){effects++;}finally{effects++;}"),Err(Error::Limit{..})));
             assert_eq!(realm.record.global_environment.as_ref(), realm.execution.scopes.first());
             assert_eq!(realm.execution.scopes.len(),1);
-            assert_eq!(realm.call_depth,0);
-            realm.limits.max_steps=None;
+            assert_eq!(realm.agent.call_depth,0);
+            realm.agent.limits.max_steps=None;
             assert!(matches!(realm.eval(
                 "function Root(){new child.Recursive;}child.rootCtor=Root;try{new Root;}catch(e){effects++;}finally{effects++;}"
             ),Err(Error::Limit{..})));
             assert_eq!(realm.eval("effects"),Ok(Value::Number(0.0)));
             assert_eq!(realm.record.global_environment.as_ref(), realm.execution.scopes.first());
             assert_eq!(realm.execution.scopes.len(),1);
-            assert_eq!(realm.call_depth,0);
+            assert_eq!(realm.agent.call_depth,0);
         }).unwrap().join().unwrap();
 }
 
@@ -1095,7 +1104,7 @@ fn borrowed_generator_methods_resume_the_defining_realm_and_keep_result_boundari
         "#),Err(Error::Limit{..})));
         assert_eq!(realm.eval("effects"),Ok(Value::Number(0.0)));
         assert_eq!(realm.execution.scopes.len(),1);
-        assert_eq!(realm.call_depth,0);
+        assert_eq!(realm.agent.call_depth,0);
         assert_eq!(realm.record.global_environment.as_ref(),realm.execution.scopes.first());
     }).unwrap().join().unwrap();
 }
@@ -1161,7 +1170,7 @@ fn borrowed_async_generator_methods_keep_source_allocations_and_errors_in_their_
         realm.execution.scopes.first()
     );
     assert_eq!(realm.execution.scopes.len(), 1);
-    assert_eq!(realm.call_depth, 0);
+    assert_eq!(realm.agent.call_depth, 0);
 }
 
 fn drain_realm_test_jobs(realm: &mut Realm) {
@@ -1216,13 +1225,13 @@ fn foreign_atomic_wait_capabilities_keep_their_realm_until_reactions_complete() 
         );
         realm.clear_kept_objects().unwrap();
         realm.collect(usize::MAX).unwrap();
-        assert!(realm.objects.environment(&environment).is_ok());
+        assert!(realm.agent.objects.environment(&environment).is_ok());
         assert_eq!(
             realm.eval("Atomics.notify(a,0,1)===1 && Atomics.notify(a,1,1)===1 && log===''"),
             Ok(Value::Boolean(true))
         );
         realm.collect(usize::MAX).unwrap();
-        assert!(realm.objects.environment(&environment).is_ok());
+        assert!(realm.agent.objects.environment(&environment).is_ok());
         loop {
             match realm.run_next_promise_job().unwrap() {
                 crate::PromiseJobOutcome::NoJob => break,
@@ -1238,7 +1247,7 @@ fn foreign_atomic_wait_capabilities_keep_their_realm_until_reactions_complete() 
         );
         realm.clear_kept_objects().unwrap();
         realm.collect(usize::MAX).unwrap();
-        assert!(realm.objects.environment(&environment).is_err());
+        assert!(realm.agent.objects.environment(&environment).is_err());
         assert_eq!(
             realm.record.global_environment.as_ref(),
             realm.execution.scopes.first()
@@ -1278,7 +1287,7 @@ fn linked_foreign_module_context_uses_its_defining_global_environment() {
         realm.execution.scopes.first()
     );
     assert_eq!(realm.execution.scopes.len(), 1);
-    assert_eq!(realm.call_depth, 0);
+    assert_eq!(realm.agent.call_depth, 0);
 }
 
 #[test]
@@ -1385,7 +1394,7 @@ fn promise_job_realms_capture_revocation_at_enqueue_and_pending_settlement() {
         realm.record.global_environment.as_ref(),
         realm.execution.scopes.first()
     );
-    assert_eq!(realm.call_depth, 0);
+    assert_eq!(realm.agent.call_depth, 0);
     assert_eq!(realm.execution.scopes.len(), 1);
 }
 
@@ -1397,6 +1406,7 @@ fn queued_job_realm_retains_an_inactive_record_after_proxy_revocation_and_gc() {
         "function then(resolve){resolve(7);}Object.setPrototypeOf(then,null);then",
     );
     let expected = realm
+        .agent
         .objects
         .environment(&environment)
         .unwrap()
@@ -1430,8 +1440,8 @@ fn queued_job_realm_retains_an_inactive_record_after_proxy_revocation_and_gc() {
         .unwrap();
     realm.clear_kept_objects().unwrap();
     realm.collect(usize::MAX).unwrap();
-    assert!(realm.objects.environment(&environment).is_ok());
-    assert!(realm.objects.inspect(&expected).is_ok());
+    assert!(realm.agent.objects.environment(&environment).is_ok());
+    assert!(realm.agent.objects.inspect(&expected).is_ok());
     drain_realm_test_jobs(&mut realm);
     let Value::Object(reason) = realm.eval("reason").unwrap() else {
         panic!("missing rejection")
@@ -1445,8 +1455,8 @@ fn queued_job_realm_retains_an_inactive_record_after_proxy_revocation_and_gc() {
         .unwrap();
     realm.clear_kept_objects().unwrap();
     realm.collect(usize::MAX).unwrap();
-    assert!(realm.objects.environment(&environment).is_err());
-    assert!(realm.objects.inspect(&expected).is_err());
+    assert!(realm.agent.objects.environment(&environment).is_err());
+    assert!(realm.agent.objects.inspect(&expected).is_err());
 }
 
 #[test]
@@ -1465,68 +1475,70 @@ fn foreign_promise_job_preflight_refusals_and_started_aborts_restore_the_caller(
     realm
         .eval("var answer,p=Promise.resolve({then:foreign});p.then(x=>answer=x);")
         .unwrap();
-    let count = realm.promise_jobs.len();
-    let caller_work = realm.remaining_steps;
-    realm.limits.max_steps = Some(0);
+    let count = realm.agent.promise_jobs.len();
+    let caller_work = realm.agent.remaining_steps;
+    realm.agent.limits.max_steps = Some(0);
     assert!(matches!(
         realm.run_next_promise_job(),
         Err(Error::Limit { .. })
     ));
-    assert_eq!(realm.promise_jobs.len(), count);
-    assert_eq!(realm.remaining_steps, caller_work);
+    assert_eq!(realm.agent.promise_jobs.len(), count);
+    assert_eq!(realm.agent.remaining_steps, caller_work);
     assert_eq!(
         realm.record.global_environment.as_ref(),
         realm.execution.scopes.first()
     );
-    realm.limits.max_steps = None;
-    realm.limits.max_arguments = Some(1);
+    realm.agent.limits.max_steps = None;
+    realm.agent.limits.max_arguments = Some(1);
     assert!(matches!(
         realm.run_next_promise_job(),
         Err(Error::Limit { .. })
     ));
-    assert_eq!(realm.promise_jobs.len(), count);
-    assert_eq!(realm.remaining_steps, caller_work);
+    assert_eq!(realm.agent.promise_jobs.len(), count);
+    assert_eq!(realm.agent.remaining_steps, caller_work);
     assert_eq!(
         realm.record.global_environment.as_ref(),
         realm.execution.scopes.first()
     );
     assert!(
         realm
+            .agent
             .objects
             .environment(&environment)
             .unwrap()
             .inactive_realm
             .is_some()
     );
-    realm.limits.max_arguments = None;
+    realm.agent.limits.max_arguments = None;
     drain_realm_test_jobs(&mut realm);
     assert_eq!(
         realm.eval("answer===7 && child.called===1"),
         Ok(Value::Boolean(true))
     );
     realm.eval("Promise.resolve({then:child.loop});").unwrap();
-    realm.limits.max_steps = Some(1000);
+    realm.agent.limits.max_steps = Some(1000);
     assert!(matches!(
         realm.run_next_promise_job(),
         Ok(crate::PromiseJobOutcome::Reported(Error::Limit { .. }))
     ));
-    assert!(realm.promise_jobs.is_empty());
+    assert!(realm.agent.promise_jobs.is_empty());
     assert_eq!(
         realm.record.global_environment.as_ref(),
         realm.execution.scopes.first()
     );
     assert!(
         realm
+            .agent
             .objects
             .environment(&environment)
             .unwrap()
             .inactive_realm
             .is_some()
     );
-    assert!(!realm.job_active);
-    assert_eq!(realm.call_depth, 0);
+    assert!(!realm.agent.job_active);
+    assert_eq!(realm.agent.call_depth, 0);
     assert_eq!(realm.execution.scopes.len(), 1);
-    realm.limits.max_steps = None;
+    realm.agent.limits.max_steps = None;
     assert_eq!(realm.eval("child.effects"), Ok(Value::Number(0.0)));
 }
 
@@ -1577,7 +1589,7 @@ fn suspended_async_generator_returns_await_with_the_source_realms_promise() {
         .eval("let aborting=(async function*(){yield 1;})();child.GP.next.call(aborting);")
         .unwrap();
     drain_realm_test_jobs(&mut realm);
-    realm.limits.max_steps = Some(1000);
+    realm.agent.limits.max_steps = Some(1000);
     assert!(matches!(
         realm.eval(
             r#"
@@ -1602,17 +1614,18 @@ fn suspended_async_generator_returns_await_with_the_source_realms_promise() {
         realm.record.global_environment.as_ref(),
         realm.execution.scopes.first()
     );
-    assert_eq!(realm.call_depth, 0);
+    assert_eq!(realm.agent.call_depth, 0);
     assert_eq!(realm.execution.scopes.len(), 1);
     assert!(
         realm
+            .agent
             .objects
             .environment(&environment)
             .unwrap()
             .inactive_realm
             .is_some()
     );
-    realm.limits.max_steps = None;
+    realm.agent.limits.max_steps = None;
     assert_eq!(realm.eval("effects"), Ok(Value::Number(0.0)));
 }
 
@@ -1683,6 +1696,7 @@ fn cold_module_records_retain_their_creation_realm_before_cross_realm_linking() 
     let mut realm = Realm::default();
     let (environment, _) = child_realm_fixture(&mut realm, "function noop(){}noop");
     let child_record = realm
+        .agent
         .objects
         .environment(&environment)
         .unwrap()
@@ -1711,7 +1725,7 @@ fn cold_module_records_retain_their_creation_realm_before_cross_realm_linking() 
         })
         .unwrap();
     realm.collect(usize::MAX).unwrap();
-    assert!(realm.objects.environment(&environment).is_ok());
+    assert!(realm.agent.objects.environment(&environment).is_ok());
     realm.link_module(&module).unwrap();
     let Value::Object(promise) = realm.evaluate_module_record(&module).unwrap() else {
         panic!("evaluation Promise")
@@ -1763,9 +1777,9 @@ fn cold_module_records_retain_their_creation_realm_before_cross_realm_linking() 
     drop(module);
     realm.clear_kept_objects().unwrap();
     realm.collect(usize::MAX).unwrap();
-    assert!(realm.objects.environment(&environment).is_err());
-    assert!(realm.objects.inspect(&child_global).is_err());
-    assert!(realm.objects.inspect(&child_array).is_err());
+    assert!(realm.agent.objects.environment(&environment).is_err());
+    assert!(realm.agent.objects.inspect(&child_global).is_err());
+    assert!(realm.agent.objects.inspect(&child_array).is_err());
 }
 
 #[test]
@@ -1814,7 +1828,7 @@ fn cross_realm_module_dependencies_keep_their_own_environments_through_await() {
         realm.execution.scopes.first()
     );
     assert_eq!(realm.execution.scopes.len(), 1);
-    assert_eq!(realm.call_depth, 0);
+    assert_eq!(realm.agent.call_depth, 0);
 }
 
 #[test]
@@ -1913,6 +1927,7 @@ fn native_string_iterator_context_retains_then_releases_a_realm_after_prototype_
     let mut realm = Realm::default();
     let (environment, iterator) = child_realm_fixture(&mut realm, "'x'[Symbol.iterator]()");
     let prototype = realm
+        .agent
         .objects
         .environment(&environment)
         .unwrap()
@@ -1934,7 +1949,7 @@ fn native_string_iterator_context_retains_then_releases_a_realm_after_prototype_
         )
         .unwrap();
     realm.collect(usize::MAX).unwrap();
-    assert!(realm.objects.environment(&environment).is_ok());
+    assert!(realm.agent.objects.environment(&environment).is_ok());
     let Value::Object(yielded) = realm.eval("next.call(foreign)").unwrap() else {
         panic!("yield result")
     };
@@ -1953,8 +1968,8 @@ fn native_string_iterator_context_retains_then_releases_a_realm_after_prototype_
     );
     realm.clear_kept_objects().unwrap();
     realm.collect(usize::MAX).unwrap();
-    assert!(realm.objects.environment(&environment).is_err());
-    assert!(realm.objects.inspect(&prototype).is_err());
+    assert!(realm.agent.objects.environment(&environment).is_err());
+    assert!(realm.agent.objects.inspect(&prototype).is_err());
     assert_eq!(
         realm.eval("next.call(foreign).done"),
         Ok(Value::Boolean(true))
@@ -2240,6 +2255,7 @@ fn iterator_helper_context_retains_then_releases_its_realm_without_prototype_or_
         "function make(it,cb){return Iterator.prototype.map.call(it,cb);}make",
     );
     let prototype = realm
+        .agent
         .objects
         .environment(&environment)
         .unwrap()
@@ -2263,7 +2279,7 @@ fn iterator_helper_context_retains_then_releases_its_realm_without_prototype_or_
         )
         .unwrap();
     realm.collect(usize::MAX).unwrap();
-    assert!(realm.objects.environment(&environment).is_ok());
+    assert!(realm.agent.objects.environment(&environment).is_ok());
     let Value::Object(result) = realm.eval("next.call(helper)").unwrap() else {
         panic!("yield result")
     };
@@ -2277,8 +2293,8 @@ fn iterator_helper_context_retains_then_releases_its_realm_without_prototype_or_
     );
     realm.clear_kept_objects().unwrap();
     realm.collect(usize::MAX).unwrap();
-    assert!(realm.objects.environment(&environment).is_err());
-    assert!(realm.objects.inspect(&prototype).is_err());
+    assert!(realm.agent.objects.environment(&environment).is_err());
+    assert!(realm.agent.objects.inspect(&prototype).is_err());
     assert_eq!(
         realm.eval("next.call(helper).done"),
         Ok(Value::Boolean(true))
@@ -2323,7 +2339,7 @@ fn recursive_foreign_helper_callbacks_keep_the_two_mebibyte_guard_and_restore_re
                 realm.execution.scopes.first()
             );
             assert_eq!(realm.execution.scopes.len(), 1);
-            assert_eq!(realm.call_depth, 0);
+            assert_eq!(realm.agent.call_depth, 0);
         })
         .unwrap()
         .join()
@@ -2335,6 +2351,7 @@ fn finalization_registry_realm_survives_foreign_new_target_revoked_callback_and_
     let mut realm = Realm::default();
     let (environment, constructor) = child_realm_fixture(&mut realm, "FinalizationRegistry");
     let prototype = realm
+        .agent
         .objects
         .environment(&environment)
         .unwrap()
@@ -2366,7 +2383,7 @@ fn finalization_registry_realm_survives_foreign_new_target_revoked_callback_and_
         .unwrap();
     realm.clear_kept_objects().unwrap();
     realm.collect(usize::MAX).unwrap();
-    assert!(realm.objects.environment(&environment).is_ok());
+    assert!(realm.agent.objects.environment(&environment).is_ok());
     let crate::FinalizationCleanupOutcome::Reported(Error::Thrown(Value::Object(reason))) =
         realm.run_finalization_cleanup_job().unwrap()
     else {
@@ -2377,12 +2394,12 @@ fn finalization_registry_realm_survives_foreign_new_target_revoked_callback_and_
         Some(&prototype)
     );
     realm.collect(usize::MAX).unwrap();
-    assert!(realm.objects.environment(&environment).is_ok());
+    assert!(realm.agent.objects.environment(&environment).is_ok());
     realm.eval("registry=undefined;pair=undefined;").unwrap();
     realm.clear_kept_objects().unwrap();
     realm.collect(usize::MAX).unwrap();
-    assert!(realm.objects.environment(&environment).is_err());
-    assert!(realm.objects.inspect(&prototype).is_err());
+    assert!(realm.agent.objects.environment(&environment).is_err());
+    assert!(realm.agent.objects.inspect(&prototype).is_err());
     assert_eq!(
         realm.record.global_environment.as_ref(),
         realm.execution.scopes.first()
@@ -2471,37 +2488,38 @@ fn foreign_finalization_preflight_refusals_and_started_host_aborts_restore_the_c
         .unwrap();
     realm.clear_kept_objects().unwrap();
     realm.collect(usize::MAX).unwrap();
-    let work = realm.remaining_steps;
-    realm.limits.max_steps = Some(0);
+    let work = realm.agent.remaining_steps;
+    realm.agent.limits.max_steps = Some(0);
     assert!(matches!(
         realm.run_finalization_cleanup_job(),
         Err(Error::Limit { .. })
     ));
-    assert_eq!(realm.remaining_steps, work);
+    assert_eq!(realm.agent.remaining_steps, work);
     assert_eq!(
         realm.record.global_environment.as_ref(),
         realm.execution.scopes.first()
     );
-    realm.limits.max_steps = None;
-    realm.limits.max_arguments = Some(0);
+    realm.agent.limits.max_steps = None;
+    realm.agent.limits.max_arguments = Some(0);
     assert!(matches!(
         realm.run_finalization_cleanup_job(),
         Err(Error::Limit { .. })
     ));
-    assert_eq!(realm.remaining_steps, work);
+    assert_eq!(realm.agent.remaining_steps, work);
     assert_eq!(
         realm.record.global_environment.as_ref(),
         realm.execution.scopes.first()
     );
     assert!(
         realm
+            .agent
             .objects
             .environment(&environment)
             .unwrap()
             .inactive_realm
             .is_some()
     );
-    realm.limits.max_arguments = None;
+    realm.agent.limits.max_arguments = None;
     assert!(matches!(
         realm.run_finalization_cleanup_job().unwrap(),
         crate::FinalizationCleanupOutcome::Completed
@@ -2513,7 +2531,7 @@ fn foreign_finalization_preflight_refusals_and_started_host_aborts_restore_the_c
     realm.eval("registry.register({},'loop');").unwrap();
     realm.clear_kept_objects().unwrap();
     realm.collect(usize::MAX).unwrap();
-    realm.limits.max_steps = Some(1000);
+    realm.agent.limits.max_steps = Some(1000);
     assert!(matches!(
         realm.run_finalization_cleanup_job().unwrap(),
         crate::FinalizationCleanupOutcome::Reported(Error::Limit { .. })
@@ -2524,16 +2542,17 @@ fn foreign_finalization_preflight_refusals_and_started_host_aborts_restore_the_c
     );
     assert!(
         realm
+            .agent
             .objects
             .environment(&environment)
             .unwrap()
             .inactive_realm
             .is_some()
     );
-    assert!(!realm.job_active);
-    assert_eq!(realm.call_depth, 0);
+    assert!(!realm.agent.job_active);
+    assert_eq!(realm.agent.call_depth, 0);
     assert_eq!(realm.execution.scopes.len(), 1);
-    realm.limits.max_steps = None;
+    realm.agent.limits.max_steps = None;
     assert_eq!(
         realm.eval("JSON.stringify(child.state.read())"),
         Ok(Value::String("[2,0]".into()))
@@ -2557,10 +2576,10 @@ fn child_bootstrap_failure_restores_owned_source_context_job_flags_and_allowance
     let variable = realm.execution.scopes.last().cloned();
     realm.execution.code.variable_environment = variable.clone();
     realm.execution.code.strict = true;
-    realm.tail_scope = Some(1);
-    realm.limits.max_steps = Some(1000);
-    realm.remaining_steps = Some(41);
-    realm.job_active = true;
+    realm.agent.tail_scope = Some(1);
+    realm.agent.limits.max_steps = Some(1000);
+    realm.agent.remaining_steps = Some(41);
+    realm.agent.job_active = true;
     realm
         .record
         .unsupported_host_globals
@@ -2572,7 +2591,7 @@ fn child_bootstrap_failure_restores_owned_source_context_job_flags_and_allowance
             child.get_property(&global, &spite_core::JsString::from("console"), span),
             Err(Error::Unsupported { .. })
         ));
-        assert!(child.job_active);
+        assert!(child.agent.job_active);
         assert!(!child.execution.code.strict);
         assert_eq!(child.execution.scopes.len(), 1);
         Err(Error::Host {
@@ -2585,16 +2604,16 @@ fn child_bootstrap_failure_restores_owned_source_context_job_flags_and_allowance
     assert_eq!(realm.execution.scopes, scopes);
     assert_eq!(realm.execution.code.variable_environment, variable);
     assert!(realm.execution.code.strict);
-    assert_eq!(realm.tail_scope, Some(1));
-    assert_eq!(realm.remaining_steps, Some(41));
-    assert!(realm.job_active);
+    assert_eq!(realm.agent.tail_scope, Some(1));
+    assert_eq!(realm.agent.remaining_steps, Some(41));
+    assert!(realm.agent.job_active);
     realm.execution.scopes.truncate(1);
     realm.execution.code.variable_environment = None;
     realm.execution.code.strict = false;
-    realm.tail_scope = None;
-    realm.limits.max_steps = None;
-    realm.remaining_steps = None;
-    realm.job_active = false;
+    realm.agent.tail_scope = None;
+    realm.agent.limits.max_steps = None;
+    realm.agent.remaining_steps = None;
+    realm.agent.job_active = false;
     assert_eq!(
         realm.eval("Object.getPrototypeOf((()=>[])())===Array.prototype"),
         Ok(Value::Boolean(true))
@@ -2616,21 +2635,22 @@ fn repeated_public_child_creation_cannot_reset_script_or_job_work_allowances() {
         )
         .unwrap();
     let run = realm.eval("controller.run").unwrap();
-    realm.limits.max_steps = Some(1000);
-    realm.remaining_steps = Some(1000);
+    realm.agent.limits.max_steps = Some(1000);
+    realm.agent.remaining_steps = Some(1000);
     assert!(matches!(
         realm.call(run, Value::Undefined, vec![], Span::new(0, 0)),
         Err(Error::Limit { .. })
     ));
     assert!(
         realm
+            .agent
             .remaining_steps
             .is_some_and(|remaining| remaining <= 1000)
     );
-    assert!(!realm.job_active);
-    assert_eq!(realm.call_depth, 0);
+    assert!(!realm.agent.job_active);
+    assert_eq!(realm.agent.call_depth, 0);
     assert_eq!(realm.execution.scopes.len(), 1);
-    realm.limits.max_steps = None;
+    realm.agent.limits.max_steps = None;
     assert_eq!(
         realm.eval("controller.read()>0 && controller.read()<256"),
         Ok(Value::Boolean(true))
@@ -2640,14 +2660,14 @@ fn repeated_public_child_creation_cannot_reset_script_or_job_work_allowances() {
     realm
         .eval("controller.reset();Promise.resolve().then(controller.run);")
         .unwrap();
-    realm.limits.max_steps = Some(1000);
+    realm.agent.limits.max_steps = Some(1000);
     assert!(matches!(
         realm.run_next_promise_job().unwrap(),
         crate::PromiseJobOutcome::Reported(Error::Limit { .. })
     ));
-    assert!(!realm.job_active);
-    assert_eq!(realm.call_depth, 0);
+    assert!(!realm.agent.job_active);
+    assert_eq!(realm.agent.call_depth, 0);
     assert_eq!(realm.execution.scopes.len(), 1);
-    realm.limits.max_steps = None;
+    realm.agent.limits.max_steps = None;
     assert_eq!(realm.eval("controller.read()>0 && controller.read()<256 && Object.getPrototypeOf((()=>[])())===Array.prototype"),Ok(Value::Boolean(true)));
 }

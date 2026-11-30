@@ -20,6 +20,7 @@ impl Realm {
     /// The returned backing does not root the exporting JavaScript wrapper.
     pub fn share_array_buffer(&self, buffer: &ObjectHandle) -> Result<SharedBuffer, object::Error> {
         let data = self
+            .agent
             .objects
             .inspect(buffer)?
             .shared_array_buffer_data()
@@ -41,8 +42,8 @@ impl Realm {
         buffer: &SharedBuffer,
     ) -> Result<ObjectHandle, Error> {
         self.initialize_realm()?;
-        if !self.job_active {
-            self.remaining_steps = self.limits.max_steps;
+        if !self.agent.job_active {
+            self.agent.remaining_steps = self.agent.limits.max_steps;
         }
         let span = Span::new(0, 0);
         let name = name.into();
@@ -398,19 +399,19 @@ mod tests {
             sender.eval("Atomics.notify(new Int32Array(buffer),0)"),
             Ok(Value::Number(1.0))
         );
-        receiver.limits.max_steps = Some(0);
-        receiver.remaining_steps = Some(77);
+        receiver.agent.limits.max_steps = Some(0);
+        receiver.agent.remaining_steps = Some(77);
         assert!(matches!(
             receiver.run_next_atomics_wait_job(),
             Err(Error::Limit { .. })
         ));
-        assert_eq!(receiver.remaining_steps, Some(77));
-        assert!(!receiver.job_active);
+        assert_eq!(receiver.agent.remaining_steps, Some(77));
+        assert!(!receiver.agent.job_active);
         assert_eq!(
             receiver.next_atomics_wait_delay(),
             Some(std::time::Duration::ZERO)
         );
-        receiver.limits.max_steps = None;
+        receiver.agent.limits.max_steps = None;
         assert!(receiver.run_next_atomics_wait_job().unwrap());
         receiver.run_next_promise_job().unwrap();
         assert_eq!(receiver.eval("log==='ok'"), Ok(Value::Boolean(true)));
@@ -450,8 +451,8 @@ mod tests {
     #[test]
     fn suspending_agents_return_immediate_results_without_promise_hooks() {
         let mut realm = Realm::new_suspending(crate::Limits::default());
-        assert!(!Realm::default().can_suspend);
-        assert!(realm.can_suspend);
+        assert!(!Realm::default().agent.can_suspend);
+        assert!(realm.agent.can_suspend);
         assert_eq!(realm.eval(r#"
             let a = new Int32Array(new SharedArrayBuffer(16)),
                 b = new BigInt64Array(a.buffer),
@@ -567,10 +568,10 @@ mod tests {
         realm
             .eval("let a=new Int32Array(new SharedArrayBuffer(8)),caught=0,finalized=0")
             .unwrap();
-        realm.limits.max_steps = Some(1000);
+        realm.agent.limits.max_steps = Some(1000);
         let result = realm.eval("try{for(let i=0;i<1000;i++)Atomics.wait(a,0,0,0)}catch(e){caught++}finally{finalized++}");
         assert!(matches!(result, Err(Error::Limit { .. })), "{result:?}");
-        realm.limits.max_steps = None;
+        realm.agent.limits.max_steps = None;
         assert_eq!(
             realm.eval("caught===0&&finalized===0&&Atomics.notify(a,0)===0"),
             Ok(Value::Boolean(true))

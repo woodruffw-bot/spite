@@ -52,6 +52,7 @@ impl FieldsFixture {
         let value = object(realm.eval("({})").unwrap());
         assert!(
             realm
+                .agent
                 .objects
                 .define(
                     &value,
@@ -67,6 +68,7 @@ impl FieldsFixture {
                 .unwrap()
         );
         realm
+            .agent
             .objects
             .weak_map_set_symbol(&map, key, Value::Object(value.clone()), &mut unlimited())
             .unwrap();
@@ -86,14 +88,14 @@ impl FieldsFixture {
 
     fn assert_constructor_collected(&self) {
         assert!(matches!(
-            self.realm.objects.inspect(&self.constructor),
+            self.realm.agent.objects.inspect(&self.constructor),
             Err(ObjectError::Heap(spite_heap::Error::StaleHandle))
         ));
     }
 
     fn assert_value_collected(&self) {
         assert!(matches!(
-            self.realm.objects.inspect(&self.value),
+            self.realm.agent.objects.inspect(&self.value),
             Err(ObjectError::Heap(spite_heap::Error::StaleHandle))
         ));
         assert_eq!(self.symbol.upgrade(), None);
@@ -105,7 +107,7 @@ fn external_class_field_rc_owns_the_symbol_even_without_an_initializer_or_constr
     let mut fixture = FieldsFixture::new();
     fixture.realm.collect(usize::MAX).unwrap();
     fixture.assert_constructor_collected();
-    assert!(fixture.realm.objects.inspect(&fixture.value).is_ok());
+    assert!(fixture.realm.agent.objects.inspect(&fixture.value).is_ok());
     assert!(fixture.symbol.upgrade().is_some());
     // Shared metadata contains one physical JsSymbol wrapper. The extra host
     // Rc owner does not increment that Symbol's Arc count, but can recover it.
@@ -114,6 +116,7 @@ fn external_class_field_rc_owns_the_symbol_even_without_an_initializer_or_constr
     assert!(
         fixture
             .realm
+            .agent
             .objects
             .weak_map_has_symbol(&fixture.map, key, &mut unlimited())
             .unwrap()
@@ -121,6 +124,7 @@ fn external_class_field_rc_owns_the_symbol_even_without_an_initializer_or_constr
     assert_eq!(
         fixture
             .realm
+            .agent
             .objects
             .weak_map_get_symbol(&fixture.map, key, &mut unlimited())
             .unwrap(),
@@ -141,7 +145,7 @@ fn external_class_field_rc_weak_roots_the_conditional_cycle_for_a_safe_commit() 
     // A saved weak Rc is nevertheless a recovery capability until heap cleanup.
     fixture.realm.collect(usize::MAX).unwrap();
     fixture.assert_constructor_collected();
-    assert!(fixture.realm.objects.inspect(&fixture.value).is_ok());
+    assert!(fixture.realm.agent.objects.inspect(&fixture.value).is_ok());
     assert!(fixture.symbol.upgrade().is_some());
     // After this collection the old allocation has actually been destroyed.
     // Its conditional Symbol/value cycle was conservatively kept for the commit.
@@ -172,7 +176,7 @@ fn field_rc_promotion_after_preflight_is_rechecked_without_a_symbol_arc_clone() 
     assert!(promoted.borrow().is_some());
     fixture.assert_constructor_collected();
     assert!(fixture.symbol.upgrade().is_some());
-    assert!(fixture.realm.objects.inspect(&fixture.value).is_ok());
+    assert!(fixture.realm.agent.objects.inspect(&fixture.value).is_ok());
     drop(promoted.borrow_mut().take());
     fixture.realm.collect(usize::MAX).unwrap();
     fixture.assert_value_collected();
@@ -198,7 +202,7 @@ fn postcommit_weak_rc_recovery_cannot_expose_a_retired_strong_field_symbol() {
     );
     result.unwrap();
     fixture.assert_constructor_collected();
-    assert!(fixture.realm.objects.inspect(&fixture.value).is_ok());
+    assert!(fixture.realm.agent.objects.inspect(&fixture.value).is_ok());
     {
         let saved = recovered.borrow();
         let (_, symbol) = saved
@@ -208,6 +212,7 @@ fn postcommit_weak_rc_recovery_cannot_expose_a_retired_strong_field_symbol() {
         assert!(
             fixture
                 .realm
+                .agent
                 .objects
                 .weak_map_has_symbol(&fixture.map, symbol, &mut unlimited())
                 .unwrap()

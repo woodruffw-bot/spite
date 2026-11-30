@@ -117,14 +117,16 @@ impl Realm {
                 .expect("validated inactive Realm"))
         })?;
         std::mem::swap(&mut self.record, inactive.as_mut());
-        self.objects
+        self.agent
+            .objects
             .environment_mut(&current)
             .expect("validated active global environment")
             .inactive_realm = Some(inactive);
-        self.objects
+        self.agent
+            .objects
             .set_active_function_realm(target)
             .expect("validated target global environment");
-        let tail_scope = self.tail_scope.take();
+        let tail_scope = self.agent.tail_scope.take();
         // Builtin contexts have null ScriptOrModule; GetActiveScriptOrModule
         // still sees the suspended caller. Source drivers install their own.
         let execution = ExecutionContext::new(
@@ -165,6 +167,7 @@ impl Realm {
             result => result,
         };
         let mut inactive = self
+            .agent
             .objects
             .environment_mut(&transition.previous)
             .expect("active caller environment remains live")
@@ -172,15 +175,17 @@ impl Realm {
             .take()
             .expect("caller Realm was saved");
         std::mem::swap(&mut self.record, inactive.as_mut());
-        self.objects
+        self.agent
+            .objects
             .environment_mut(&transition.target)
             .expect("target environment remains live")
             .inactive_realm = Some(inactive);
-        self.objects
+        self.agent
+            .objects
             .set_active_function_realm(&transition.previous)
             .expect("caller environment remains live");
         self.execution = transition.context;
-        self.tail_scope = transition.tail_scope;
+        self.agent.tail_scope = transition.tail_scope;
         result
     }
 }

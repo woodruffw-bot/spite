@@ -12,6 +12,7 @@ impl Realm {
     fn numeric_input(&mut self, value: Value, span: Span) -> Result<JsString, Error> {
         let text = self.string(value, span)?;
         if self
+            .agent
             .limits
             .max_string_units
             .is_some_and(|limit| text.len() > limit)
@@ -109,9 +110,9 @@ impl Realm {
         if digits.is_empty() {
             return Ok(f64::NAN);
         }
-        let number = if self.remaining_steps.is_none()
-            && self.limits.max_bigint_bits.is_none()
-            && self.atomic_waits.is_none()
+        let number = if self.agent.remaining_steps.is_none()
+            && self.agent.limits.max_bigint_bits.is_none()
+            && self.agent.atomic_waits.is_none()
             && matches!(radix, 2 | 8 | 16)
         {
             // The selected prefix is fully validated ASCII. Share Number's

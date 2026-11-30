@@ -21,10 +21,11 @@ and the [embedding guide](embedding.md) for the host API.
 | `spite-test262` | Conformance metadata, harness loading, execution, and reporting |
 | `xtask` | Repository checks and data generation |
 
-Object identity, environments, and execution state belong to `spite-runtime`.
-The runtime selects a zone per realm. `spite-time-zone` loads the system,
-named, and bundled histories.
 The `spite` facade re-exports the public parser and runtime APIs.
+Inside `spite-runtime`, the embedding `Realm` owns an agent. The agent owns the
+heap and job queues shared by its realms. Each realm record owns its globals,
+intrinsics, and time zone. A separate execution context holds the active
+scopes and source settings, including when a function suspends.
 
 ## Source and parsing
 

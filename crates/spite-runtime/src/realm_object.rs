@@ -48,17 +48,21 @@ impl Realm {
     ) -> Result<Value, Error> {
         let key = key.into();
         if let Value::Object(handle) = value {
-            self.objects.inspect(handle).map_err(Error::InvalidObject)?;
+            self.agent
+                .objects
+                .inspect(handle)
+                .map_err(Error::InvalidObject)?;
         }
         self.initialize_realm()?;
-        if !self.job_active {
-            self.remaining_steps = self.limits.max_steps;
+        if !self.agent.job_active {
+            self.agent.remaining_steps = self.agent.limits.max_steps;
         }
         let span = Span::new(0, 0);
         self.tick(span)?;
         Self::require_object_coercible(value, span)?;
         if key.as_string().is_some_and(|key| {
-            self.limits
+            self.agent
+                .limits
                 .max_string_units
                 .is_some_and(|limit| key.len() > limit)
         }) {
@@ -266,6 +270,7 @@ impl Realm {
         let mut current = target.clone();
         let descriptor = loop {
             if self
+                .agent
                 .objects
                 .inspect(&current)
                 .map_err(Error::InvalidObject)?
@@ -466,7 +471,8 @@ impl Realm {
     ) -> Result<RootedValue, object::Error> {
         let root = if let Value::Object(handle) = &value {
             Some(
-                self.objects
+                self.agent
+                    .objects
                     .root(handle, &mut object::Budget::new(max_work))?,
             )
         } else {
@@ -479,8 +485,8 @@ impl Realm {
     // this list; charge their copies and any list movement before allocation.
     pub(super) fn add_to_kept_objects(&mut self, target: &Value, span: Span) -> Result<(), Error> {
         debug_assert!(matches!(target, Value::Object(_) | Value::Symbol(_)));
-        let len = self.kept_alive.len();
-        let growing = len == self.kept_alive.capacity();
+        let len = self.agent.kept_alive.len();
+        let growing = len == self.agent.kept_alive.capacity();
         self.object_work(span, |_, budget| {
             budget.charge(if growing {
                 len.checked_add(1).ok_or(object::Error::WorkLimit)?
@@ -489,10 +495,13 @@ impl Realm {
             })
         })?;
         if growing {
-            self.kept_alive.try_reserve(1).map_err(|_| Error::Limit {
-                span,
-                message: "kept-alive list capacity exceeded".into(),
-            })?;
+            self.agent
+                .kept_alive
+                .try_reserve(1)
+                .map_err(|_| Error::Limit {
+                    span,
+                    message: "kept-alive list capacity exceeded".into(),
+                })?;
         }
         // Reuse the established root registry. Its optional work checks happen
         // before registration; the new kept list already has room for append.
@@ -501,7 +510,7 @@ impl Realm {
         } else {
             None
         };
-        self.kept_alive.push(RootedValue {
+        self.agent.kept_alive.push(RootedValue {
             value: target.clone(),
             _root: root,
         });
@@ -525,7 +534,7 @@ impl Realm {
     /// A host that groups several domains into one synchronous sequence must wait
     /// until the complete sequence finishes before calling their checkpoints.
     pub fn clear_kept_objects(&mut self) -> Result<(), Error> {
-        if self.call_depth != 0 || self.evaluation_depth != 0 || self.job_active {
+        if self.agent.call_depth != 0 || self.agent.evaluation_depth != 0 || self.agent.job_active {
             return Err(Error::Host {
                 span: Span::new(0, 0),
                 message: "cannot clear kept objects during active execution".into(),
@@ -533,7 +542,7 @@ impl Realm {
         }
         // Detach before dropping. Root/Symbol destruction is outside every
         // object borrow and Symbol gate, including allocator reentry on drop.
-        let kept = std::mem::take(&mut self.kept_alive);
+        let kept = std::mem::take(&mut self.agent.kept_alive);
         drop(kept);
         Ok(())
     }
@@ -543,7 +552,7 @@ impl Realm {
     /// This is not a JavaScript reflection operation. Intrinsic methods that are
     /// not yet implemented do not have stored descriptors at this stage.
     pub fn inspect_object(&self, handle: &ObjectHandle) -> Result<&OrdinaryObject, object::Error> {
-        self.objects.inspect(handle)
+        self.agent.objects.inspect(handle)
     }
 
     /// Collects between evaluations, retaining bindings, intrinsics, cached templates,
@@ -571,7 +580,8 @@ impl Realm {
             })
             .and_then(|count| count.checked_add(self.record.template_map.len()))
             .and_then(|count| {
-                self.promise_jobs
+                self.agent
+                    .promise_jobs
                     .iter()
                     .try_fold(count, |count, job| count.checked_add(job.roots().count()))
             })
@@ -593,8 +603,8 @@ impl Realm {
             );
         let roots = roots
             .chain(self.record.template_map.iter().map(|(_, array)| array))
-            .chain(self.promise_jobs.iter().flat_map(|job| job.roots()));
-        let mut result = self.objects.collect(roots, remaining)?;
+            .chain(self.agent.promise_jobs.iter().flat_map(|job| job.roots()));
+        let mut result = self.agent.objects.collect(roots, remaining)?;
         result.work_used += scanned;
         Ok(result)
     }
@@ -605,10 +615,12 @@ impl Realm {
         work: impl FnOnce(&mut object::Objects, &mut object::Budget) -> Result<T, object::Error>,
     ) -> Result<T, Error> {
         self.tick(span)?;
-        let mut budget =
-            object::Budget::with_limits(self.limits.max_bigint_bits, self.remaining_steps);
-        let result = work(&mut self.objects, &mut budget);
-        self.remaining_steps = budget.remaining_work();
+        let mut budget = object::Budget::with_limits(
+            self.agent.limits.max_bigint_bits,
+            self.agent.remaining_steps,
+        );
+        let result = work(&mut self.agent.objects, &mut budget);
+        self.agent.remaining_steps = budget.remaining_work();
         result.map_err(|error| match error {
             object::Error::WorkLimit
             | object::Error::PropertyLimit
@@ -675,6 +687,7 @@ impl Realm {
         }
         let key = self.string(value, span)?;
         if self
+            .agent
             .limits
             .max_string_units
             .is_some_and(|limit| key.len() > limit)
@@ -1079,6 +1092,7 @@ mod tests {
             ("empty", None, None),
         ] {
             realm
+                .agent
                 .objects
                 .define(
                     &base,

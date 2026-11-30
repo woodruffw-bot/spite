@@ -49,12 +49,12 @@ impl Realm {
         &mut self,
         body: impl FnOnce(&mut Self) -> Result<T, Error>,
     ) -> Result<T, Error> {
-        let previous = self.tail_scope.take();
+        let previous = self.agent.tail_scope.take();
         if self.execution.code.strict {
-            self.tail_scope = Some(self.execution.scopes.len() - 1);
+            self.agent.tail_scope = Some(self.execution.scopes.len() - 1);
         }
         let result = body(self);
-        self.tail_scope = previous;
+        self.agent.tail_scope = previous;
         result
     }
 
@@ -72,14 +72,15 @@ impl Realm {
     }
 
     pub(crate) fn return_expression(&mut self, expression: &Expr) -> Result<CallOutcome, Error> {
-        let Some(start) = self.tail_scope else {
+        let Some(start) = self.agent.tail_scope else {
             return self.expression(expression).map(CallOutcome::Value);
         };
         // Lexical disposal must follow the actual call, including its failure.
         // Caller resources belong to earlier activations and do not prevent a
         // callee from transferring its own execution context.
         if self.execution.scopes[start..].iter().any(|environment| {
-            self.objects
+            self.agent
+                .objects
                 .environment(environment)
                 .expect("active environment")
                 .disposable_resources
@@ -89,7 +90,7 @@ impl Realm {
         }
         self.enter_evaluation(expression.span)?;
         let result = self.tail_expression(expression);
-        self.evaluation_depth -= 1;
+        self.agent.evaluation_depth -= 1;
         result
     }
 
