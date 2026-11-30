@@ -60,13 +60,19 @@ fn unicode_braced_bmp_character_results_snapshot() {
 
 #[test]
 fn unicode_braced_bmp_character_consumers_and_literal_punctuation() {
-    assert!(matches!(
-        Realm::default().eval(r"new RegExp('[\\u{61}]').test('a')"),
-        Err(Error::Exception {
-            kind: ExceptionKind::SyntaxError,
-            ..
-        })
-    ));
+    if cfg!(feature = "annex_b") {
+        assert_true(
+            r"let r = /[\u{61}]/; r.test('u') && r.test('{') && r.test('6') && !r.test('a')",
+        );
+    } else {
+        assert!(matches!(
+            Realm::default().eval(r"new RegExp('[\\u{61}]').test('a')"),
+            Err(Error::Exception {
+                kind: ExceptionKind::SyntaxError,
+                ..
+            })
+        ));
+    }
     assert_true(r"'😀a😀b'.match(/[\u{61}-\u{62}]/ug).join('|')==='a|b'");
     assert_true(
         r#"

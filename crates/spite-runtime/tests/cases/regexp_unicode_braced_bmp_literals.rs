@@ -60,13 +60,17 @@ fn unicode_braced_bmp_results_snapshot() {
 
 #[test]
 fn unicode_braced_bmp_consumers_and_ordinary_escape_semantics() {
-    assert!(matches!(
-        Realm::default().eval(r"new RegExp('\\u{61}').test('u'.repeat(61))"),
-        Err(Error::Exception {
-            kind: ExceptionKind::SyntaxError,
-            ..
-        })
-    ));
+    if cfg!(feature = "annex_b") {
+        assert_true(r"let r = /\u{61}/; r.test('u'.repeat(61)) && !r.test('a')");
+    } else {
+        assert!(matches!(
+            Realm::default().eval(r"new RegExp('\\u{61}').test('u'.repeat(61))"),
+            Err(Error::Exception {
+                kind: ExceptionKind::SyntaxError,
+                ..
+            })
+        ));
+    }
     assert_true(
         r#"
             let ok = true;

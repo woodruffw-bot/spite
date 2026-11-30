@@ -209,7 +209,13 @@ fn block_switch_and_function_body_declarations_initialize_at_scope_entry() {
         "let n=0;for(let i=0;i<2;i++){n+=f.length;function f(a){} }n",
         2.0,
     );
-    string("{function f(){}}typeof f", "undefined");
+    let sloppy_block_function_type = if cfg!(feature = "annex_b") {
+        "function"
+    } else {
+        "undefined"
+    };
+    string("{function f(){}}typeof f", sloppy_block_function_type);
+    string("'use strict';{function f(){}}typeof f", "undefined");
     string("if(false){function f(){}}typeof f", "undefined");
     string("(()=>{return function named(){};})().name", "named");
 }
