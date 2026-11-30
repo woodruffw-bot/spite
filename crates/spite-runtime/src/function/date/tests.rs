@@ -1,6 +1,35 @@
 use super::{Error, JsString, Method, Realm, Span, Value};
 
 #[test]
+#[cfg(feature = "annex_b")]
+fn set_year_uses_the_date_value_captured_before_coercion() {
+    let mut realm = Realm::default();
+    realm.set_time_zone(crate::TimeZone::utc());
+    assert_eq!(
+        realm.eval(
+            r#"
+                const original = Date.UTC(2000, 1, 29, 12, 34, 56, 123);
+                const valid = new Date(original);
+                const invalid = new Date(NaN);
+                const validResult = valid.setYear({ valueOf() {
+                    valid.setTime(0);
+                    return 7;
+                } });
+                const invalidResult = invalid.setYear({ valueOf() {
+                    invalid.setTime(original);
+                    return 7;
+                } });
+                validResult === Date.UTC(1907, 2, 1, 12, 34, 56, 123) &&
+                    valid.getTime() === validResult &&
+                    invalidResult === Date.UTC(1907, 0, 1) &&
+                    invalid.getTime() === invalidResult
+            "#,
+        ),
+        Ok(Value::Boolean(true)),
+    );
+}
+
+#[test]
 fn date_slot_survives_collection_and_stays_independent_of_prototype_identity() {
     let mut realm = Realm::default();
     let value = realm.eval("class D extends Date {} new D(-1)").unwrap();
