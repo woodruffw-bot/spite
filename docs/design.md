@@ -15,12 +15,15 @@ and the [embedding guide](embedding.md) for the host API.
 | `spite-regexp-syntax` | Pattern validation, capture metadata, and pattern serialization |
 | `spite-regexp` | UTF-16 matching, text escaping, and replacement syntax |
 | `spite-parser` | Lexical goals, syntax trees, early errors, and JSON grammar |
+| `spite-time-zone` | Host time-zone discovery and loading |
 | `spite-runtime` | Objects, environments, evaluation, built-ins, and host jobs |
 | `spite` | Embedding facade and command-line host |
 | `spite-test262` | Conformance metadata, harness loading, execution, and reporting |
 | `xtask` | Repository checks and data generation |
 
 Object identity, environments, and execution state belong to `spite-runtime`.
+The runtime selects a zone per realm. `spite-time-zone` loads the system,
+named, and bundled histories.
 The `spite` facade re-exports the public parser and runtime APIs.
 
 ## Source and parsing

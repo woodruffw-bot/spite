@@ -57,7 +57,7 @@ pub use realm_finalization::FinalizationCleanupOutcome;
 pub use realm_object::RootedValue;
 pub use shared_buffer::SharedBuffer;
 pub use spite_heap::{Collection, Handle as ObjectHandle};
-pub use time_zone::{TimeZone, TimeZoneError};
+pub use spite_time_zone::{TimeZone, TimeZoneError};
 pub use value::{ConversionError, Value};
 
 use completion::{Completion, CompletionKind};
