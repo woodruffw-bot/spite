@@ -93,7 +93,7 @@ pub fn make_day(year: f64, month: f64, date: f64, budget: &mut Budget) -> Result
     Ok(f64::NAN)
 }
 
-fn floor_div(integer: BigInt, divisor: i64, budget: &mut Budget) -> Result<BigInt, Error> {
+fn floor_div(integer: &BigInt, divisor: i64, budget: &mut Budget) -> Result<BigInt, Error> {
     let (q, r) = integer.div_rem(&BigInt::from(divisor), budget)?;
     if r.is_negative() {
         q.sub(&BigInt::from(1), budget)
@@ -116,9 +116,9 @@ fn day_from_year(year: f64, budget: &mut Budget) -> Result<f64, Error> {
     let ones = y
         .sub(&BigInt::from(1970), budget)?
         .mul(&BigInt::from(365), budget)?;
-    let fours = floor_div(y.sub(&BigInt::from(1969), budget)?, 4, budget)?;
-    let hundreds = floor_div(y.sub(&BigInt::from(1901), budget)?, 100, budget)?;
-    let four_hundreds = floor_div(y.sub(&BigInt::from(1601), budget)?, 400, budget)?;
+    let fours = floor_div(&y.sub(&BigInt::from(1969), budget)?, 4, budget)?;
+    let hundreds = floor_div(&y.sub(&BigInt::from(1901), budget)?, 100, budget)?;
+    let four_hundreds = floor_div(&y.sub(&BigInt::from(1601), budget)?, 400, budget)?;
     ones.add(&fours, budget)?
         .sub(&hundreds, budget)?
         .add(&four_hundreds, budget)?

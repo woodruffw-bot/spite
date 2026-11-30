@@ -1,6 +1,7 @@
 //! Grammar-driven cover probes retain scanner results but isolate semantic uses.
 
 use super::{Diagnostic, Parser, PrivateIdentifier};
+use std::rc::Rc;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct Key {
@@ -45,7 +46,7 @@ impl Parser {
     pub(super) fn probe_cover<T>(
         &mut self,
         parse: impl FnOnce(&mut Self) -> Result<T, Diagnostic>,
-    ) -> Result<std::rc::Rc<Probe<T>>, Diagnostic> {
+    ) -> Result<Rc<Probe<T>>, Diagnostic> {
         let start = self.index;
         let computed_name = self.computed_class_name.clone();
         let previous_error = self.lookahead_error.clone();
@@ -70,7 +71,7 @@ impl Parser {
             self.scan_error.clone()
         };
         result.map(|value| {
-            std::rc::Rc::new(Probe {
+            Rc::new(Probe {
                 value,
                 end,
                 private_uses,
@@ -123,7 +124,7 @@ mod tests {
 
     #[test]
     fn selected_and_cached_heads_replay_each_private_use_once() {
-        let mut parser = Parser::new("(x = this.#x) => x").unwrap();
+        let mut parser = Parser::try_new("(x = this.#x) => x").unwrap();
         parser.inherit_private_names(&BTreeSet::from(["#x".into()]));
         let first = parser.arrow_expression().unwrap().unwrap();
         assert_eq!(parser.checkpoint_private_uses(), [1]);
@@ -137,19 +138,19 @@ mod tests {
 
     #[test]
     fn rejected_heads_restore_uses_and_computed_name_errors_but_keep_scanner_errors() {
-        let mut parser = Parser::new("(x = this.#x)").unwrap();
+        let mut parser = Parser::try_new("(x = this.#x)").unwrap();
         parser.inherit_private_names(&BTreeSet::from(["#x".into()]));
         assert!(parser.arrow_expression().unwrap().is_none());
         assert_eq!(parser.checkpoint_private_uses(), [0]);
         parser.prefix().unwrap();
         assert_eq!(parser.checkpoint_private_uses(), [1]);
 
-        let mut parser = Parser::new("(x = class { get [1 +]() {} })").unwrap();
+        let mut parser = Parser::try_new("(x = class { get [1 +]() {} })").unwrap();
         assert!(parser.arrow_expression().unwrap().is_none());
         assert!(parser.lookahead_error.is_none());
         assert_eq!(parser.prefix().unwrap_err().kind, DiagnosticKind::Syntax);
 
-        let mut parser = Parser::new("(x = 1 /*").unwrap();
+        let mut parser = Parser::try_new("(x = 1 /*").unwrap();
         assert!(parser.arrow_expression().unwrap().is_none());
         assert_eq!(
             parser.finish(Ok(())).unwrap_err().message,
@@ -161,7 +162,7 @@ mod tests {
     fn nested_rejected_heads_reuse_contextual_results() {
         let n = 16;
         let source = format!("{}1{}", "(x=".repeat(n), ")".repeat(n));
-        let mut parser = Parser::new(&source).unwrap();
+        let mut parser = Parser::try_new(&source).unwrap();
         assert!(parser.arrow_expression().unwrap().is_none());
         parser.prefix().unwrap();
         // Each position can be revisited at a different grammar depth. Results
@@ -172,7 +173,7 @@ mod tests {
 
     #[test]
     fn selected_patterns_replay_private_uses_once_and_unselected_patterns_restore_them() {
-        let mut parser = Parser::new("{[this.#x]: x}=source").unwrap();
+        let mut parser = Parser::try_new("{[this.#x]: x}=source").unwrap();
         parser.inherit_private_names(&BTreeSet::from(["#x".into()]));
         let cover = parser.pattern_cover().unwrap().unwrap();
         assert_eq!(parser.checkpoint_private_uses(), [0]);
@@ -184,7 +185,7 @@ mod tests {
         assert_eq!(parser.consume_pattern_cover(&cached).unwrap(), first);
         assert_eq!(parser.checkpoint_private_uses(), [1]);
 
-        let mut parser = Parser::new("{[this.#x]: x}.p").unwrap();
+        let mut parser = Parser::try_new("{[this.#x]: x}.p").unwrap();
         parser.inherit_private_names(&BTreeSet::from(["#x".into()]));
         assert!(parser.pattern_cover().unwrap().is_some());
         assert_eq!(parser.checkpoint_private_uses(), [0]);
@@ -194,7 +195,7 @@ mod tests {
 
     #[test]
     fn regexp_rescans_invalidate_both_arrow_and_pattern_memo_tables() {
-        let mut parser = Parser::new("[old]; (x)=>x; [y=/[}]/]=source").unwrap();
+        let mut parser = Parser::try_new("[old]; (x)=>x; [y=/[}]/]=source").unwrap();
         parser.expression(1).unwrap();
         parser.expect(";").unwrap();
         assert!(!parser.pattern_covers.is_empty());
@@ -213,7 +214,7 @@ mod tests {
     fn nested_pattern_fallbacks_reuse_contextual_probe_results() {
         let n = 16;
         let source = format!("{}1{}", "[x=".repeat(n), "]".repeat(n));
-        let mut parser = Parser::new(&source).unwrap();
+        let mut parser = Parser::try_new(&source).unwrap();
         assert!(parser.pattern_cover().unwrap().is_some());
         parser.expression(3).unwrap();
         assert!(parser.pattern_covers.len() <= n * n);

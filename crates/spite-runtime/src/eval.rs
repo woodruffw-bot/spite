@@ -1,17 +1,23 @@
 //! PerformEval and EvalDeclarationInstantiation (19.2.1.1–3).
 
-use crate::environment::EnvironmentHandle;
+use crate::environment::{EnvironmentHandle, ThisBinding};
 use crate::{BindingState, CompletionKind, Error, ExceptionKind, Realm, Reference, Value};
-use spite_core::{DiagnosticKind, Span};
+use spite_core::{DiagnosticKind, JsString, Span};
 use spite_parser::EvalContext;
 use spite_parser::ast::Script;
 use std::collections::BTreeSet;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum EvalMode {
+    Direct,
+    Indirect,
+}
 
 impl Realm {
     pub(super) fn perform_eval(
         &mut self,
         value: Value,
-        direct: bool,
+        mode: EvalMode,
         span: Span,
     ) -> Result<Value, Error> {
         // Non-String values precede compilation, quotas, and context creation.
@@ -20,10 +26,11 @@ impl Realm {
         };
         // Indirect calls already pass through call(); direct eval bypasses it.
         // Both forms must share the native-stack guard and caller's work budget.
+        let direct = mode == EvalMode::Direct;
         if direct {
             self.enter_call(span)?;
         }
-        let result = self.eval_string(&source, direct, span);
+        let result = self.eval_string(&source, mode, span);
         if direct {
             self.call_depth -= 1;
         }
@@ -32,8 +39,8 @@ impl Realm {
 
     fn eval_string(
         &mut self,
-        source: &spite_core::JsString,
-        direct: bool,
+        source: &JsString,
+        mode: EvalMode,
         span: Span,
     ) -> Result<Value, Error> {
         let bytes = char::decode_utf16(source.code_units().iter().copied())
@@ -55,33 +62,28 @@ impl Realm {
             });
         }
         self.object_work(span, |_, budget| budget.charge(bytes))?;
+        let direct = mode == EvalMode::Direct;
         let mut context = EvalContext::default();
         if direct {
-            context.strict = self.strict;
+            let strict = self.strict;
+            context.strict = strict;
             // GetThisEnvironment skips declarative/with/arrow environments.
             let mut next = self.scopes.last().cloned();
             while let Some(environment) = next {
-                let (has_this, module, method, derived, field, outer) =
-                    self.object_work(span, |objects, budget| {
-                        budget.charge(1)?;
-                        let record = objects.environment(&environment)?;
-                        Ok((
-                            record.this.is_some(),
-                            matches!(
-                                record.this,
-                                Some(crate::environment::ThisBinding::Module(_))
-                            ),
-                            record.home_object.is_some(),
-                            record.derived_constructor.is_some(),
-                            record.class_field_initializer,
-                            record.outer.clone(),
-                        ))
-                    })?;
-                if has_this {
-                    context.in_function = !module;
-                    context.in_method = method;
-                    context.in_derived_constructor = derived;
-                    context.in_class_field_initializer = field;
+                let (caller, outer) = self.object_work(span, |objects, budget| {
+                    budget.charge(1)?;
+                    let record = objects.environment(&environment)?;
+                    let caller = record.this.as_ref().map(|binding| EvalContext {
+                        strict,
+                        in_function: !matches!(binding, ThisBinding::Module(_)),
+                        in_method: record.home_object.is_some(),
+                        in_derived_constructor: record.derived_constructor.is_some(),
+                        in_class_field_initializer: record.class_field_initializer,
+                    });
+                    Ok((caller, record.outer.clone()))
+                })?;
+                if let Some(caller) = caller {
+                    context = caller;
                     break;
                 }
                 next = outer;
@@ -153,21 +155,13 @@ impl Realm {
     ) -> Result<(), Error> {
         // Last declarations win; instantiate only their function objects.
         let mut seen = BTreeSet::new();
-        let mut functions: Vec<_> = script
-            .function_declarations()
-            .into_iter()
-            .rev()
-            .filter(|function| {
-                seen.insert(
-                    function
-                        .name
-                        .as_ref()
-                        .expect("named declaration")
-                        .name
-                        .as_str(),
-                )
-            })
-            .collect();
+        let mut functions = Vec::new();
+        for function in script.function_declarations().into_iter().rev() {
+            let name = function.name.as_ref().expect("named declaration");
+            if seen.insert(name.name.as_str()) {
+                functions.push(function);
+            }
+        }
         functions.reverse();
         let variables = script.var_declarations();
         let global = self.scopes.first().expect("global environment") == variable;

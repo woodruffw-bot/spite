@@ -64,7 +64,7 @@ impl SetData {
 
     pub(crate) fn clear(&mut self, budget: &mut Budget) -> Result<(), Error> {
         budget.charge(self.entries.len())?;
-        self.entries.iter_mut().for_each(|entry| *entry = None);
+        self.entries.fill(None);
         self.index.clear();
         Ok(())
     }

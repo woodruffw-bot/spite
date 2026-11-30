@@ -1,6 +1,6 @@
 //! Iterative ChainEvaluation preserving final references and call receivers (13.3.10).
 
-use crate::{Error, Realm, Reference, Value, reference_expression};
+use crate::{Error, Realm, Reference, Value, expression};
 use spite_parser::ast::{ChainStep, ChainStepKind, Expr, PropertyName};
 
 impl Realm {
@@ -21,7 +21,7 @@ impl Realm {
         base: &'a Expr,
         steps: &'a [ChainStep],
     ) -> Result<Option<Reference<'a>>, Error> {
-        let mut reference = if reference_expression(base) {
+        let mut reference = if expression::reference_expression(base) {
             self.reference(base)?
         } else {
             Reference::Value(self.expression(base)?)

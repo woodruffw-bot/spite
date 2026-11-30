@@ -6,8 +6,9 @@ use super::{
     PropertyKind, PropertyName, Span, Token, cover,
 };
 use crate::validation;
+use std::rc::Rc;
 
-pub(super) type Cover = std::rc::Rc<cover::Probe<AssignmentPattern>>;
+pub(super) type Cover = Rc<cover::Probe<AssignmentPattern>>;
 
 impl Parser {
     // The supplemental AssignmentPattern grammar selects lexical goals in

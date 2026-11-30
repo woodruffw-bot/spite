@@ -90,12 +90,13 @@ impl TzifTimeZone {
         let standard = fields.take(header.standard)?;
         let universal = fields.take(header.universal)?;
 
-        for (index, record) in types.as_chunks::<6>().0.iter().enumerate() {
-            let offset = i32::from_be_bytes(record[..4].try_into().expect("four-byte type offset"));
+        let records = types.as_chunks::<6>().0;
+        for (index, &[a, b, c, d, daylight, name_index]) in records.iter().enumerate() {
+            let offset = i32::from_be_bytes([a, b, c, d]);
             let name = names
-                .get(usize::from(record[5])..)
+                .get(usize::from(name_index)..)
                 .ok_or(TzifTimeZoneError::InvalidData)?;
-            if offset == i32::MIN || record[4] > 1 || !name.contains(&0) {
+            if offset == i32::MIN || daylight > 1 || !name.contains(&0) {
                 return Err(TzifTimeZoneError::InvalidData);
             }
             let std = standard.get(index).copied().unwrap_or(0);
@@ -119,10 +120,8 @@ impl TzifTimeZone {
         offsets
             .try_reserve_exact(header.types)
             .map_err(|_| TzifTimeZoneError::Allocation)?;
-        for record in types.as_chunks::<6>().0 {
-            offsets.push(i32::from_be_bytes(
-                record[..4].try_into().expect("four-byte type offset"),
-            ));
+        for &[a, b, c, d, ..] in records {
+            offsets.push(i32::from_be_bytes([a, b, c, d]));
         }
         let mut transitions = Vec::new();
         transitions
@@ -148,8 +147,13 @@ impl TzifTimeZone {
             if text.is_empty() {
                 None
             } else {
-                let rules = posix::parse_with_syntax(text, header.version >= b'3')
-                    .ok_or(TzifTimeZoneError::InvalidData)?;
+                let syntax = if header.version >= b'3' {
+                    posix::Syntax::Extended
+                } else {
+                    posix::Syntax::Standard
+                };
+                let rules =
+                    posix::parse_with_syntax(text, syntax).ok_or(TzifTimeZoneError::InvalidData)?;
                 let recurring =
                     RecurringTimeZone::from_posix(rules).map_err(|error| match error {
                         RecurringTimeZoneError::InvalidRule => TzifTimeZoneError::InvalidData,
@@ -319,13 +323,13 @@ impl Header {
     }
 }
 
-struct Cursor<'a> {
-    bytes: &'a [u8],
+struct Cursor<'data> {
+    bytes: &'data [u8],
     position: usize,
 }
 
-impl<'a> Cursor<'a> {
-    fn take(&mut self, length: usize) -> Result<&'a [u8], TzifTimeZoneError> {
+impl<'data> Cursor<'data> {
+    fn take(&mut self, length: usize) -> Result<&'data [u8], TzifTimeZoneError> {
         let end = self
             .position
             .checked_add(length)

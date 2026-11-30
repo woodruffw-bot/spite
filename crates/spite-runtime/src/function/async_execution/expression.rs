@@ -13,7 +13,7 @@ use crate::function::CallTarget;
 use crate::object::async_expression::{
     AsyncExpressionData, ExprChild, ExprPath, ExprRoot, ExprTask, InvocationTarget, MemberAction,
 };
-use crate::{Error, Realm, Value, reference_expression};
+use crate::{Error, Realm, Value, expression};
 use spite_core::{JsString, Span};
 use spite_parser::ast::{
     Argument, ArrayElement, ArrowBody, BinaryOp, ChainStepKind, Expr, ExprKind, ObjectElement,
@@ -722,7 +722,8 @@ impl Realm {
                                     span,
                                 )?,
                                 ExprKind::Unary(op, inner)
-                                    if *op == UnaryOp::Delete && reference_expression(inner) =>
+                                    if *op == UnaryOp::Delete
+                                        && expression::reference_expression(inner) =>
                                 {
                                     let inner_path = child_path(&path, ExprChild::Inner, span)?;
                                     self.begin_async_member(
@@ -874,7 +875,7 @@ impl Realm {
                                     if has_supported_await(callee) {
                                         let callee_path =
                                             child_path(&path, ExprChild::Callee, span)?;
-                                        if reference_expression(callee) {
+                                        if expression::reference_expression(callee) {
                                             self.begin_async_member(
                                                 data,
                                                 &mut state,

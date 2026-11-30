@@ -1,6 +1,7 @@
 //! Shared call target preparation and invocation (13.3.6.1).
 
-use crate::{Error, Realm, Reference, Value, reference_expression};
+use crate::eval::EvalMode;
+use crate::{Error, Realm, Reference, Value, expression};
 use spite_core::Span;
 use spite_parser::ast::Expr;
 
@@ -19,7 +20,7 @@ impl CallTarget {
 
 impl Realm {
     pub(crate) fn prepare_call(&mut self, callee: &Expr) -> Result<CallTarget, Error> {
-        if reference_expression(callee) {
+        if expression::reference_expression(callee) {
             let reference = self.reference(callee)?;
             return self.prepare_reference_call(reference, callee.span);
         }
@@ -55,7 +56,7 @@ impl Realm {
         if target.direct_eval {
             self.perform_eval(
                 values.into_iter().next().unwrap_or(Value::Undefined),
-                true,
+                EvalMode::Direct,
                 span,
             )
         } else {

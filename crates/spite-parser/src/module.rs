@@ -10,6 +10,7 @@ use super::{
     Parser, PropertyName, ScopeKind, Span, Statement, StatementKind, source,
 };
 use crate::{directive, validation};
+use std::rc::Rc;
 
 mod await_semantics;
 mod exports;
@@ -21,7 +22,7 @@ mod records;
 /// Static imports and exports retain module records for runtime linking and
 /// evaluation. The AST is separate from Script execution input.
 pub fn parse_module(source: &str) -> Result<Module, Diagnostic> {
-    let mut parser = Parser::new(source)?;
+    let mut parser = Parser::try_new(source)?;
     let result = contents(&mut parser);
     parser.finish(result)
 }
@@ -43,8 +44,7 @@ pub fn parse_module_with_source_limit(
 
 /// Parses lossless UTF-16 Module source using the same byte-span convention as Script.
 pub fn parse_module_utf16(source: &JsString) -> Result<Module, Diagnostic> {
-    let mut parser =
-        Parser::from_source(std::rc::Rc::new(source::SourceText::from_utf16(source)?))?;
+    let mut parser = Parser::try_from_source(Rc::new(source::SourceText::from_utf16(source)?))?;
     let result = contents(&mut parser);
     parser.finish(result)
 }
@@ -58,7 +58,7 @@ pub fn parse_module_utf16_with_source_limit(
     max_bytes: usize,
 ) -> Result<Module, Diagnostic> {
     let source = source::SourceText::from_utf16_with_limit(source, Some(max_bytes))?;
-    let mut parser = Parser::from_source(std::rc::Rc::new(source))?;
+    let mut parser = Parser::try_from_source(Rc::new(source))?;
     let result = contents(&mut parser);
     parser.finish(result)
 }

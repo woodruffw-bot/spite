@@ -62,6 +62,5 @@ pub use value::{ConversionError, Value};
 
 use completion::{Completion, CompletionKind};
 use environment::BindingState;
-use expression::reference_expression;
 use realm_object::Hint;
 use reference::Reference;

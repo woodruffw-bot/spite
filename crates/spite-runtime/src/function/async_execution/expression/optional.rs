@@ -6,7 +6,7 @@ use crate::object::async_expression::{
     AsyncExpressionData, ExprChild, ExprPath, ExprTask, InvocationTarget, MemberAction,
     OptionalCallCursor,
 };
-use crate::{Error, Realm, Reference, Value, reference_expression};
+use crate::{Error, Realm, Reference, Value, expression};
 use spite_parser::ast::{Argument, ChainStepKind, ExprKind, PropertyName};
 
 impl Realm {
@@ -24,7 +24,7 @@ impl Realm {
         let span = expression.span;
         if has_supported_await(base) {
             let child = child_path(&path, ExprChild::OptionalBase, span)?;
-            if reference_expression(base) {
+            if expression::reference_expression(base) {
                 self.begin_async_member(
                     data,
                     state,
@@ -39,7 +39,7 @@ impl Realm {
                 push(state, ExprTask::Evaluate(child), span)
             }
         } else {
-            let reference = if reference_expression(base) {
+            let reference = if expression::reference_expression(base) {
                 self.reference(base)?
             } else {
                 Reference::Value(self.expression(base)?)

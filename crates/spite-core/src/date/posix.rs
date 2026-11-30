@@ -6,20 +6,20 @@ use super::{TransitionClock, TransitionDay, TransitionRule};
 ///
 /// Offsets are seconds east of UTC, reversing POSIX's written sign convention.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct PosixTimeZone<'a> {
+pub struct PosixTimeZone<'source> {
     /// Standard-time designation without angle brackets.
-    pub standard_name: &'a str,
+    pub standard_name: &'source str,
     /// Standard-time offset, in seconds east of UTC.
     pub standard_offset: i32,
     /// Daylight time with explicit recurring rules, when present.
-    pub daylight: Option<PosixDaylightTime<'a>>,
+    pub daylight: Option<PosixDaylightTime<'source>>,
 }
 
 /// A daylight-time designation, offset and paired recurring transition rules.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct PosixDaylightTime<'a> {
+pub struct PosixDaylightTime<'source> {
     /// Daylight-time designation without angle brackets.
-    pub name: &'a str,
+    pub name: &'source str,
     /// Daylight-time offset, in seconds east of UTC.
     pub offset: i32,
     /// Transition from standard time into daylight time.
@@ -38,14 +38,20 @@ pub struct PosixDaylightTime<'a> {
 /// Parsing does not load a zone or resolve an offset at an instant.
 #[must_use]
 pub fn parse_posix_time_zone(text: &str) -> Option<PosixTimeZone<'_>> {
-    parse_with_syntax(text, true)
+    parse_with_syntax(text, Syntax::Extended)
 }
 
-pub(super) fn parse_with_syntax(text: &str, extended: bool) -> Option<PosixTimeZone<'_>> {
+#[derive(Clone, Copy)]
+pub(super) enum Syntax {
+    Standard,
+    Extended,
+}
+
+pub(super) fn parse_with_syntax(text: &str, syntax: Syntax) -> Option<PosixTimeZone<'_>> {
     let mut parser = Parser {
         text,
         position: 0,
-        extended,
+        syntax,
     };
     let standard_name = parser.name()?;
     let standard_offset = -parser.time(24, 2)?;
@@ -79,13 +85,13 @@ pub(super) fn parse_with_syntax(text: &str, extended: bool) -> Option<PosixTimeZ
     })
 }
 
-struct Parser<'a> {
-    text: &'a str,
+struct Parser<'source> {
+    text: &'source str,
     position: usize,
-    extended: bool,
+    syntax: Syntax,
 }
 
-impl<'a> Parser<'a> {
+impl<'source> Parser<'source> {
     fn peek(&self) -> Option<u8> {
         self.text.as_bytes().get(self.position).copied()
     }
@@ -103,7 +109,7 @@ impl<'a> Parser<'a> {
         self.consume(byte).then_some(())
     }
 
-    fn name(&mut self) -> Option<&'a str> {
+    fn name(&mut self) -> Option<&'source str> {
         let quoted = self.consume(b'<');
         let start = self.position;
         while self.peek().is_some_and(|byte| {
@@ -182,13 +188,15 @@ impl<'a> Parser<'a> {
             TransitionDay::JulianWithLeap(self.number(3, 365, false)?)
         };
         let seconds = if self.consume(b'/') {
-            if !self.extended && matches!(self.peek(), Some(b'+' | b'-')) {
-                return None;
+            match self.syntax {
+                Syntax::Standard => {
+                    if matches!(self.peek(), Some(b'+' | b'-')) {
+                        return None;
+                    }
+                    self.time(24, 2)?
+                }
+                Syntax::Extended => self.time(167, 3)?,
             }
-            self.time(
-                if self.extended { 167 } else { 24 },
-                if self.extended { 3 } else { 2 },
-            )?
         } else {
             7200
         };

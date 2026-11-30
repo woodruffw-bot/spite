@@ -7,6 +7,7 @@ use crate::{directive, validation};
 use crate::{source, using};
 use spite_core::{Diagnostic, DiagnosticKind, JsString, Span};
 use std::collections::BTreeSet;
+use std::rc::Rc;
 
 /// Parses a Script with an opted-in maximum UTF-8 source length.
 pub fn parse_script_with_source_limit(
@@ -28,7 +29,7 @@ pub fn parse_script_with_source_limit(
 /// Recognized syntax outside the implemented grammar produces
 /// [`DiagnosticKind::Unsupported`].
 pub fn parse_script(source: &str) -> Result<Script, Diagnostic> {
-    let mut parser = Parser::new(source)?;
+    let mut parser = Parser::try_new(source)?;
     let result = parse_script_contents(&mut parser);
     parser.finish(result)
 }
@@ -39,8 +40,7 @@ pub fn parse_script(source: &str) -> Result<Script, Diagnostic> {
 /// Strictness comes from the Script's directive prologue. Return and new.target
 /// remain invalid outside their own function contexts, including in arrows.
 pub fn parse_script_utf16(source: &JsString) -> Result<Script, Diagnostic> {
-    let mut parser =
-        Parser::from_source(std::rc::Rc::new(source::SourceText::from_utf16(source)?))?;
+    let mut parser = Parser::try_from_source(Rc::new(source::SourceText::from_utf16(source)?))?;
     let result = parse_script_contents(&mut parser);
     parser.finish(result)
 }
@@ -54,7 +54,7 @@ pub fn parse_script_utf16_with_source_limit(
     max_bytes: usize,
 ) -> Result<Script, Diagnostic> {
     let source = source::SourceText::from_utf16_with_limit(source, Some(max_bytes))?;
-    let mut parser = Parser::from_source(std::rc::Rc::new(source))?;
+    let mut parser = Parser::try_from_source(Rc::new(source))?;
     let result = parse_script_contents(&mut parser);
     parser.finish(result)
 }
@@ -93,8 +93,7 @@ pub fn parse_eval_utf16_with_private_names(
     context: EvalContext,
     private_names: &BTreeSet<String>,
 ) -> Result<Script, Diagnostic> {
-    let mut parser =
-        Parser::from_source(std::rc::Rc::new(source::SourceText::from_utf16(source)?))?;
+    let mut parser = Parser::try_from_source(Rc::new(source::SourceText::from_utf16(source)?))?;
     parser.allow_new_target = context.in_function;
     parser.allow_super_property = context.in_method;
     parser.allow_super_call = context.in_derived_constructor;

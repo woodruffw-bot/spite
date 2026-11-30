@@ -125,7 +125,7 @@ fn parse_sources(
     kind: FunctionKind,
 ) -> Result<Rc<Function>, Diagnostic> {
     let parameters = Rc::new(parameters);
-    let mut parser = Parser::from_source(parameters.clone())?;
+    let mut parser = Parser::try_from_source(parameters.clone())?;
     parser.allow_new_target = true;
     parser.allow_await_identifier = !kind.is_async();
     parser.await_context = if kind.is_async() {
@@ -147,7 +147,7 @@ fn parse_sources(
     // The line feeds are part of CreateDynamicFunction's body parse string.
     let newline = source::SourceText::from_str("\n");
     let body = Rc::new(source::SourceText::join(&[&newline, &body, &newline])?);
-    let mut parser = Parser::from_source(body.clone())?;
+    let mut parser = Parser::try_from_source(body.clone())?;
     parser.allow_new_target = true;
     parser.allow_await_identifier = !kind.is_async();
     parser.await_context = if kind.is_async() {
@@ -172,7 +172,7 @@ fn parse_sources(
     let middle = source::SourceText::from_str("\n) {");
     let suffix = source::SourceText::from_str("}");
     let source = source::SourceText::join(&[&prefix, &parameters, &middle, &body, &suffix])?;
-    let mut parser = Parser::from_source(Rc::new(source))?;
+    let mut parser = Parser::try_from_source(Rc::new(source))?;
     let result = parser.ordinary_function(false);
     let function = parser.finish(result)?;
     if parser.current().kind != Kind::Eof {

@@ -173,7 +173,7 @@ impl Objects {
     pub(crate) fn map_clear(&mut self, map: &Handle, budget: &mut Budget) -> Result<(), Error> {
         budget.charge(self.map_data(map)?.entries.len())?;
         let data = self.map_data_mut(map)?;
-        data.entries.iter_mut().for_each(|entry| *entry = None);
+        data.entries.fill(None);
         data.index.clear();
         Ok(())
     }

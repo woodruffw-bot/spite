@@ -71,7 +71,7 @@ mod tests {
 
     #[test]
     fn regexp_rescan_replaces_a_failed_div_suffix_and_preserves_trivia() {
-        let mut parser = Parser::new("(x =\n /\\)/g)\n+ 1").unwrap();
+        let mut parser = Parser::try_new("(x =\n /\\)/g)\n+ 1").unwrap();
         let _ = parser.token_at(100);
         assert!(parser.lookahead_error.is_some());
         for _ in 0..3 {
@@ -101,7 +101,7 @@ mod tests {
 
     #[test]
     fn regexp_rescan_restores_template_nesting_before_cached_literal_contents() {
-        let mut parser = Parser::new("`outer${ { key: /[}`]/g } }tail` + 1").unwrap();
+        let mut parser = Parser::try_new("`outer${ { key: /[}`]/g } }tail` + 1").unwrap();
         while !parser.at("/") {
             parser.bump();
         }
@@ -132,7 +132,7 @@ mod tests {
 
     #[test]
     fn failed_regexp_rescans_keep_an_authoritative_error_and_eof_sentinel() {
-        let mut parser = Parser::new("(x = /a\n/)").unwrap();
+        let mut parser = Parser::try_new("(x = /a\n/)").unwrap();
         let _ = parser.token_at(100);
         for _ in 0..3 {
             parser.bump();

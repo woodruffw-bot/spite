@@ -1,6 +1,7 @@
 use crate::ast::{Literal, TemplateElement};
 use crate::source::SourceText;
 use spite_core::{Diagnostic, DiagnosticKind, JsString, Span};
+use std::rc::Rc;
 
 // ECMA-262 12: the caller, rather than the scanner, supplies the lexical goal.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,7 +54,7 @@ pub(crate) struct Token {
 }
 
 pub(crate) struct Lexer {
-    source: std::rc::Rc<SourceText>,
+    source: Rc<SourceText>,
     pos: usize,
 }
 
@@ -67,7 +68,7 @@ use spite_core::{
 };
 
 impl Lexer {
-    pub fn new(source: std::rc::Rc<SourceText>) -> Self {
+    pub fn new(source: Rc<SourceText>) -> Self {
         Self { source, pos: 0 }
     }
 
@@ -676,7 +677,7 @@ mod tests {
     use std::path::PathBuf;
 
     fn scan(source: &str, goal: Goal) -> Result<Token, Diagnostic> {
-        Lexer::new(std::rc::Rc::new(SourceText::from_str(source))).next(goal)
+        Lexer::new(Rc::new(SourceText::from_str(source))).next(goal)
     }
 
     #[test]
@@ -684,8 +685,7 @@ mod tests {
         let mut units: Vec<_> = "/* comment */\n /".encode_utf16().collect();
         units.extend([0xd800, 0x78]);
         units.extend("/g + 1".encode_utf16());
-        let source =
-            std::rc::Rc::new(SourceText::from_utf16(&JsString::from_code_units(units)).unwrap());
+        let source = Rc::new(SourceText::from_utf16(&JsString::from_code_units(units)).unwrap());
         let mut lexer = Lexer::new(source);
         let checkpoint = lexer.checkpoint();
         let division = lexer.next(Goal::Div).unwrap();
@@ -713,7 +713,7 @@ mod tests {
 
     #[test]
     fn initial_checkpoint_preserves_hashbang_placement_after_a_failed_goal() {
-        let mut lexer = Lexer::new(std::rc::Rc::new(SourceText::from_str("#! comment\n/a/")));
+        let mut lexer = Lexer::new(Rc::new(SourceText::from_str("#! comment\n/a/")));
         let checkpoint = lexer.checkpoint();
         assert!(lexer.next(Goal::Div).is_err());
         lexer.restore(checkpoint);
@@ -788,7 +788,7 @@ mod tests {
                 "{source}"
             );
         }
-        let mut lexer = Lexer::new(std::rc::Rc::new(SourceText::from_str(r"/x/g\u0069")));
+        let mut lexer = Lexer::new(Rc::new(SourceText::from_str(r"/x/g\u0069")));
         let token = lexer.next(Goal::RegExp).unwrap();
         assert_eq!(token.span, Span::new(0, 4));
         assert_eq!(
@@ -810,7 +810,7 @@ mod tests {
     fn regexp_code_points_preserve_unpaired_utf16_surrogates() {
         let source =
             JsString::from_code_units(vec![47, 0xd800, 92, 0xdc00, 91, 47, 0xdfff, 93, 47, 103]);
-        let source = std::rc::Rc::new(SourceText::from_utf16(&source).unwrap());
+        let source = Rc::new(SourceText::from_utf16(&source).unwrap());
         let length = source.lexical_text().len();
         let token = Lexer::new(source).next(Goal::RegExp).unwrap();
         assert_eq!(token.span, Span::new(0, length));
@@ -872,7 +872,7 @@ mod tests {
     }
 
     fn tokens(source: &str) -> Result<Vec<Kind>, Diagnostic> {
-        let source = std::rc::Rc::new(SourceText::from_str(source));
+        let source = Rc::new(SourceText::from_str(source));
         let mut lexer = Lexer::new(source);
         let mut tokens = Vec::new();
         loop {

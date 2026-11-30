@@ -11,6 +11,7 @@ use crate::{MAX_DEPTH, MAX_EXPRESSION_DEPTH};
 use crate::{arrow, assignment_pattern, checkpoint, cover, private, source};
 use spite_core::{Diagnostic, DiagnosticKind, JsString, Span};
 use spite_regexp as regexp;
+use std::rc::Rc;
 
 #[derive(Clone, Copy)]
 pub(crate) enum AwaitContext {
@@ -27,7 +28,7 @@ pub(crate) enum YieldContext {
 }
 
 pub(crate) struct Parser {
-    pub(crate) source: std::rc::Rc<source::SourceText>,
+    pub(crate) source: Rc<source::SourceText>,
     pub(crate) lexer: Lexer,
     pub(crate) template_braces: Vec<usize>,
     pub(crate) computed_class_name: Option<(usize, usize, PropertyName)>,
@@ -56,11 +57,11 @@ pub(crate) struct Parser {
 }
 
 impl Parser {
-    pub(crate) fn new(source: &str) -> Result<Self, Diagnostic> {
-        Self::from_source(std::rc::Rc::new(source::SourceText::from_str(source)))
+    pub(crate) fn try_new(source: &str) -> Result<Self, Diagnostic> {
+        Self::try_from_source(Rc::new(source::SourceText::from_str(source)))
     }
 
-    pub(crate) fn from_source(source: std::rc::Rc<source::SourceText>) -> Result<Self, Diagnostic> {
+    pub(crate) fn try_from_source(source: Rc<source::SourceText>) -> Result<Self, Diagnostic> {
         let mut lexer = Lexer::new(source.clone());
         let checkpoint = checkpoint::ScanCheckpoint::new(&lexer, &[]);
         let token = lexer.next(Goal::HashbangOrRegExp)?;

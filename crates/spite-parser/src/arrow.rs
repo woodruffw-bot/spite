@@ -5,8 +5,9 @@ use super::{
     FunctionSource, Kind, Parameter, Parser, Span, YieldContext, cover,
 };
 use crate::validation;
+use std::rc::Rc;
 
-pub(super) type Head = std::rc::Rc<cover::Probe<std::rc::Rc<[Parameter]>>>;
+pub(super) type Head = Rc<cover::Probe<Rc<[Parameter]>>>;
 
 impl Parser {
     // Refine the parameter grammar before deciding whether this is an arrow.
@@ -122,7 +123,7 @@ impl Parser {
             } else {
                 let body = self.expression(2)?;
                 let end = body.span.end;
-                (ArrowBody::Expression(std::rc::Rc::new(body)), end)
+                (ArrowBody::Expression(Rc::new(body)), end)
             })
         })();
         self.allow_await_identifier = previous_await;

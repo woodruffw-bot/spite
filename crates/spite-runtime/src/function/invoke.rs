@@ -4,6 +4,7 @@ use super::{
     Builtin, CallOutcome, Callable, TailCall, async_native, iterator, method, ordinary, proxy,
 };
 use crate::environment::FunctionContext;
+use crate::eval::EvalMode;
 use crate::{Error, ExceptionKind, Realm, Value};
 use spite_core::Span;
 use spite_parser::ast::FunctionKind;
@@ -273,9 +274,11 @@ impl Realm {
         let result = match builtin {
             // Eval compiles and executes more Script code. Do not retain
             // the large native-algorithm dispatch frame during re-entry.
-            Builtin::Eval => {
-                self.perform_eval(arguments.next().unwrap_or(Value::Undefined), false, span)
-            }
+            Builtin::Eval => self.perform_eval(
+                arguments.next().unwrap_or(Value::Undefined),
+                EvalMode::Indirect,
+                span,
+            ),
             Builtin::EvalScript => {
                 self.host_eval_script(arguments.next().unwrap_or(Value::Undefined), span)
             }
