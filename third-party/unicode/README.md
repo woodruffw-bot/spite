@@ -10,7 +10,7 @@ properties. [Unicode License v3](LICENSE)
 | Identifier ranges | DerivedCoreProperties.txt | [unicode_data.rs](../../crates/spite-unicode/src/unicode_data.rs) |
 | Case mappings and folding | UnicodeData.txt, SpecialCasing.txt, DerivedCoreProperties.txt, CaseFolding.txt | [case_data.rs](../../crates/spite-unicode/src/case_data.rs) |
 | Normalization | UnicodeData.txt, DerivedNormalizationProps.txt | [normalization_data.rs](../../crates/spite-unicode/src/normalization_data.rs) |
-| RegExp property aliases | PropertyAliases.txt, PropertyValueAliases.txt | [property_data.rs](../../crates/spite-regexp/src/pattern/property_data.rs) |
+| RegExp property aliases | PropertyAliases.txt, PropertyValueAliases.txt | [property_data.rs](../../crates/spite-regexp-syntax/src/pattern/property_data.rs) |
 
 Generators and output headers record the source URLs and SHA-256 hashes.
 Regress keeps a separate source inventory for its matching tables.

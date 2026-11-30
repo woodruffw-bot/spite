@@ -9,7 +9,7 @@ autotests = false
 
 [dependencies]
 spite-core.workspace = true
-spite-regexp.workspace = true
+spite-regexp-syntax.workspace = true
 
 [dev-dependencies]
 insta.workspace = true

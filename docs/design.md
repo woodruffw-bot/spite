@@ -11,7 +11,8 @@ and the [embedding guide](embedding.md) for the host API.
 | `spite-heap` | Generational handles, roots, and tracing |
 | `spite-core` | Source spans, diagnostics, UTF-16 strings, symbols, and shared language algorithms |
 | `spite-unicode` | Pinned Unicode properties, casing, and normalization |
-| `spite-regexp` | Pattern validation, UTF-16 matching, escaping, and replacement syntax |
+| `spite-regexp-syntax` | Pattern validation, capture metadata, and pattern serialization |
+| `spite-regexp` | UTF-16 matching, text escaping, and replacement syntax |
 | `spite-parser` | Lexical goals, syntax trees, early errors, and JSON grammar |
 | `spite-runtime` | Objects, environments, evaluation, built-ins, and host jobs |
 | `spite` | Embedding facade and command-line host |
@@ -73,10 +74,10 @@ host messages and shared buffers.
 
 ## Regular expressions
 
-`spite-regexp` validates patterns and wraps the matcher. The matcher receives
-the original UTF-16 input. It reads code units in ordinary mode and decodes
-valid surrogate pairs in Unicode modes. The runtime owns RegExp objects, `lastIndex`, and result
-construction. [Backend integration](../vendor/regress/SPITE-PATCHES.md)
+`spite-regexp-syntax` validates patterns for the parser and runtime.
+`spite-regexp` wraps the matcher, which receives the original UTF-16 input.
+It reads code units in ordinary mode and decodes valid surrogate pairs in
+Unicode modes. The runtime owns RegExp objects, `lastIndex`, and results. [Backend integration](../vendor/regress/SPITE-PATCHES.md)
 
 ### Starts inside a surrogate pair
 

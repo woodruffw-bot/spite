@@ -10,7 +10,7 @@ use crate::validation;
 use crate::{MAX_DEPTH, MAX_EXPRESSION_DEPTH};
 use crate::{arrow, assignment_pattern, checkpoint, cover, private, source};
 use spite_core::{Diagnostic, DiagnosticKind, JsString, Span};
-use spite_regexp as regexp;
+use spite_regexp_syntax as regexp;
 use std::rc::Rc;
 
 #[derive(Clone, Copy)]

@@ -412,7 +412,7 @@ version = "0.1.0"
 dependencies = [
  "insta",
  "spite-core",
- "spite-regexp",
+ "spite-regexp-syntax",
  "test-case",
 ]
 
@@ -423,7 +423,16 @@ dependencies = [
  "insta",
  "regress",
  "spite-core",
+ "spite-regexp-syntax",
  "spite-unicode",
+]
+
+[[package]]
+name = "spite-regexp-syntax"
+version = "0.1.0"
+dependencies = [
+ "insta",
+ "spite-core",
 ]
 
 [[package]]

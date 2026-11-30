@@ -46,7 +46,7 @@ pub use script::{
     EvalContext, parse_eval_utf16, parse_eval_utf16_with_private_names, parse_script,
     parse_script_utf16, parse_script_utf16_with_source_limit, parse_script_with_source_limit,
 };
-pub use spite_regexp::{
+pub use spite_regexp_syntax::{
     RegExpNamedCapture, RegExpNamedReference, RegExpPatternMetadata, parse_regexp_pattern,
     validate_regexp_pattern,
 };
