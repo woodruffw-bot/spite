@@ -1,4 +1,4 @@
-//! Prepared-sweep planning, marks and generation regressions.
+//! Heap identity, generation retirement, and prepared sweeps.
 
 use super::{Collection, Error, Handle, Heap};
 
@@ -94,4 +94,40 @@ fn prepared_sweep_handles_retired_generations_and_empty_heaps_without_trace() {
             work_used: 0
         }
     );
+}
+
+#[test]
+fn hashed_handles_preserve_heap_identity_and_generation() {
+    let mut first = Heap::new(1);
+    let mut second = Heap::new(1);
+    let old = first.insert(1).unwrap();
+    let foreign = second.insert(1).unwrap();
+    let mut set = std::collections::HashSet::new();
+    assert!(set.insert(old.clone()));
+    assert!(!set.insert(old.clone()));
+    assert!(set.insert(foreign));
+    first.remove(&old).unwrap();
+    let reused = first.insert(2).unwrap();
+    assert_eq!(old.slot, reused.slot);
+    assert!(set.insert(reused.clone()));
+    assert!(set.contains(&old));
+    assert!(set.contains(&reused));
+    assert_eq!(set.len(), 3);
+}
+
+#[test]
+fn exhausted_generations_retire_slots_instead_of_reviving_old_handles() {
+    let mut heap = Heap::new(2);
+    let mut old = heap.insert(1).unwrap();
+    heap.slots[old.slot].generation = u64::MAX;
+    old.generation = u64::MAX;
+    assert_eq!(heap.remove(&old), Ok(1));
+    assert_eq!(heap.get(&old), Err(Error::StaleHandle));
+    let next = heap.insert(2).unwrap();
+    assert_ne!(old.slot, next.slot);
+    assert_eq!(heap.allocated_slots(), 2);
+    assert_eq!(heap.insert(3), Err(Error::Capacity));
+    assert_eq!(heap.remove(&next), Ok(2));
+    assert!(heap.insert(4).is_ok());
+    assert_eq!(heap.get(&old), Err(Error::StaleHandle));
 }

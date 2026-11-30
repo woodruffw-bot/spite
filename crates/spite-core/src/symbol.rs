@@ -1,4 +1,4 @@
-//! Immutable symbol identity and property-key representation (6.1.5, 6.1.7).
+//! Immutable ECMAScript Symbol identity (6.1.5).
 
 use crate::JsString;
 use std::fmt;
@@ -118,104 +118,12 @@ impl fmt::Debug for JsSymbol {
     }
 }
 
-/// An Object property key; symbols and strings occupy distinct key spaces.
-///
-/// This type represents an already converted key. JavaScript ToPropertyKey is
-/// a runtime operation and may execute user code or complete abruptly.
-#[derive(Clone, Debug, Eq, Hash, PartialEq)]
-pub enum PropertyKey {
-    /// A UTF-16 string key, including array indices and ordinary names.
-    String(JsString),
-    /// A symbol key compared by identity, never by description text.
-    Symbol(JsSymbol),
-}
-
-/// A borrowed property key, allowing lookup without copying string storage.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub enum PropertyKeyRef<'a> {
-    /// A borrowed UTF-16 string key.
-    String(&'a JsString),
-    /// A borrowed symbol identity.
-    Symbol(&'a JsSymbol),
-}
-
-impl<'a> PropertyKeyRef<'a> {
-    /// Borrows a string key, or returns `None` for a symbol key.
-    pub fn as_string(self) -> Option<&'a JsString> {
-        match self {
-            Self::String(value) => Some(value),
-            Self::Symbol(_) => None,
-        }
-    }
-}
-
-impl<'a> From<&'a JsString> for PropertyKeyRef<'a> {
-    fn from(value: &'a JsString) -> Self {
-        Self::String(value)
-    }
-}
-
-impl<'a> From<&'a JsSymbol> for PropertyKeyRef<'a> {
-    fn from(value: &'a JsSymbol) -> Self {
-        Self::Symbol(value)
-    }
-}
-
-impl<'a> From<&'a PropertyKey> for PropertyKeyRef<'a> {
-    fn from(value: &'a PropertyKey) -> Self {
-        match value {
-            PropertyKey::String(value) => Self::String(value),
-            PropertyKey::Symbol(value) => Self::Symbol(value),
-        }
-    }
-}
-
-impl<'a> From<&PropertyKeyRef<'a>> for PropertyKeyRef<'a> {
-    fn from(value: &PropertyKeyRef<'a>) -> Self {
-        *value
-    }
-}
-
-impl PropertyKey {
-    /// Borrows a string key, or returns `None` for a symbol key.
-    pub fn as_string(&self) -> Option<&JsString> {
-        match self {
-            Self::String(value) => Some(value),
-            Self::Symbol(_) => None,
-        }
-    }
-
-    /// Borrows a symbol key, or returns `None` for a string key.
-    pub fn as_symbol(&self) -> Option<&JsSymbol> {
-        match self {
-            Self::Symbol(value) => Some(value),
-            Self::String(_) => None,
-        }
-    }
-}
-
-impl From<JsString> for PropertyKey {
-    fn from(value: JsString) -> Self {
-        Self::String(value)
-    }
-}
-
-impl From<JsSymbol> for PropertyKey {
-    fn from(value: JsSymbol) -> Self {
-        Self::Symbol(value)
-    }
-}
-
-impl From<&str> for PropertyKey {
-    fn from(value: &str) -> Self {
-        Self::String(JsString::from(value))
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::*;
-    use std::collections::{HashMap, HashSet};
+    use super::JsSymbol;
+    use crate::JsString;
+    use std::collections::HashSet;
+    use std::sync::Arc;
 
     #[test]
     fn weak_symbols_preserve_identity_without_retaining_values() {
@@ -283,41 +191,5 @@ mod tests {
                 .unwrap();
         assert_eq!(symbol, returned);
         assert_ne!(symbol, fresh);
-    }
-
-    #[test]
-    fn property_keys_separate_symbol_identity_from_equal_string_names() {
-        for name in ["0", "length", "__proto__", "Symbol.iterator", ""] {
-            let string = PropertyKey::from(name);
-            let symbol = PropertyKey::from(JsSymbol::new(Some(JsString::from(name))));
-            let other = PropertyKey::from(JsSymbol::new(Some(JsString::from(name))));
-            assert_ne!(string, symbol);
-            assert_ne!(symbol, other);
-            // PropertyKey hashes immutable strings or Symbol identity, never Symbol liveness.
-            #[allow(clippy::mutable_key_type)]
-            let mut map = HashMap::new();
-            map.insert(string.clone(), 1);
-            map.insert(symbol.clone(), 2);
-            map.insert(other.clone(), 3);
-            assert_eq!(map.get(&PropertyKey::from(name)), Some(&1));
-            assert_eq!(map.get(&symbol), Some(&2));
-            assert_eq!(map.get(&other), Some(&3));
-            assert!(string.as_string().is_some());
-            assert!(string.as_symbol().is_none());
-            assert!(symbol.as_string().is_none());
-            assert!(symbol.as_symbol().is_some());
-        }
-    }
-
-    #[test]
-    fn string_keys_keep_exact_utf16_equality() {
-        let units = vec![0xD800, 0x0061];
-        let key = PropertyKey::from(JsString::from_code_units(units.clone()));
-        assert_eq!(key, PropertyKey::from(JsString::from_code_units(units)));
-        assert_ne!(key, PropertyKey::from("�a"));
-        assert_eq!(
-            PropertyKey::from(JsString::from("name")),
-            PropertyKey::from("name")
-        );
     }
 }

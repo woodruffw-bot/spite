@@ -1,6 +1,6 @@
-//! Paged slot storage with stable numeric indices.
+//! Paged storage with stable numeric indices.
 
-use super::{Error, Slot};
+use super::Error;
 use std::ops::{Index, IndexMut};
 
 const PAGE_SLOTS: usize = 256;
@@ -9,7 +9,7 @@ const PAGE_SLOTS: usize = 256;
 /// pages stay in place, and every page except the last has `PAGE_SLOTS` entries.
 #[derive(Debug)]
 pub(super) struct SlotTable<T> {
-    pages: Vec<Vec<Slot<T>>>,
+    pages: Vec<Vec<T>>,
     len: usize,
 }
 
@@ -25,17 +25,17 @@ impl<T> SlotTable<T> {
         self.len
     }
 
-    pub(super) fn get(&self, index: usize) -> Option<&Slot<T>> {
+    pub(super) fn get(&self, index: usize) -> Option<&T> {
         self.pages.get(index / PAGE_SLOTS)?.get(index % PAGE_SLOTS)
     }
 
-    pub(super) fn get_mut(&mut self, index: usize) -> Option<&mut Slot<T>> {
+    pub(super) fn get_mut(&mut self, index: usize) -> Option<&mut T> {
         self.pages
             .get_mut(index / PAGE_SLOTS)?
             .get_mut(index % PAGE_SLOTS)
     }
 
-    pub(super) fn try_push(&mut self, slot: Slot<T>) -> Result<(), Error> {
+    pub(super) fn try_push(&mut self, slot: T) -> Result<(), Error> {
         if self.len.is_multiple_of(PAGE_SLOTS) {
             self.pages.try_reserve(1).map_err(|_| Error::Capacity)?;
             let mut page = Vec::new();
@@ -53,7 +53,7 @@ impl<T> SlotTable<T> {
 }
 
 impl<T> Index<usize> for SlotTable<T> {
-    type Output = Slot<T>;
+    type Output = T;
 
     fn index(&self, index: usize) -> &Self::Output {
         self.get(index).expect("allocated heap slot")
