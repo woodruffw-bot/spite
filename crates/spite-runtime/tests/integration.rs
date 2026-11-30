@@ -944,6 +944,8 @@ mod regexp_unicode_nested_assertion_string_class_captures;
 mod regexp_unicode_noncapturing_branch_assertion_sequences;
 #[path = "cases/regexp_unicode_noncapturing_branch_assertions.rs"]
 mod regexp_unicode_noncapturing_branch_assertions;
+#[path = "cases/regexp_unicode_noncapturing_branch_matrix.rs"]
+mod regexp_unicode_noncapturing_branch_matrix;
 #[path = "cases/regexp_unicode_noncapturing_branch_nested_assertion_words.rs"]
 mod regexp_unicode_noncapturing_branch_nested_assertion_words;
 #[path = "cases/regexp_unicode_noncapturing_branch_nested_assertions.rs"]

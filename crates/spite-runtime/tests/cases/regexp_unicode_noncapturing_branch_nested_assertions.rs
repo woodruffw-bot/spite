@@ -1,40 +1,5 @@
 //! Complete noncapturing branches consume one character with scoped predicates.
 use crate::common::assert_true;
-use crate::common::regexp_matches::indexed_exec_matrix;
-use spite_core::JsString;
-#[test]
-fn unicode_noncapturing_branch_nested_assertions_results_snapshot() {
-    let patterns = [
-        r"((?:a)|(?:b))+",
-        r"(((?:a)|(?:[ſK]))){0,3}?",
-        r"(?:(?:.)|(?:\n)){2,4}",
-        r"((?:\d)|(?:\D))*",
-        r"^((?:\p{Join_C})|(?:\p{NChar}))+$",
-        r"((?:😀)|(?:a)){1,3}$",
-        r"((?:\uD800)|(?:\uDC00)){0,2}?",
-        r"((?:\|)|(?:a))+",
-        r"((?:\b(?:\ba))|(?:(?:b\b)\b))+",
-        r"((?:^(?:^a))|(?:(?:b$)$)){1,2}$",
-        r"((?:[a\|])|(?:b))??",
-        r"((?:\B(?:\B.))|(?:\b(?:\b[aſK]))){1,3}",
-        r"((?:(?:a$)$)|(?:^(?:^b)))+",
-        r"^((?:[a-z])|(?:\p{Join_C})){0,2}$",
-        r"((?:\u{61})|(?:\u{1f600}))?",
-        r"((?:\B^(?:\B.$)$)|(?:\b(?:\ba\b)\b)){1,3}$",
-    ]
-    .map(|atom| format!("(?<outer>{atom})"));
-    let flags = ["dug", "diumg", "divmg", "divy", "dsumg", "disvmy"];
-    let inputs = [
-        JsString::from("Aaaa\nAA"),
-        JsString::from("A\r\n\u{200c}\u{200d}\u{ffff}\u{10ffff}"),
-        JsString::from("😀??aaſK"),
-        JsString::from_code_units(vec![0x61, 0xd800, 0x61, 0xdc00]),
-        JsString::from(""),
-    ];
-    let rows = indexed_exec_matrix(patterns, &flags, inputs);
-    insta::assert_snapshot!(rows);
-}
-
 #[test]
 fn unicode_noncapturing_branch_nested_assertions_counts_and_branch_scopes() {
     for mode in ["u", "v"] {
