@@ -285,6 +285,20 @@ impl<T> Heap<T> {
         self.live -= 1;
         value
     }
+
+    fn sweep_unmarked(&mut self, marked: &Marks, work_used: usize) -> Collection {
+        let before = self.live;
+        for index in 0..marked.len() {
+            if !marked.contains(index) && self.slots[index].value().is_some() {
+                drop(self.take(index));
+            }
+        }
+        Collection {
+            reclaimed: before - self.live,
+            live: self.live,
+            work_used,
+        }
+    }
 }
 
 impl<T: Trace> Heap<T> {
@@ -381,17 +395,7 @@ impl<T: Trace> Heap<T> {
                     && marked.contains(key.slot)
             });
         }
-        let before = self.live;
-        for index in 0..marked.len() {
-            if !marked.contains(index) && self.slots[index].value().is_some() {
-                drop(self.take(index));
-            }
-        }
-        Ok(Collection {
-            reclaimed: before - self.live,
-            live: self.live,
-            work_used: max_work - remaining,
-        })
+        Ok(self.sweep_unmarked(&marked, max_work - remaining))
     }
 
     fn mark(
@@ -485,17 +489,7 @@ impl<T> SweepSession<'_, T> {
     /// Value destructors can allocate or call host code here; release every
     /// Symbol gate before consuming the session. No Trace method is called.
     pub fn finish(self, work_used: usize) -> Collection {
-        let before = self.heap.live;
-        for index in 0..self.marked.len() {
-            if !self.marked.contains(index) && self.heap.slots[index].value().is_some() {
-                drop(self.heap.take(index));
-            }
-        }
-        Collection {
-            reclaimed: before - self.heap.live,
-            live: self.heap.live,
-            work_used,
-        }
+        self.heap.sweep_unmarked(&self.marked, work_used)
     }
 }
 
