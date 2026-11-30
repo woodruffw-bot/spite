@@ -4,7 +4,9 @@
 //! Prepared atomic accesses own their pages and run after releasing that lock.
 //! Backing clones retain their identity and the same implicit-zero storage.
 
-use super::{ArrayBufferData, ArrayBufferError, Budget, Error, Handle, Objects, WaitOwner};
+use super::{
+    ArrayBufferData, ArrayBufferError, Budget, BufferSlots, Error, Handle, Objects, WaitOwner,
+};
 use std::sync::{Arc, Mutex, Weak};
 
 #[derive(Debug)]
@@ -251,7 +253,7 @@ impl Objects {
     ) -> Result<Handle, Error> {
         budget.charge(1)?;
         let buffer = self.create(Some(prototype))?;
-        self.object_mut(&buffer)?.shared_array_buffer = Some(data);
+        self.object_mut(&buffer)?.buffer_slots = Some(BufferSlots::SharedArrayBuffer(data));
         Ok(buffer)
     }
 }
@@ -551,7 +553,8 @@ mod tests {
         let mut objects = Objects::with_limits(None, None);
         let prototype = objects.create(None).unwrap();
         let target = objects.create(Some(&prototype)).unwrap();
-        objects.object_mut(&target).unwrap().shared_array_buffer = Some(data);
+        objects.object_mut(&target).unwrap().buffer_slots =
+            Some(BufferSlots::SharedArrayBuffer(data));
         let source = objects
             .create_array_buffer(&prototype, 8, None, &mut unlimited())
             .unwrap();
@@ -604,7 +607,8 @@ mod tests {
             .unwrap()
             .clone();
         let right = objects.create(Some(&prototype)).unwrap();
-        objects.object_mut(&right).unwrap().shared_array_buffer = Some(data);
+        objects.object_mut(&right).unwrap().buffer_slots =
+            Some(BufferSlots::SharedArrayBuffer(data));
         assert_ne!(left, right);
         assert!(objects.same_buffer_data(&left, &right).unwrap());
         for count in [0, 8] {

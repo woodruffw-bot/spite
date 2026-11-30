@@ -5,7 +5,7 @@
 //! the normalized value is committed. Constructor algorithms live in the Realm.
 
 use super::{
-    ArrayBufferError, Budget, DataProperty, DescriptorKind, Error, Objects, Property,
+    ArrayBufferError, Budget, BufferSlots, DataProperty, DescriptorKind, Error, Objects, Property,
     PropertyDescriptor,
 };
 use crate::Value;
@@ -155,7 +155,7 @@ impl Objects {
             return Err(Error::WrongKind);
         }
         let view = self.create(Some(prototype))?;
-        self.object_mut(&view)?.typed_array = Some(data);
+        self.object_mut(&view)?.buffer_slots = Some(BufferSlots::TypedArray(data));
         Ok(view)
     }
 

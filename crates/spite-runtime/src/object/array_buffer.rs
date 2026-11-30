@@ -6,7 +6,7 @@
 //! use fallible allocation; logical byte offsets stay in the ToIndex range.
 
 use super::shared_page::{PageBytes, PreparedAtomic, WORD_BYTES};
-use super::{Budget, Error, Objects};
+use super::{Budget, BufferSlots, Error, Objects};
 use spite_heap::Handle;
 use std::fmt;
 
@@ -668,7 +668,7 @@ impl Objects {
         let data = ArrayBufferData::new(byte_length, max_byte_length)?;
         budget.charge(1)?;
         let buffer = self.create(Some(prototype))?;
-        self.object_mut(&buffer)?.array_buffer = Some(data);
+        self.object_mut(&buffer)?.buffer_slots = Some(BufferSlots::ArrayBuffer(data));
         Ok(buffer)
     }
 
@@ -682,10 +682,10 @@ impl Objects {
         &mut self,
         buffer: &Handle,
     ) -> Result<&mut ArrayBufferData, ArrayBufferError> {
-        self.object_mut(buffer)?
-            .array_buffer
-            .as_mut()
-            .ok_or(Error::WrongKind.into())
+        match &mut self.object_mut(buffer)?.buffer_slots {
+            Some(BufferSlots::ArrayBuffer(data)) => Ok(data),
+            _ => Err(Error::WrongKind.into()),
+        }
     }
 
     fn read_buffer_data<T>(
@@ -841,7 +841,7 @@ impl Objects {
         self.inspect(prototype)?;
         let data = self.read_buffer_data(source, |data| data.clone_range(offset, count, budget))?;
         let buffer = self.create(Some(prototype))?;
-        self.object_mut(&buffer)?.array_buffer = Some(data);
+        self.object_mut(&buffer)?.buffer_slots = Some(BufferSlots::ArrayBuffer(data));
         Ok(buffer)
     }
 

@@ -111,6 +111,15 @@ pub(crate) enum PrimitiveData {
     BigInt(BigInt),
 }
 
+// Buffer and view constructors install mutually exclusive internal slots.
+#[derive(Debug)]
+enum BufferSlots {
+    ArrayBuffer(ArrayBufferData),
+    SharedArrayBuffer(SharedArrayBufferData),
+    DataView(DataViewData),
+    TypedArray(TypedArrayData),
+}
+
 /// Stored object properties, prototype, extensibility, and internal-slot metadata.
 ///
 /// Contiguous indexed properties have direct lookup; other keys use a linear
@@ -136,10 +145,7 @@ pub struct OrdinaryObject {
     proxy: Option<proxy::ProxyData>,
     primitive_data: Option<PrimitiveData>,
     date_value: Option<Box<f64>>,
-    array_buffer: Option<ArrayBufferData>,
-    shared_array_buffer: Option<SharedArrayBufferData>,
-    data_view: Option<DataViewData>,
-    typed_array: Option<TypedArrayData>,
+    buffer_slots: Option<BufferSlots>,
     regexp: Option<Box<RegExpData>>,
     error_data: bool,
     promise: Option<Box<promise::PromiseData>>,
@@ -193,10 +199,7 @@ impl OrdinaryObject {
             proxy: None,
             primitive_data: None,
             date_value: None,
-            array_buffer: None,
-            shared_array_buffer: None,
-            data_view: None,
-            typed_array: None,
+            buffer_slots: None,
             regexp: None,
             error_data: false,
             promise: None,
@@ -363,19 +366,31 @@ impl OrdinaryObject {
     }
 
     pub(crate) fn array_buffer_data(&self) -> Option<&ArrayBufferData> {
-        self.array_buffer.as_ref()
+        match &self.buffer_slots {
+            Some(BufferSlots::ArrayBuffer(data)) => Some(data),
+            _ => None,
+        }
     }
 
     pub(crate) fn shared_array_buffer_data(&self) -> Option<&SharedArrayBufferData> {
-        self.shared_array_buffer.as_ref()
+        match &self.buffer_slots {
+            Some(BufferSlots::SharedArrayBuffer(data)) => Some(data),
+            _ => None,
+        }
     }
 
     pub(crate) fn data_view_data(&self) -> Option<&DataViewData> {
-        self.data_view.as_ref()
+        match &self.buffer_slots {
+            Some(BufferSlots::DataView(data)) => Some(data),
+            _ => None,
+        }
     }
 
     pub(crate) fn typed_array_data(&self) -> Option<&TypedArrayData> {
-        self.typed_array.as_ref()
+        match &self.buffer_slots {
+            Some(BufferSlots::TypedArray(data)) => Some(data),
+            _ => None,
+        }
     }
 
     pub(crate) fn regexp_data(&self) -> Option<&RegExpData> {
@@ -570,6 +585,11 @@ impl Trace for OrdinaryObject {
             Some(Callable::ClassConstructor(class)) => class.method.code.module.as_ref(),
             _ => None,
         };
+        let viewed_buffer = match &self.buffer_slots {
+            Some(BufferSlots::DataView(data)) => Some(data.buffer()),
+            Some(BufferSlots::TypedArray(data)) => Some(data.buffer()),
+            _ => None,
+        };
         // Preserve slot order while bounding the intermediate iterator values
         // built by this function in unoptimized native stack frames.
         let initial_slots = std::iter::once(self.prototype.as_ref())
@@ -581,8 +601,7 @@ impl Trace for OrdinaryObject {
                     .flat_map(|snapshot| [Some(&snapshot.target), Some(&snapshot.handler)])
             }))
             .chain(self.primitive_data.iter().map(|_| None))
-            .chain(self.data_view.iter().map(|data| Some(data.buffer())))
-            .chain(self.typed_array.iter().map(|data| Some(data.buffer())))
+            .chain(viewed_buffer.map(Some))
             .chain(self.iterator.iter().flat_map(IteratorState::trace))
             .chain(self.error_data.then_some(None))
             .chain(self.promise.iter().flat_map(|data| data.trace()))

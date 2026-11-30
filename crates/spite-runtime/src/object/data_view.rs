@@ -1,6 +1,6 @@
 //! DataView internal slots and live buffer witnesses (25.3.1).
 
-use super::{Error, Objects};
+use super::{BufferSlots, Error, Objects};
 use spite_heap::Handle;
 
 #[derive(Debug)]
@@ -68,7 +68,7 @@ impl Objects {
             return Err(Error::WrongKind);
         }
         let view = self.create(Some(prototype))?;
-        self.object_mut(&view)?.data_view = Some(data);
+        self.object_mut(&view)?.buffer_slots = Some(BufferSlots::DataView(data));
         Ok(view)
     }
 }
