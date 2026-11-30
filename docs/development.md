@@ -108,6 +108,11 @@ Test262 has a separate [corpus maintenance guide](../tests/test262/README.md).
 Follow [Google's Rust style guide](https://google.github.io/styleguide/rustguide.html)
 and the repository rules in [AGENTS.md](../AGENTS.md). Prefer focused modules,
 explicit imports, conventional formatting, and direct control flow.
+Qualify calls to free functions from other modules. Use named fields and enums
+when tuple positions or Boolean arguments obscure what a value means. Return
+`Result` when callers need to distinguish recoverable errors. Use `expect` to
+name the failed invariant when a panic is necessary. Clippy checks production
+runtime code for bare `unwrap` calls.
 
 For subtle language behavior, cite the relevant specification algorithm and test
 observable behavior, including error order. Keep host failures distinct from

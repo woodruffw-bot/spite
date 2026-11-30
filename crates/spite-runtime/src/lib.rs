@@ -1,5 +1,7 @@
 //! ECMAScript evaluation, objects, Realms and host jobs.
 
+#![cfg_attr(not(test), warn(clippy::unwrap_used))]
+
 mod agent_control;
 mod assignment_pattern;
 mod binary_data;

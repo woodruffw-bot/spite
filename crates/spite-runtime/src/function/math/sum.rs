@@ -156,7 +156,10 @@ impl ExactSum {
             borrow = first || second;
         }
         debug_assert!(!borrow);
-        let high = magnitude.iter().rposition(|word| *word != 0).unwrap();
+        let high = magnitude
+            .iter()
+            .rposition(|word| *word != 0)
+            .expect("different accumulators have a nonzero difference");
         let mut length = high * 64 + (64 - magnitude[high].leading_zeros()) as usize;
         if length <= 52 {
             // Subnormal sums are already exact integer multiples of 2^-1074.
