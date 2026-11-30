@@ -8,7 +8,7 @@ are outside that scope. [ECMA-262](https://262.ecma-international.org/17.0/) · 
 
 | Feature | Choice |
 | --- | --- |
-| Annex B extensions | Default `annex_b` Cargo feature. Currently provides `escape` and `unescape`. |
+| Annex B extensions | Default `annex_b` Cargo feature. Currently provides HTML-like comments, `escape`, and `unescape`. |
 | `Object.prototype.__proto__` accessor and legacy accessor helpers | Disabled |
 | Optional function `caller` and `arguments` reflection | Disabled |
 | `WeakRef.prototype.constructor` | Enabled |

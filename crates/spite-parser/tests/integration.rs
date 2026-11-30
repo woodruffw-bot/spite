@@ -38,6 +38,7 @@ mod function_declarations;
 mod function_expressions;
 mod generator_functions;
 mod generator_methods;
+mod html_comments;
 mod identifiers;
 mod import_call;
 mod in_operator;

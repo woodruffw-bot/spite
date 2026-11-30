@@ -5,7 +5,7 @@ use crate::ast::{
     ChainStepKind, ClassElement, Expr, ExprKind, Label, Literal, ObjectElement, Parameter,
     PropertyName, Statement, StatementKind,
 };
-use crate::lexer::{Goal, Kind, Lexer, Token};
+use crate::lexer::{Goal, Kind, Lexer, SourceGoal, Token};
 use crate::validation;
 use crate::{MAX_DEPTH, MAX_EXPRESSION_DEPTH};
 use crate::{arrow, assignment_pattern, checkpoint, cover, private, source};
@@ -62,9 +62,21 @@ impl Parser {
     }
 
     pub(crate) fn try_from_source(source: Rc<source::SourceText>) -> Result<Self, Diagnostic> {
-        let mut lexer = Lexer::new(source.clone());
+        Self::try_with_goal(source, SourceGoal::Script)
+    }
+
+    pub(crate) fn try_with_goal(
+        source: Rc<source::SourceText>,
+        goal: SourceGoal,
+    ) -> Result<Self, Diagnostic> {
+        let mut lexer = Lexer::new(source.clone(), goal);
         let checkpoint = checkpoint::ScanCheckpoint::new(&lexer, &[]);
-        let token = lexer.next(Goal::HashbangOrRegExp)?;
+        let initial = if goal == SourceGoal::Function {
+            Goal::RegExp
+        } else {
+            Goal::HashbangOrRegExp
+        };
+        let token = lexer.next(initial)?;
         let template_braces = if matches!(token.kind, Kind::Template { tail: false, .. }) {
             vec![0]
         } else {
@@ -93,7 +105,7 @@ impl Parser {
             allow_super_call: false,
             allow_arguments: true,
             allow_await_identifier: true,
-            module_goal: false,
+            module_goal: goal == SourceGoal::Module,
             await_context: AwaitContext::None,
             yield_context: YieldContext::None,
             private_scopes: Vec::new(),

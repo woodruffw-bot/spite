@@ -4,6 +4,7 @@ use super::{
     AwaitContext, Diagnostic, Function, FunctionKind, JsString, Kind, Parser, YieldContext,
     function, source,
 };
+use crate::lexer::SourceGoal;
 use std::rc::Rc;
 
 /// Parses ordinary dynamic Function source from a joined parameter list and body.
@@ -125,7 +126,7 @@ fn parse_sources(
     kind: FunctionKind,
 ) -> Result<Rc<Function>, Diagnostic> {
     let parameters = Rc::new(parameters);
-    let mut parser = Parser::try_from_source(parameters.clone())?;
+    let mut parser = Parser::try_with_goal(parameters.clone(), SourceGoal::Function)?;
     parser.allow_new_target = true;
     parser.allow_await_identifier = !kind.is_async();
     parser.await_context = if kind.is_async() {
@@ -147,7 +148,7 @@ fn parse_sources(
     // The line feeds are part of CreateDynamicFunction's body parse string.
     let newline = source::SourceText::from_str("\n");
     let body = Rc::new(source::SourceText::join(&[&newline, &body, &newline])?);
-    let mut parser = Parser::try_from_source(body.clone())?;
+    let mut parser = Parser::try_with_goal(body.clone(), SourceGoal::Function)?;
     parser.allow_new_target = true;
     parser.allow_await_identifier = !kind.is_async();
     parser.await_context = if kind.is_async() {

@@ -53,7 +53,16 @@ pub(crate) struct Token {
     pub legacy: bool,
 }
 
+/// Grammar of the source around this scanner's lexical goals.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum SourceGoal {
+    Script,
+    Module,
+    Function,
+}
+
 pub(crate) struct Lexer {
+    source_goal: SourceGoal,
     source: Rc<SourceText>,
     pos: usize,
 }
@@ -68,8 +77,12 @@ use spite_unicode::{
 };
 
 impl Lexer {
-    pub fn new(source: Rc<SourceText>) -> Self {
-        Self { source, pos: 0 }
+    pub fn new(source: Rc<SourceText>, source_goal: SourceGoal) -> Self {
+        Self {
+            source_goal,
+            source,
+            pos: 0,
+        }
     }
 
     pub fn checkpoint(&self) -> Checkpoint {
@@ -117,6 +130,7 @@ impl Lexer {
                 self.bump();
             }
             if self.rest().starts_with("//")
+                || self.html_comment(goal, newline)
                 || (goal == Goal::HashbangOrRegExp
                     && self.pos == 0
                     && self.rest().starts_with("#!"))
@@ -224,6 +238,15 @@ impl Lexer {
             escaped,
             legacy,
         })
+    }
+
+    fn html_comment(&self, goal: Goal, newline: bool) -> bool {
+        // B.1.1 allows an opening comment anywhere in Script code. A close
+        // comment needs a line break in the trivia or the initial lexical goal.
+        cfg!(feature = "annex_b")
+            && self.source_goal != SourceGoal::Module
+            && (self.rest().starts_with("<!--")
+                || ((newline || goal == Goal::HashbangOrRegExp) && self.rest().starts_with("-->")))
     }
 
     // ECMA-262 12.9.5: this grammar finds token boundaries only. ParsePattern
@@ -677,7 +700,7 @@ mod tests {
     use std::path::PathBuf;
 
     fn scan(source: &str, goal: Goal) -> Result<Token, Diagnostic> {
-        Lexer::new(Rc::new(SourceText::from_str(source))).next(goal)
+        Lexer::new(Rc::new(SourceText::from_str(source)), SourceGoal::Script).next(goal)
     }
 
     #[test]
@@ -686,7 +709,7 @@ mod tests {
         units.extend([0xd800, 0x78]);
         units.extend("/g + 1".encode_utf16());
         let source = Rc::new(SourceText::from_utf16(&JsString::from_code_units(units)).unwrap());
-        let mut lexer = Lexer::new(source);
+        let mut lexer = Lexer::new(source, SourceGoal::Script);
         let checkpoint = lexer.checkpoint();
         let division = lexer.next(Goal::Div).unwrap();
         assert_eq!(division.kind, Kind::Punct("/"));
@@ -713,7 +736,10 @@ mod tests {
 
     #[test]
     fn initial_checkpoint_preserves_hashbang_placement_after_a_failed_goal() {
-        let mut lexer = Lexer::new(Rc::new(SourceText::from_str("#! comment\n/a/")));
+        let mut lexer = Lexer::new(
+            Rc::new(SourceText::from_str("#! comment\n/a/")),
+            SourceGoal::Script,
+        );
         let checkpoint = lexer.checkpoint();
         assert!(lexer.next(Goal::Div).is_err());
         lexer.restore(checkpoint);
@@ -788,7 +814,10 @@ mod tests {
                 "{source}"
             );
         }
-        let mut lexer = Lexer::new(Rc::new(SourceText::from_str(r"/x/g\u0069")));
+        let mut lexer = Lexer::new(
+            Rc::new(SourceText::from_str(r"/x/g\u0069")),
+            SourceGoal::Script,
+        );
         let token = lexer.next(Goal::RegExp).unwrap();
         assert_eq!(token.span, Span::new(0, 4));
         assert_eq!(
@@ -812,7 +841,9 @@ mod tests {
             JsString::from_code_units(vec![47, 0xd800, 92, 0xdc00, 91, 47, 0xdfff, 93, 47, 103]);
         let source = Rc::new(SourceText::from_utf16(&source).unwrap());
         let length = source.lexical_text().len();
-        let token = Lexer::new(source).next(Goal::RegExp).unwrap();
+        let token = Lexer::new(source, SourceGoal::Script)
+            .next(Goal::RegExp)
+            .unwrap();
         assert_eq!(token.span, Span::new(0, length));
         assert_eq!(
             token.kind,
@@ -873,7 +904,7 @@ mod tests {
 
     fn tokens(source: &str) -> Result<Vec<Kind>, Diagnostic> {
         let source = Rc::new(SourceText::from_str(source));
-        let mut lexer = Lexer::new(source);
+        let mut lexer = Lexer::new(source, SourceGoal::Script);
         let mut tokens = Vec::new();
         loop {
             let token = lexer.next(Goal::Div)?;
