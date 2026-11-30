@@ -344,6 +344,11 @@ fn all_pinned_fixture_metadata_is_read_without_rewriting_sources() {
                 }
                 "test/language/module-code/eval-self-abrupt.js"
                 | "test/language/module-code/eval-export-dflt-expr-err-eval.js"
+                | "test/annexB/language/comments/multi-line-html-close.js"
+                | "test/annexB/language/comments/single-line-html-close-asi.js"
+                | "test/annexB/language/comments/single-line-html-close-unicode-separators.js"
+                | "test/annexB/language/comments/single-line-html-close.js"
+                | "test/annexB/language/comments/single-line-html-open.js"
                 | "test/language/line-terminators/comment-multi-lf.js"
                 | "test/language/line-terminators/comment-multi-ls.js"
                 | "test/language/line-terminators/comment-multi-ps.js"
@@ -408,6 +413,6 @@ fn all_pinned_fixture_metadata_is_read_without_rewriting_sources() {
         }
         count += 1;
     }
-    assert_eq!(count, 43107);
+    assert_eq!(count, 44201);
     assert_eq!(harness_count, 37);
 }
