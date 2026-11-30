@@ -34,6 +34,23 @@ fn standalone_utf16_patterns_share_flag_grammar_and_capture_diagnostics() {
         "]",
     ] {
         for flags in ["", "u", "v"] {
+            let legacy_captures = match body {
+                r"\3(a)(b)" => Some(2),
+                r"\08" | r"\8" | r"[\d-a]" | r"[\q{ab}]" | "]" => Some(0),
+                _ => None,
+            };
+            if flags.is_empty()
+                && let Some(count) = legacy_captures
+            {
+                let result =
+                    validate_regexp_pattern(&JsString::from(body), &JsString::default(), span);
+                if cfg!(feature = "annex_b") {
+                    assert_eq!(result, Ok(count), "{body}");
+                } else {
+                    assert_eq!(result.unwrap_err().kind, DiagnosticKind::Syntax, "{body}");
+                }
+                continue;
+            }
             let body = JsString::from(body);
             let flags = JsString::from(flags);
             let result = validate_regexp_pattern(&body, &flags, span);
@@ -87,16 +104,13 @@ fn standalone_utf16_patterns_share_flag_grammar_and_capture_diagnostics() {
         "\u005c2(a)(b)" flags="" => captures=2
         "\u005c2(a)(b)" flags="u" => captures=2
         "\u005c2(a)(b)" flags="v" => captures=2
-        "\u005c3(a)(b)" flags="" => Syntax@37..42: regular expression backreference exceeds the capture count
         "\u005c3(a)(b)" flags="u" => Syntax@37..42: regular expression backreference exceeds the capture count
         "\u005c3(a)(b)" flags="v" => Syntax@37..42: regular expression backreference exceeds the capture count
         "\u005c0" flags="" => captures=0
         "\u005c0" flags="u" => captures=0
         "\u005c0" flags="v" => captures=0
-        "\u005c08" flags="" => Syntax@37..42: legacy regular expression octal escapes are not in the core grammar
         "\u005c08" flags="u" => Syntax@37..42: legacy regular expression octal escapes are not in the core grammar
         "\u005c08" flags="v" => Syntax@37..42: legacy regular expression octal escapes are not in the core grammar
-        "\u005c8" flags="" => Syntax@37..42: regular expression backreference exceeds the capture count
         "\u005c8" flags="u" => Syntax@37..42: regular expression backreference exceeds the capture count
         "\u005c8" flags="v" => Syntax@37..42: regular expression backreference exceeds the capture count
         "[a-z]" flags="" => captures=0
@@ -105,13 +119,11 @@ fn standalone_utf16_patterns_share_flag_grammar_and_capture_diagnostics() {
         "[z-a]" flags="" => Syntax@37..42: regular expression class range is reversed
         "[z-a]" flags="u" => Syntax@37..42: regular expression class range is reversed
         "[z-a]" flags="v" => Syntax@37..42: regular expression Unicode class range is reversed
-        "[\u005cd-a]" flags="" => Syntax@37..42: regular expression class range requires character endpoints
         "[\u005cd-a]" flags="u" => Syntax@37..42: regular expression class range requires character endpoints
         "[\u005cd-a]" flags="v" => Syntax@37..42: regular expression Unicode class range requires character endpoints
         "[a&&b]" flags="" => captures=0
         "[a&&b]" flags="u" => captures=0
         "[a&&b]" flags="v" => captures=0
-        "[\u005cq{ab}]" flags="" => Syntax@37..42: invalid regular expression identity escape
         "[\u005cq{ab}]" flags="u" => Syntax@37..42: invalid regular expression identity escape
         "[\u005cq{ab}]" flags="v" => captures=0
         "(?i:abc)" flags="" => captures=0
@@ -135,7 +147,6 @@ fn standalone_utf16_patterns_share_flag_grammar_and_capture_diagnostics() {
         "(" flags="" => Syntax@37..42: unterminated regular expression group
         "(" flags="u" => Syntax@37..42: unterminated regular expression group
         "(" flags="v" => Syntax@37..42: unterminated regular expression group
-        "]" flags="" => Syntax@37..42: unexpected regular expression syntax character
         "]" flags="u" => Syntax@37..42: unexpected regular expression syntax character
         "]" flags="v" => Syntax@37..42: unexpected regular expression syntax character
         "\ud800" flags="" => captures=0

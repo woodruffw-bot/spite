@@ -32,8 +32,11 @@ const caller=Object.getOwnPropertyDescriptor(Function.prototype,'caller');const 
 assert.sameValue(caller.get,caller.set);assert.sameValue(caller.get,args.get);assert.sameValue(caller.get,args.set);
 assert.throws(TypeError,()=>f.caller);
 for(const cp of [0x200c,0x200d]) {
- assert.sameValue(new RegExp('^\\p{ID_Continue}$','u').test(String.fromCharCode(cp)),true);
- assert.throws(SyntaxError,()=>new RegExp('\\'+String.fromCharCode(cp)));
+ const ch=String.fromCharCode(cp);
+ assert.sameValue(new RegExp('^\\p{ID_Continue}$','u').test(ch),true);
+ assert.throws(SyntaxError,()=>new RegExp('\\'+ch,'u'));
+ if (typeof escape==='function') assert.sameValue(new RegExp('\\'+ch).test(ch),true);
+ else assert.throws(SyntaxError,()=>new RegExp('\\'+ch));
 }
 // Published Date.parse permits declining this non-standard fallback format.
 assert.sameValue(Date.parse('1997-03-08 1:1:1.01'),NaN);

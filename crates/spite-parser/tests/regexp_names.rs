@@ -104,6 +104,16 @@ fn malformed_names_and_missing_references_share_grammar_entry_diagnostics() {
             r"\3(?<a>x)(y)",
         ] {
             let source = format!("/{pattern}/{flags}");
+            if cfg!(feature = "annex_b")
+                && flags.is_empty()
+                && matches!(
+                    pattern,
+                    r"\k" | r"\k<>" | r"\k<a" | r"\k<a>" | r"\3(?<a>x)(y)"
+                )
+            {
+                assert!(parse_script(&source).is_ok(), "{source}");
+                continue;
+            }
             let expected = parse_script(&source).unwrap_err();
             assert_eq!(expected.kind, DiagnosticKind::Syntax, "{source}");
             assert_eq!(
@@ -119,7 +129,7 @@ fn malformed_names_and_missing_references_share_grammar_entry_diagnostics() {
     }
     for (parameters, body) in [
         ("x = /(?<>x)/", "return x;"),
-        ("x", r"return /\k<missing>/;"),
+        ("x", r"return /\k<missing>/u;"),
     ] {
         assert_eq!(
             parse_dynamic_function(parameters, body).unwrap_err().kind,
@@ -132,7 +142,7 @@ fn malformed_names_and_missing_references_share_grammar_entry_diagnostics() {
         r"/(?<\>x)/",
         "/(?<a)/",
         r"/\k/u",
-        r"/\k<a>/",
+        r"/\k<a>/u",
         "/(?<a>x)(?<a>y)/v",
         r"/(?<a>x)\k<b>/",
         "class C { get [/(?<a>x)(?<a>y)/]() {} }",
@@ -186,7 +196,7 @@ fn malformed_names_and_missing_references_share_grammar_entry_diagnostics() {
                 kind: Syntax,
                 span: Span {
                     start: 0,
-                    end: 7,
+                    end: 8,
                 },
                 message: "regular expression named backreference has no capture",
             },

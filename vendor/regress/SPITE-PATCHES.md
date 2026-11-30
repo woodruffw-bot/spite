@@ -41,6 +41,8 @@ saturating to the native integer maximum. Unrepresentable minimum/exact bounds
 report backend capacity errors, separate from syntax errors and JavaScript
 exceptions. An overflowing upper bound uses the VM unbounded form: it cannot
 constrain any executable sequence of optional progress steps.
+In non-Unicode patterns, overflow while probing a possible decimal backreference
+does not carry over to the octal or identity escape that is parsed instead.
 
 Legacy ignore-case uses ECMAScript's one-code-unit uppercase rule, including
 full-uppercase expansion exclusions and the non-ASCII-to-ASCII barrier. Unicode

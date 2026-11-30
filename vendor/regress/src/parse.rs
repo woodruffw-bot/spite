@@ -1794,6 +1794,7 @@ where
             // Note: This could be either a backreference, a legacy octal escape or an identity escape.
             '1'..='9' => {
                 let input = self.input.clone();
+                let repetition_overflow = self.repetition_overflow;
                 let group = self.try_consume_decimal_integer_literal().unwrap();
 
                 if group <= self.group_count_max as usize {
@@ -1803,6 +1804,7 @@ where
                     })
                 } else {
                     self.input = input;
+                    self.repetition_overflow = repetition_overflow;
                     let c = self.consume_character_escape()?;
                     Ok(self.char_node(c))
                 }

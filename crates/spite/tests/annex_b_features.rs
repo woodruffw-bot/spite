@@ -20,6 +20,7 @@ fn annex_b_feature_controls_legacy_builtins_through_the_facade() {
         "typeof Date.prototype.getYear",
         "typeof Date.prototype.setYear",
         "typeof Date.prototype.toGMTString",
+        "typeof RegExp.prototype.compile",
     ] {
         assert_eq!(
             realm.eval(expression),

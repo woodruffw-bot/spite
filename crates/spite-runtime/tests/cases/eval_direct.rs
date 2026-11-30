@@ -74,22 +74,22 @@ fn regexp_pattern_early_errors_throw_before_eval_effects_without_catching_host_g
     assert_true(
         "let marker=0;let result=eval('marker=1; /[a-z]/.test(0);');marker===1 && result===false",
     );
-    for pattern in [
-        "(",
-        "a{2,1}",
-        "(?=a)*",
-        "(?i-i:a)",
-        "[z-a]",
-        "[a-\\\\d]",
-        "(?<a>a)(?<a>b)",
-        "(?<42>a)",
+    for (pattern, flags) in [
+        ("(", ""),
+        ("a{2,1}", ""),
+        ("(?=a)*", "u"),
+        ("(?i-i:a)", ""),
+        ("[z-a]", ""),
+        ("[a-\\\\d]", "u"),
+        ("(?<a>a)(?<a>b)", ""),
+        ("(?<42>a)", ""),
     ] {
         assert_true(&format!(
             r#"
                 let effects = 0,
                     caught = false;
                 try {{
-                    eval('effects=1; /{pattern}/;');
+                    eval('effects=1; /{pattern}/{flags};');
                 }} catch (e) {{
                     caught = e instanceof SyntaxError;
                 }}

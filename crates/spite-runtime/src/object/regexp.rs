@@ -67,15 +67,12 @@ pub(crate) struct RegExpData {
 }
 
 impl Objects {
-    pub(crate) fn initialize_regexp(
+    pub(crate) fn set_regexp_data(
         &mut self,
         object: &Handle,
         data: RegExpData,
     ) -> Result<(), Error> {
         let object = self.object_mut(object)?;
-        if object.regexp.is_some() {
-            return Err(Error::WrongKind);
-        }
         object.regexp = Some(Box::new(data));
         Ok(())
     }

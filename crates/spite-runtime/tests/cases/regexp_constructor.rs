@@ -35,6 +35,52 @@ fn default_patterns_flags_metadata_and_lastindex_have_standard_descriptors() {
 }
 
 #[test]
+#[cfg(feature = "annex_b")]
+fn compile_replaces_regexp_slots_before_exec_reads_them() {
+    assert_true(
+        r#"
+            const regexp = /a/g;
+            regexp.lastIndex = {
+                valueOf() {
+                    regexp.compile('(?<named>b)', 'dy');
+                    return 1;
+                }
+            };
+            const result = regexp.exec('ab');
+            result.index === 1 && result.groups.named === 'b' &&
+                result.indices.groups.named.join(',') === '1,2' &&
+                regexp.lastIndex === 2 && regexp.flags === 'dy'
+        "#,
+    );
+    let mut realm = Realm::default();
+    realm.install_test262_host().unwrap();
+    assert_eq!(
+        realm.eval(
+            r#"
+                const foreign = $262.createRealm().global;
+                class Subclass extends foreign.RegExp {}
+                const regexp = new Subclass('old');
+                RegExp.prototype.compile.call(regexp, 'new', 'i') === regexp &&
+                    regexp instanceof Subclass && regexp.test('NEW')
+            "#
+        ),
+        Ok(Value::Boolean(true))
+    );
+}
+
+#[test]
+#[cfg(feature = "annex_b")]
+fn legacy_decimal_fallback_with_long_digits_keeps_matching() {
+    assert_true(
+        r#"
+            const digits = '9'.repeat(40);
+            const regexp = new RegExp('^\\' + digits + '$');
+            regexp.test(digits) && !regexp.test(digits.slice(1))
+        "#,
+    );
+}
+
+#[test]
 fn identity_requires_a_call_truthy_match_undefined_flags_and_the_active_constructor() {
     assert_true(
         r#"
@@ -334,9 +380,16 @@ fn invalid_flags_and_patterns_are_catchable_syntax_errors_after_ordered_coercion
             "let ok=false;try{{new RegExp('a','{flags}');}}catch(e){{ok=e instanceof SyntaxError;}}ok"
         ));
     }
-    for pattern in ["(", "a{3,2}", "[z-a]", "(?<a>x)(?<a>y)", "\\\\8", "(?ii:a)"] {
+    for (pattern, flags) in [
+        ("(", ""),
+        ("a{3,2}", ""),
+        ("[z-a]", ""),
+        ("(?<a>x)(?<a>y)", ""),
+        ("\\\\8", "u"),
+        ("(?ii:a)", ""),
+    ] {
         assert_true(&format!(
-            "let ok=false;try{{new RegExp('{pattern}');}}catch(e){{ok=e instanceof SyntaxError;}}ok"
+            "let ok=false;try{{new RegExp('{pattern}', '{flags}');}}catch(e){{ok=e instanceof SyntaxError;}}ok"
         ));
     }
     assert_true(

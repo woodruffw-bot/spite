@@ -184,6 +184,11 @@ fn retained(root: &Path, entries: &Entries) -> Result<BTreeSet<String>> {
 fn valid_disposition(reason: &str, path: &str) -> bool {
     let prefixes: &[&str] = match reason {
         "optional-annex-b" => &["test/annexB/"],
+        "outside-edition17:legacy-regexp" => &[
+            "test/annexB/built-ins/RegExp/legacy-accessors/",
+            "test/annexB/built-ins/RegExp/prototype/compile/this-cross-realm-instance.js",
+            "test/annexB/built-ins/RegExp/prototype/compile/this-subclass-instance.js",
+        ],
         "outside-ecma262" => &["test/intl402/"],
         "harness-self-test" => &["test/harness/"],
         "staging-review" | "native-resource-constraint" => &["test/staging/"],

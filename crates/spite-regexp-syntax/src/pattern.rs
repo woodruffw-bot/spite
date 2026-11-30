@@ -1,4 +1,4 @@
-//! Literal flags and core Pattern validation with ordinary classes and names.
+//! Literal flags and Pattern validation with ordinary classes and names.
 
 use spite_source::{Diagnostic, DiagnosticKind, JsString, Span};
 use std::cmp::Ordering;
@@ -20,6 +20,12 @@ fn syntax(message: &'static str) -> Failure {
 struct Mode {
     unicode: bool,
     sets: bool,
+}
+
+impl Mode {
+    fn legacy(self) -> bool {
+        cfg!(feature = "annex_b") && !self.unicode
+    }
 }
 
 #[derive(Default)]
@@ -227,6 +233,7 @@ struct Pattern {
     pos: usize,
     mode: Mode,
     captures: u32,
+    legacy_named_captures: bool,
     largest_reference: Option<Range<usize>>,
     named_references: HashSet<String>,
     named_captures: Option<Vec<RegExpNamedCapture>>,
@@ -237,7 +244,7 @@ impl Pattern {
     fn new(body: &JsString, mode: Mode) -> Self {
         // ParsePattern interprets UTF-16 units separately without u/v. In either
         // Unicode mode, decode pairs while retaining unpaired surrogates.
-        let points = if mode.unicode {
+        let points: Vec<_> = if mode.unicode {
             char::decode_utf16(body.code_units().iter().copied())
                 .map(|point| {
                     point
@@ -251,11 +258,13 @@ impl Pattern {
                 .map(|unit| u32::from(*unit))
                 .collect()
         };
+        let legacy_named_captures = mode.legacy() && contains_named_capture(&points);
         Self {
             points,
             pos: 0,
             mode,
             captures: 0,
+            legacy_named_captures,
             largest_reference: None,
             named_references: HashSet::new(),
             named_captures: None,
@@ -319,12 +328,15 @@ impl Pattern {
                     can_quantify = false;
                 }
                 0x5e | 0x24 => can_quantify = false, // ^ $
+                0x7b if self.mode.legacy() && !self.legacy_braced_quantifier()? => {
+                    can_quantify = true;
+                }
                 0x2a | 0x2b | 0x3f | 0x7b => {
-                    // * + ? {
+                    // * + ? {  A legacy braced quantifier was consumed above.
                     if !can_quantify {
                         return Err(syntax("regular expression quantifier requires an atom"));
                     }
-                    if point == 0x7b {
+                    if point == 0x7b && !self.mode.legacy() {
                         self.braced_quantifier()?;
                     }
                     self.eat(b'?'); // One optional lazy suffix, never a second quantifier.
@@ -335,7 +347,7 @@ impl Pattern {
                     self.character_class()?;
                     can_quantify = true;
                 }
-                0x5d | 0x7d => {
+                0x5d | 0x7d if !self.mode.legacy() => {
                     return Err(syntax("unexpected regular expression syntax character"));
                 }
                 _ => can_quantify = true,
@@ -382,7 +394,7 @@ impl Pattern {
             return Ok((false, None));
         }
         if self.eat(b'=') || self.eat(b'!') {
-            return Ok((true, None));
+            return Ok((!self.mode.legacy(), None));
         }
         if self.eat(b'<') {
             if self.eat(b'=') || self.eat(b'!') {
@@ -510,6 +522,31 @@ impl Pattern {
         Ok(())
     }
 
+    fn legacy_braced_quantifier(&mut self) -> Result<bool, Failure> {
+        // B.1.2 distinguishes a complete quantifier with invalid bounds
+        // from a literal brace that does not start a complete quantifier.
+        let start = self.pos;
+        let result = (|| {
+            let min = self.digits()?;
+            let max = if self.eat(b',') && self.peek() != Some(u32::from(b'}')) {
+                Some(self.digits()?)
+            } else {
+                None
+            };
+            Ok::<_, Failure>((min, max, self.eat(b'}')))
+        })();
+        let Ok((min, max, true)) = result else {
+            self.pos = start;
+            return Ok(false);
+        };
+        if max.is_some_and(|max| {
+            decimal_cmp(&self.points[min], &self.points[max]) == Ordering::Greater
+        }) {
+            return Err(syntax("regular expression quantifier bounds are reversed"));
+        }
+        Ok(true)
+    }
+
     fn escape(&mut self) -> Result<bool, Failure> {
         let Some(point) = self.peek() else {
             return Err(syntax("unterminated regular expression escape"));
@@ -517,6 +554,13 @@ impl Pattern {
         self.pos += 1;
         match point {
             0x62 | 0x42 => return Ok(false), // b B assertions
+            0x31..=0x39 if self.mode.legacy() => {
+                // Each decimal sequence starts with a valid backreference,
+                // octal escape or identity escape. Its remaining digits are
+                // ordinary atoms and cannot affect Pattern validation.
+                self.pos -= 1;
+                self.digits()?;
+            }
             0x31..=0x39 => {
                 self.pos -= 1;
                 let reference = self.digits()?;
@@ -533,7 +577,7 @@ impl Pattern {
             0x70 | 0x50 if self.mode.unicode => {
                 self.property_escape(point == 0x50)?;
             }
-            0x6b => {
+            0x6b if !self.mode.legacy() || self.legacy_named_captures => {
                 let escape_start = self.pos - 2;
                 if !self.eat(b'<') {
                     return Err(syntax(
@@ -571,11 +615,28 @@ impl Pattern {
                     .peek()
                     .is_some_and(|point| matches!(point, 0x41..=0x5a | 0x61..=0x7a))
                 {
+                    if self.mode.legacy() {
+                        // An invalid control escape leaves the c as its own atom.
+                        self.pos -= 1;
+                        return Ok(u32::from(b'\\'));
+                    }
                     return Err(syntax("invalid regular expression control escape"));
                 }
                 let letter = self.points[self.pos];
                 self.pos += 1;
                 Ok(letter % 32)
+            }
+            0x30..=0x37 if self.mode.legacy() => {
+                let mut value = point - u32::from(b'0');
+                let remaining = if value < 4 { 2 } else { 1 };
+                for _ in 0..remaining {
+                    let Some(digit @ 0x30..=0x37) = self.peek() else {
+                        break;
+                    };
+                    self.pos += 1;
+                    value = value * 8 + digit - u32::from(b'0');
+                }
+                Ok(value)
             }
             0x30 => {
                 if self
@@ -588,8 +649,20 @@ impl Pattern {
                 }
                 Ok(0)
             }
-            0x78 => self.hex_digits(2), // x Hex2Digits
-            0x75 => self.unicode_escape(self.mode.unicode),
+            0x78 | 0x75 => {
+                let start = self.pos;
+                let escape = if point == u32::from(b'x') {
+                    self.hex_digits(2)
+                } else {
+                    self.unicode_escape(self.mode.unicode)
+                };
+                if self.mode.legacy() && escape.is_err() {
+                    self.pos = start;
+                    Ok(point)
+                } else {
+                    escape
+                }
+            }
             _ => {
                 let valid = if self.mode.unicode {
                     matches!(
@@ -609,6 +682,8 @@ impl Pattern {
                             | 0x7c
                             | 0x2f
                     )
+                } else if self.mode.legacy() {
+                    point != u32::from(b'k') || !self.legacy_named_captures
                 } else {
                     // IdentityEscape excludes Unicode ID_Continue, which differs
                     // from IdentifierPartChar exactly by the added '$'.
@@ -690,9 +765,10 @@ impl Pattern {
             {
                 self.pos += 1;
                 let right = self.class_atom()?;
-                // Class ranges cannot have CharacterClassEscape endpoints,
-                // including in non-Unicode mode without Annex B extensions.
                 let (Some(left), Some(right)) = (left, right) else {
+                    if self.mode.legacy() {
+                        continue;
+                    }
                     return Err(syntax(
                         "regular expression class range requires character endpoints",
                     ));
@@ -724,6 +800,13 @@ impl Pattern {
         match point {
             0x62 => Ok(Some(8)),                         // b is backspace inside a class.
             0x2d if self.mode.unicode => Ok(Some(0x2d)), // -
+            0x63 if self.mode.legacy() => match self.peek() {
+                Some(control @ (0x30..=0x39 | 0x5f)) => {
+                    self.pos += 1;
+                    Ok(Some(control % 32))
+                }
+                _ => self.character_escape(point).map(Some),
+            },
             0x64 | 0x44 | 0x73 | 0x53 | 0x77 | 0x57 => Ok(None), // d D s S w W
             0x70 | 0x50 if self.mode.unicode => {
                 self.property_escape(point == 0x50)?;
@@ -732,6 +815,29 @@ impl Pattern {
             _ => self.character_escape(point).map(Some),
         }
     }
+}
+
+fn contains_named_capture(points: &[u32]) -> bool {
+    // In non-Unicode Patterns there are no nested classes. The prior pass
+    // only decides whether k can be an identity escape before a named group.
+    let mut class = false;
+    let mut index = 0;
+    while let Some(&point) = points.get(index) {
+        match point {
+            0x5c => index += 1,
+            0x5b => class = true,
+            0x5d => class = false,
+            0x28 if !class
+                && points[index + 1..].starts_with(&[0x3f, 0x3c])
+                && !matches!(points.get(index + 3), Some(0x3d | 0x21)) =>
+            {
+                return true;
+            }
+            _ => {}
+        }
+        index += 1;
+    }
+    false
 }
 
 fn hex_value(point: u32) -> Option<u32> {

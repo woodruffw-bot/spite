@@ -36,9 +36,7 @@ impl Realm {
             }
         }
         let original = if let Value::Object(object) = &pattern {
-            self.object_work(span, |objects, _| {
-                Ok(objects.inspect(object)?.regexp_data().cloned())
-            })?
+            self.regexp_data(object, span)?
         } else {
             None
         };
@@ -87,6 +85,39 @@ impl Realm {
         self.regexp_allocate_initialize(constructor, pattern, flags, span)
     }
 
+    #[cfg(feature = "annex_b")]
+    #[inline(never)]
+    pub(super) fn regexp_compile(
+        &mut self,
+        receiver: Value,
+        pattern: Value,
+        flags: Value,
+        span: Span,
+    ) -> Result<Value, Error> {
+        // B.2.4.1 copies original slots without consulting Symbol.match or
+        // public source and flags properties.
+        let object = Self::regexp_object_receiver(receiver, span)?;
+        self.require_regexp_matcher(&object, span)?;
+        if let Value::Object(input) = &pattern
+            && let Some(original) = self.regexp_data(input, span)?
+        {
+            if !matches!(flags, Value::Undefined) {
+                return Err(Self::exception(
+                    ExceptionKind::TypeError,
+                    span,
+                    "RegExp.prototype.compile cannot override a RegExp pattern's flags",
+                ));
+            }
+            return self.regexp_initialize_from_strings(
+                object,
+                original.source,
+                original.flags,
+                span,
+            );
+        }
+        self.regexp_initialize(object, pattern, flags, span)
+    }
+
     #[inline(never)]
     fn regexp_allocate_initialize(
         &mut self,
@@ -118,6 +149,16 @@ impl Realm {
             .into(),
             span,
         )?;
+        self.regexp_initialize(object, pattern, flags, span)
+    }
+
+    fn regexp_initialize(
+        &mut self,
+        object: ObjectHandle,
+        pattern: Value,
+        flags: Value,
+        span: Span,
+    ) -> Result<Value, Error> {
         let source = if matches!(pattern, Value::Undefined) {
             JsString::default()
         } else {
@@ -201,7 +242,7 @@ impl Realm {
         debug_assert_eq!(program.capture_count(), captures as usize);
         let matcher = Some(RegExpMatcher::new(program));
         self.object_work(span, |objects, _| {
-            objects.initialize_regexp(
+            objects.set_regexp_data(
                 &object,
                 RegExpData {
                     source,

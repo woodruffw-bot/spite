@@ -341,11 +341,10 @@ fn property_scans_do_not_need_default_limits_and_non_unicode_escapes_remain_dist
         DiagnosticKind::Syntax
     );
     for source in [r"/\p{Letter}/", r"/[\p{Letter}]/", r"/\P{Letter}/"] {
-        // Non-Unicode IdentityEscape does not admit ID_Continue characters;
-        // Annex B's legacy property-shaped identity escapes are excluded.
         assert_eq!(
-            parse_script(source).unwrap_err().kind,
-            DiagnosticKind::Syntax
+            parse_script(source).is_ok(),
+            cfg!(feature = "annex_b"),
+            "{source}"
         );
     }
 }

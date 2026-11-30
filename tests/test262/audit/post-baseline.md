@@ -31,6 +31,7 @@ including their module records and loading algorithms.
 | `Iterator.prototype.join` | No `Iterator.prototype.join` |
 | `immutable-arraybuffer` | No immutable backing slot, accessor, `sliceToImmutable`, or `transferToImmutable` |
 | `error-stack-accessor` | No standard `Error.prototype.stack` getter/setter or their receiver and descriptor requirements |
+| `legacy-regexp` | Adds RegExp constructor accessors and restricts `RegExp.prototype.compile` receivers |
 | `nonextensible-applies-to-private` | Published private-element installation does not reject an object solely because it is non-extensible |
 
 The private-element comparison follows

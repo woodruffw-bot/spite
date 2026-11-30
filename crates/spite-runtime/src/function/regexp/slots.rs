@@ -2,7 +2,7 @@
 
 use super::Member;
 use crate::object::RegExpData;
-use crate::{Error, ExceptionKind, Realm, Value};
+use crate::{Error, ExceptionKind, ObjectHandle, Realm, Value};
 use spite_core::{JsString, Span};
 
 impl Realm {
@@ -14,9 +14,7 @@ impl Realm {
         span: Span,
     ) -> Result<Value, Error> {
         let object = Self::regexp_object_receiver(receiver, span)?;
-        let data = self.object_work(span, |objects, _| {
-            Ok(objects.inspect(&object)?.regexp_data().cloned())
-        })?;
+        let data = self.regexp_data(&object, span)?;
         let Some(data) = data else {
             if object
                 == self
@@ -67,18 +65,31 @@ impl Realm {
         ))
     }
 
-    fn regexp_require_data(&mut self, receiver: Value, span: Span) -> Result<RegExpData, Error> {
-        let object = Self::regexp_object_receiver(receiver, span)?;
+    pub(super) fn regexp_data(
+        &mut self,
+        object: &ObjectHandle,
+        span: Span,
+    ) -> Result<Option<RegExpData>, Error> {
         self.object_work(span, |objects, _| {
-            Ok(objects.inspect(&object)?.regexp_data().cloned())
-        })?
-        .ok_or_else(|| {
-            Self::exception(
-                ExceptionKind::TypeError,
-                span,
-                "receiver has no RegExpMatcher internal slot",
-            )
+            Ok(objects.inspect(object)?.regexp_data().cloned())
         })
+    }
+
+    pub(super) fn require_regexp_matcher(
+        &mut self,
+        object: &ObjectHandle,
+        span: Span,
+    ) -> Result<(), Error> {
+        if self.object_work(span, |objects, _| {
+            Ok(objects.inspect(object)?.regexp_data().is_some())
+        })? {
+            return Ok(());
+        }
+        Err(Self::exception(
+            ExceptionKind::TypeError,
+            span,
+            "receiver has no RegExpMatcher internal slot",
+        ))
     }
 
     #[inline(never)]
@@ -88,7 +99,7 @@ impl Realm {
         argument: Value,
         span: Span,
     ) -> Result<Value, Error> {
-        self.regexp_require_data(receiver.clone(), span)?;
+        self.require_regexp_matcher(&Self::regexp_object_receiver(receiver.clone(), span)?, span)?;
         let string = self.string(argument, span)?;
         self.regexp_builtin_exec(receiver, &string, span)
     }
@@ -113,13 +124,15 @@ impl Realm {
         boolean_result: bool,
         span: Span,
     ) -> Result<Value, Error> {
-        let data = self.regexp_require_data(receiver.clone(), span)?;
-        let Value::Object(object) = receiver else {
-            unreachable!("RegExp brand requires an Object");
-        };
+        let object = Self::regexp_object_receiver(receiver, span)?;
+        self.require_regexp_matcher(&object, span)?;
         let last_index = JsString::from("lastIndex");
         let index = self.get_property(&object, &last_index, span)?;
         let mut index = self.length_from_value(index, span)?;
+        // ToLength can call compile, which updates the slots read by this match.
+        let data = self
+            .regexp_data(&object, span)?
+            .expect("checked RegExp receiver");
         let flags = data.flags.code_units();
         let global = flags.contains(&u16::from(b'g'));
         let sticky = flags.contains(&u16::from(b'y'));

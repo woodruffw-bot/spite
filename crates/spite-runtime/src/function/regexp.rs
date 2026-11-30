@@ -32,10 +32,12 @@ pub(crate) enum Member {
     ToString,
     Unicode,
     UnicodeSets,
+    #[cfg(feature = "annex_b")]
+    Compile,
 }
 
 impl Member {
-    const ALL: [Self; 18] = [
+    const ALL: &'static [Self] = &[
         Self::Exec,
         Self::DotAll,
         Self::Flags,
@@ -54,6 +56,8 @@ impl Member {
         Self::ToString,
         Self::Unicode,
         Self::UnicodeSets,
+        #[cfg(feature = "annex_b")]
+        Self::Compile,
     ];
     pub(super) fn name(self) -> &'static str {
         match self {
@@ -75,11 +79,15 @@ impl Member {
             Self::ToString => "toString",
             Self::Unicode => "get unicode",
             Self::UnicodeSets => "get unicodeSets",
+            #[cfg(feature = "annex_b")]
+            Self::Compile => "compile",
         }
     }
     pub(super) fn length(self) -> f64 {
         match self {
             Self::Replace | Self::Split => 2.0,
+            #[cfg(feature = "annex_b")]
+            Self::Compile => 2.0,
             Self::Exec | Self::Match | Self::MatchAll | Self::Search | Self::Test => 1.0,
             _ => 0.0,
         }
@@ -141,10 +149,12 @@ impl Realm {
             span,
         )?;
         let mut methods = Vec::new();
-        methods.try_reserve_exact(20).map_err(|_| Error::Limit {
-            span,
-            message: "RegExp intrinsic allocation failed".into(),
-        })?;
+        methods
+            .try_reserve_exact(2 + Member::ALL.len())
+            .map_err(|_| Error::Limit {
+                span,
+                message: "RegExp intrinsic allocation failed".into(),
+            })?;
         let escape = self.new_builtin(function_prototype, Builtin::RegExpEscape, span)?;
         self.define_builtin_property(
             &constructor,
@@ -169,7 +179,7 @@ impl Realm {
             span,
         )?;
         methods.push(species);
-        for member in Member::ALL {
+        for &member in Member::ALL {
             let function =
                 self.new_builtin(function_prototype, Builtin::RegExpMember(member), span)?;
             let key: spite_core::PropertyKey = member
@@ -275,6 +285,8 @@ impl Realm {
             Member::Search => self.regexp_search(receiver, argument, span),
             Member::Replace => self.regexp_replace(receiver, argument, second_argument, span),
             Member::Split => self.regexp_split(receiver, argument, second_argument, span),
+            #[cfg(feature = "annex_b")]
+            Member::Compile => self.regexp_compile(receiver, argument, second_argument, span),
             Member::DotAll
             | Member::Global
             | Member::HasIndices

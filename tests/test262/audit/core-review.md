@@ -6,8 +6,8 @@ The published edition requires current Unicode data. Some upstream originals
 expect an older property set. The witnesses identify changed code points using
 UCD ranges independent of the generated matcher tables. [Unicode witnesses](unicode-witnesses.tsv) · [Source pins](../../../vendor/regress/UNICODE-SOURCES.json)
 
-Join-control identity escapes are a separate grammar decision. The runner
-checks that the published grammar rejects those escapes.
+The Annex B feature enables join-control identity escapes in non-Unicode
+patterns. Policy probes exercise both feature settings.
 
 ## Optional facilities
 

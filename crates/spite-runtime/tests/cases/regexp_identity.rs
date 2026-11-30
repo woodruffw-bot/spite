@@ -1,4 +1,4 @@
-//! Ordinary IdentityEscape uses the pinned Unicode ID_Continue boundary.
+//! IdentityEscape grammar and its Annex B extension.
 
 use spite_runtime::Realm;
 
@@ -30,16 +30,15 @@ fn constructor_escapes_preserve_line_terminators_and_surrogate_code_units() {
 }
 
 #[test]
-fn identifier_continue_and_unicode_identity_rules_still_reject_invalid_patterns() {
+fn legacy_identity_escape_applies_only_to_non_unicode_patterns() {
     assert_true(
         r#"
             ['a', '_', String.fromCharCode(0x200c), String.fromCharCode(0x200d), String.fromCharCode(
                 0x301), String.fromCharCode(0x660)].every(s => {
                 try {
-                    new RegExp('\\' + s);
-                    return false;
+                    return typeof escape === 'function' && new RegExp('\\' + s).test(s);
                 } catch (e) {
-                    return e instanceof SyntaxError;
+                    return typeof escape === 'undefined' && e instanceof SyntaxError;
                 }
             })
         "#,

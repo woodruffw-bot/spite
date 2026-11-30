@@ -119,6 +119,31 @@ fn malformed_core_patterns_have_shared_syntax_diagnostics() {
     for flags in ["", "u", "v"] {
         for pattern in patterns {
             let source = format!("/{pattern}/{flags}");
+            if cfg!(feature = "annex_b")
+                && flags.is_empty()
+                && matches!(
+                    pattern,
+                    "a{" | "a{}"
+                        | "a{,2}"
+                        | "a{1,2,3}"
+                        | "(?=a)+"
+                        | "]"
+                        | "}"
+                        | r"\1"
+                        | r"(a)\2"
+                        | r"\01"
+                        | r"\00"
+                        | r"\c0"
+                        | r"\x0"
+                        | r"\u000"
+                        | r"\a"
+                        | r"\_"
+                        | r"\é"
+                )
+            {
+                assert!(parse_script(&source).is_ok(), "{source}");
+                continue;
+            }
             let expected = parse_script(&source).unwrap_err();
             assert_eq!(expected.kind, DiagnosticKind::Syntax, "{source}");
             assert_eq!(
@@ -132,7 +157,7 @@ fn malformed_core_patterns_have_shared_syntax_diagnostics() {
             );
         }
     }
-    for (parameters, body) in [("x = /(/", "return x;"), ("x", r"return /\1/;")] {
+    for (parameters, body) in [("x = /(/", "return x;"), ("x", r"return /\1/u;")] {
         assert_eq!(
             parse_dynamic_function(parameters, body).unwrap_err().kind,
             DiagnosticKind::Syntax
@@ -162,17 +187,14 @@ fn malformed_core_patterns_have_shared_syntax_diagnostics() {
             DiagnosticKind::Syntax
         );
     }
-    assert_eq!(
-        parse_script(r"/\u{41}/").unwrap_err().kind,
-        DiagnosticKind::Syntax
-    );
+    assert_eq!(parse_script(r"/\u{41}/").is_ok(), cfg!(feature = "annex_b"));
     let errors: Vec<_> = [
         "/(/",
         "/a{2,1}/",
         r"/(a)\2/u",
         "/(?i-i:a)/",
         r"/\é/u",
-        "/(?=a)*/",
+        "/(?=a)*/u",
     ]
     .into_iter()
     .map(|source| parse_script(source).unwrap_err())
@@ -223,7 +245,7 @@ fn malformed_core_patterns_have_shared_syntax_diagnostics() {
                 kind: Syntax,
                 span: Span {
                     start: 0,
-                    end: 8,
+                    end: 9,
                 },
                 message: "regular expression quantifier requires an atom",
             },
@@ -257,12 +279,12 @@ fn arbitrary_decimal_bounds_and_forward_references_are_compared_exactly() {
         DiagnosticKind::Syntax
     );
     assert_eq!(
-        parse_script(&format!("/\\{huge}(a)/")).unwrap_err().kind,
+        parse_script(&format!("/\\{huge}(a)/u")).unwrap_err().kind,
         DiagnosticKind::Syntax
     );
     validates(r"\12()()()()()()()()()()()()", "u");
     assert_eq!(
-        parse_script(r"/\13()()()()()()()()()()()()/")
+        parse_script(r"/\13()()()()()()()()()()()()/u")
             .unwrap_err()
             .kind,
         DiagnosticKind::Syntax
@@ -389,6 +411,16 @@ fn class_range_errors_share_exact_diagnostics_across_grammar_goals() {
             r"[\a]",
         ] {
             let source = format!("/{pattern}/{flags}");
+            if cfg!(feature = "annex_b")
+                && flags.is_empty()
+                && !matches!(
+                    pattern,
+                    "[z-a]" | "[a--b]" | r"[\t-\b]" | r"[\cZ-\cA]" | r"[\x80-\u007f]"
+                )
+            {
+                assert!(parse_script(&source).is_ok(), "{source}");
+                continue;
+            }
             let expected = parse_script(&source).unwrap_err();
             assert_eq!(expected.kind, DiagnosticKind::Syntax, "{source}");
             assert_eq!(
@@ -402,7 +434,7 @@ fn class_range_errors_share_exact_diagnostics_across_grammar_goals() {
             );
         }
     }
-    for (parameters, body) in [(r"x = /[a-\d]/", "return x;"), ("x", "return /[z-a]/u;")] {
+    for (parameters, body) in [(r"x = /[a-\d]/u", "return x;"), ("x", "return /[z-a]/u;")] {
         assert_eq!(
             parse_dynamic_function(parameters, body).unwrap_err().kind,
             DiagnosticKind::Syntax
@@ -411,10 +443,10 @@ fn class_range_errors_share_exact_diagnostics_across_grammar_goals() {
     let errors: Vec<_> = [
         "/[z-a]/",
         r"/[\d-a]/u",
-        r"/[a-\s]/",
+        r"/[a-\s]/u",
         r"/[\t-\b]/u",
         r"/[\B]/u",
-        r"/[\1]/",
+        r"/[\1]/u",
         r"/[\!]/u",
         "class C { get [/[z-a]/u]() {} }",
     ]
@@ -443,7 +475,7 @@ fn class_range_errors_share_exact_diagnostics_across_grammar_goals() {
                 kind: Syntax,
                 span: Span {
                     start: 0,
-                    end: 8,
+                    end: 9,
                 },
                 message: "regular expression class range requires character endpoints",
             },
@@ -467,7 +499,7 @@ fn class_range_errors_share_exact_diagnostics_across_grammar_goals() {
                 kind: Syntax,
                 span: Span {
                     start: 0,
-                    end: 6,
+                    end: 7,
                 },
                 message: "invalid regular expression identity escape",
             },
@@ -499,7 +531,7 @@ fn range_values_pair_only_adjacent_hex_surrogate_escapes_in_unicode_mode() {
         (r"[\uD800\uDC00-\uFFFF]", true, false),
         (r"[\uFFFF-\uD800\uDC00]", false, true),
         (r"[\uD800\uD800\uDC00-\u{10001}]", false, true),
-        (r"[\uD800\u{dc00}-\uDC01]", false, true),
+        (r"[\uD800\u{dc00}-\uDC01]", cfg!(feature = "annex_b"), true),
         ("[😀-😁]", false, true),
     ] {
         for (flags, valid) in [("", ordinary), ("u", unicode)] {
