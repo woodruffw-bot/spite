@@ -26,6 +26,14 @@ pub(crate) struct WaitRegistry {
 }
 
 impl WaitRegistry {
+    pub(crate) fn with_owner(owner: Arc<object::WaitOwner>) -> Self {
+        Self {
+            owner,
+            next_id: 0,
+            pending: Vec::new(),
+        }
+    }
+
     pub(crate) fn owner(&self) -> &Arc<object::WaitOwner> {
         &self.owner
     }

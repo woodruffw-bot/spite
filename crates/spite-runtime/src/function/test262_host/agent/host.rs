@@ -1,9 +1,10 @@
 //! Native worker lifetime and string reports, without foreign heap references.
 
+use crate::function::WaitRegistry;
 use crate::{AgentControl, Error, Limits, Realm, object};
 use spite_core::{DiagnosticKind, JsString, Span};
 use std::collections::VecDeque;
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
@@ -67,7 +68,6 @@ struct Worker {
 #[derive(Debug, Default)]
 struct State {
     workers: Vec<Worker>,
-    threads: Vec<JoinHandle<()>>,
     reports: VecDeque<JsString>,
     failure: Option<Failure>,
     closed: bool,
@@ -82,9 +82,18 @@ pub(super) struct Hub {
 }
 
 #[derive(Debug)]
+struct RunningWorker {
+    owner: Arc<object::WaitOwner>,
+    thread: JoinHandle<()>,
+}
+
+#[derive(Debug)]
 pub(crate) struct AgentContext {
     pub(super) hub: Arc<Hub>,
     pub(super) worker: Option<usize>,
+    // Only the parent retains worker lifetimes. Shutdown can cancel and join
+    // them even when the shared message state has been poisoned.
+    threads: Vec<RunningWorker>,
 }
 
 impl AgentContext {
@@ -96,6 +105,7 @@ impl AgentContext {
                 wake: Condvar::new(),
             }),
             worker: None,
+            threads: Vec::new(),
         }
     }
 
@@ -103,9 +113,99 @@ impl AgentContext {
         self.hub.failure(span)
     }
 
-    pub(crate) fn finish(self, span: Span) -> Result<(), Error> {
-        self.hub.shutdown();
+    pub(crate) fn finish(mut self, span: Span) -> Result<(), Error> {
+        self.shutdown();
         self.failure(span).map_or(Ok(()), Err)
+    }
+
+    pub(super) fn thread_count(&self) -> usize {
+        self.threads.len()
+    }
+
+    pub(super) fn start_worker(
+        &mut self,
+        source: JsString,
+        limits: Limits,
+        span: Span,
+    ) -> Result<(), Error> {
+        self.threads.try_reserve(1).map_err(|_| capacity(span))?;
+        let id = self.hub.add_worker(span)?;
+        let owner = Arc::new(object::WaitOwner::default());
+        let worker_owner = Arc::clone(&owner);
+        let hub = Arc::clone(&self.hub);
+        let (ready, started) = std::sync::mpsc::channel();
+        let thread = std::thread::Builder::new()
+            .stack_size(2 * 1024 * 1024)
+            .spawn(move || {
+                let mut realm = Realm::new_suspending(limits);
+                realm.atomic_waits = Some(WaitRegistry::with_owner(worker_owner));
+                let control = realm.agent_control();
+                {
+                    let Ok(mut state) = hub.lock(span) else {
+                        hub.parent.terminate();
+                        return;
+                    };
+                    state.workers[id].control = Some(control.clone());
+                }
+                realm.test262_agents = Some(AgentContext {
+                    hub: Arc::clone(&hub),
+                    worker: Some(id),
+                    threads: Vec::new(),
+                });
+                if let Err(error) = realm.install_test262_host() {
+                    hub.fail(Failure::from_error(&error));
+                    return;
+                }
+                realm.remaining_steps = realm.limits.max_steps;
+                let script = match realm.prepare_host_script(&source, Span::new(0, 0)) {
+                    Ok(script) => script,
+                    Err(error) => {
+                        hub.fail(Failure::from_error(&error));
+                        return;
+                    }
+                };
+                if ready.send(()).is_err() {
+                    control.terminate();
+                }
+                if let Err(error) = super::run_worker(&mut realm, &control, &script) {
+                    let terminated = matches!(
+                        &error, Error::Host { message, .. } if message == "agent terminated by host"
+                    );
+                    if !terminated {
+                        hub.fail(Failure::from_error(&error));
+                    }
+                }
+            })
+            .map_err(|error| {
+                self.hub.mark_finished(id);
+                Error::Host {
+                    span,
+                    message: format!("cannot start Test262 worker: {error}"),
+                }
+            })?;
+        self.threads.push(RunningWorker { owner, thread });
+        started.recv().map_err(|_| {
+            self.failure(span).unwrap_or_else(|| Error::Host {
+                span,
+                message: "Test262 worker failed before startup".into(),
+            })
+        })
+    }
+
+    fn shutdown(&mut self) {
+        if let Ok(mut state) = self.hub.state.lock() {
+            state.closed = true;
+        }
+        self.hub.wake.notify_all();
+        for worker in &self.threads {
+            worker.owner.terminate();
+        }
+        for worker in self.threads.drain(..) {
+            if worker.thread.join().is_err() {
+                self.hub
+                    .fail(Failure::Host("Test262 worker panicked".into()));
+            }
+        }
     }
 }
 
@@ -116,45 +216,52 @@ impl Drop for AgentContext {
                 self.hub
                     .fail(Failure::Host("Test262 worker panicked".into()));
             }
-            self.hub.recover().workers[id].finished = true;
-            self.hub.wake.notify_all();
+            self.hub.mark_finished(id);
         } else {
-            self.hub.shutdown();
+            self.shutdown();
         }
     }
 }
 
 impl Hub {
     fn lock(&self, span: Span) -> Result<MutexGuard<'_, State>, Error> {
-        self.state.lock().map_err(|_| Error::Host {
-            span,
-            message: "Test262 agent host lock is poisoned".into(),
-        })
+        self.state.lock().map_err(|_| poisoned(span))
     }
 
-    // Recovery only records failure or retires threads; JS never resumes from it.
-    fn recover(&self) -> MutexGuard<'_, State> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    fn mark_finished(&self, id: usize) {
+        if let Ok(mut state) = self.state.lock() {
+            state.workers[id].finished = true;
+        }
+        self.wake.notify_all();
     }
 
     pub(super) fn failure(&self, span: Span) -> Option<Error> {
-        self.recover()
-            .failure
-            .as_ref()
-            .map(|failure| failure.error(span))
+        match self.lock(span) {
+            Ok(state) => state.failure.as_ref().map(|failure| failure.error(span)),
+            Err(error) => Some(error),
+        }
     }
 
     fn fail(&self, failure: Failure) {
-        self.recover().failure.get_or_insert(failure);
+        if let Ok(mut state) = self.state.lock() {
+            state.failure.get_or_insert(failure);
+        }
         self.wake.notify_all();
         self.parent.terminate();
     }
 
-    pub(super) fn add_worker(
+    pub(super) fn charge_worker_start(
         &self,
+        thread_count: usize,
         budget: &mut object::Budget,
         span: Span,
-    ) -> Result<usize, Error> {
+    ) -> Result<(), Error> {
+        let state = self.lock(span)?;
+        let work = state.workers.len() + thread_count + 2;
+        charge(budget, work, span)
+    }
+
+    fn add_worker(&self, span: Span) -> Result<usize, Error> {
         let mut state = self.lock(span)?;
         if state.closed {
             return Err(Error::Host {
@@ -162,10 +269,7 @@ impl Hub {
                 message: "Test262 agent host is closed".into(),
             });
         }
-        let work = state.workers.len() + state.threads.len() + 2;
-        charge(budget, work, span)?;
         state.workers.try_reserve(1).map_err(|_| capacity(span))?;
-        state.threads.try_reserve(1).map_err(|_| capacity(span))?;
         let id = state.workers.len();
         state.workers.push(Worker {
             control: None,
@@ -174,54 +278,6 @@ impl Hub {
             retrieved: 0,
         });
         Ok(id)
-    }
-
-    pub(super) fn spawn(
-        self: &Arc<Self>,
-        id: usize,
-        source: JsString,
-        limits: Limits,
-        span: Span,
-    ) -> Result<(), Error> {
-        let (ready, started) = std::sync::mpsc::channel();
-        let hub = self.clone();
-        let thread = std::thread::Builder::new().stack_size(2 * 1024 * 1024).spawn(move || {
-            let mut realm = Realm::new_suspending(limits);
-            let control = realm.agent_control();
-            hub.recover().workers[id].control = Some(control.clone());
-            realm.test262_agents = Some(AgentContext {hub: hub.clone(), worker: Some(id)});
-            if let Err(error) = realm.install_test262_host() {
-                hub.fail(Failure::from_error(&error));
-                return;
-            }
-            realm.remaining_steps = realm.limits.max_steps;
-            let script = match realm.prepare_host_script(&source, Span::new(0, 0)) {
-                Ok(script) => script,
-                Err(error) => {
-                    hub.fail(Failure::from_error(&error));
-                    return;
-                }
-            };
-            if ready.send(()).is_err() {
-                control.terminate();
-            }
-            if let Err(error) = super::run_worker(&mut realm, &control, &script)
-                && !matches!(&error, Error::Host {message, ..} if message == "agent terminated by host") {
-                    hub.fail(Failure::from_error(&error));
-                }
-        }).map_err(|error| {
-            self.recover().workers[id].finished = true;
-            Error::Host {span, message: format!("cannot start Test262 worker: {error}")}
-        })?;
-        // Space was reserved before spawning. Retain every handle even if a
-        // worker panicked and poisoned the state before this insertion.
-        self.recover().threads.push(thread);
-        started.recv().map_err(|_| {
-            self.failure(span).unwrap_or_else(|| Error::Host {
-                span,
-                message: "Test262 worker failed before startup".into(),
-            })
-        })
     }
 
     pub(super) fn report(
@@ -332,10 +388,7 @@ impl Hub {
             (state, _) = self
                 .wake
                 .wait_timeout(state, Duration::from_millis(10))
-                .map_err(|_| Error::Host {
-                    span,
-                    message: "Test262 agent host lock is poisoned".into(),
-                })?;
+                .map_err(|_| poisoned(span))?;
         }
     }
 
@@ -363,32 +416,15 @@ impl Hub {
             (state, _) = self
                 .wake
                 .wait_timeout(state, Duration::from_millis(10))
-                .map_err(|_| Error::Host {
-                    span,
-                    message: "Test262 agent host lock is poisoned".into(),
-                })?;
+                .map_err(|_| poisoned(span))?;
         }
     }
+}
 
-    fn shutdown(&self) {
-        let threads = {
-            let mut state = self.recover();
-            state.closed = true;
-            self.wake.notify_all();
-            for worker in &state.workers {
-                if !worker.finished
-                    && let Some(control) = &worker.control
-                {
-                    control.terminate();
-                }
-            }
-            std::mem::take(&mut state.threads)
-        };
-        for thread in threads {
-            if thread.join().is_err() {
-                self.fail(Failure::Host("Test262 worker panicked".into()));
-            }
-        }
+fn poisoned(span: Span) -> Error {
+    Error::Host {
+        span,
+        message: "Test262 agent host lock is poisoned".into(),
     }
 }
 
@@ -411,4 +447,41 @@ fn charge(budget: &mut object::Budget, amount: usize, span: Span) -> Result<(), 
         span,
         message: error.to_string(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::AgentContext;
+    use crate::{Error, Limits, Realm};
+    use spite_core::{JsString, Span};
+
+    #[test]
+    fn poisoned_message_state_still_allows_worker_shutdown() {
+        let span = Span::new(0, 0);
+        let mut realm = Realm::default();
+        let mut context = AgentContext::main(realm.agent_control());
+        context
+            .start_worker(
+                JsString::from("$262.agent.sleep(250)"),
+                Limits::default(),
+                span,
+            )
+            .unwrap();
+        let owner = context.threads[0].owner.clone();
+        let hub = std::sync::Arc::downgrade(&context.hub);
+        std::thread::scope(|scope| {
+            let result = scope
+                .spawn(|| {
+                    let _state = context.hub.state.lock().unwrap();
+                    panic!("poison the shared Test262 message state");
+                })
+                .join();
+            assert!(result.is_err());
+        });
+        assert!(
+            matches!(context.finish(span), Err(Error::Host {message, ..}) if message == "Test262 agent host lock is poisoned")
+        );
+        assert!(owner.is_terminated());
+        assert!(hub.upgrade().is_none(), "shutdown joins the worker");
+    }
 }

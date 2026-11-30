@@ -3,7 +3,7 @@
 use super::super::Builtin;
 use crate::{AgentControl, Error, ObjectHandle, Realm, Value, object};
 use spite_core::Span;
-use std::sync::{Arc, OnceLock};
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 mod host;
@@ -86,16 +86,12 @@ impl Realm {
         Ok(agent)
     }
 
-    fn agent_hub(&mut self) -> Arc<host::Hub> {
+    fn agent_context(&mut self) -> &mut AgentContext {
         if self.test262_agents.is_none() {
             let control = self.agent_control();
             self.test262_agents = Some(AgentContext::main(control));
         }
-        self.test262_agents
-            .as_ref()
-            .expect("agent context")
-            .hub
-            .clone()
+        self.test262_agents.as_mut().expect("agent context")
     }
 
     pub(in crate::function) fn test262_agent_method(
@@ -113,9 +109,14 @@ impl Realm {
                         "agent.start requires a String",
                     ));
                 };
-                let hub = self.agent_hub();
-                let id = self.object_work(span, |_, budget| Ok(hub.add_worker(budget, span)))??;
-                hub.spawn(id, source, self.limits, span)?;
+                let context = self.agent_context();
+                let hub = context.hub.clone();
+                let thread_count = context.thread_count();
+                self.object_work(span, |_, budget| {
+                    Ok(hub.charge_worker_start(thread_count, budget, span))
+                })??;
+                let limits = self.limits;
+                self.agent_context().start_worker(source, limits, span)?;
                 Ok(Value::Undefined)
             }
             Method::Broadcast => {
@@ -149,7 +150,7 @@ impl Realm {
                         crate::value::to_uint32(self.number(value, span)?) as i32
                     )
                 };
-                let hub = self.agent_hub();
+                let hub = self.agent_context().hub.clone();
                 self.object_work(span, |_, budget| {
                     Ok(hub.broadcast(data, value, budget, span))
                 })??;
@@ -215,7 +216,7 @@ impl Realm {
             }
             Method::Report => {
                 let message = self.string(arguments.next().unwrap_or(Value::Undefined), span)?;
-                let hub = self.agent_hub();
+                let hub = self.agent_context().hub.clone();
                 self.object_work(span, |_, budget| Ok(hub.report(message, budget, span)))??;
                 Ok(Value::Undefined)
             }
