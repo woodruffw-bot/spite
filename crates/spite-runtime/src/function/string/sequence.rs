@@ -69,7 +69,7 @@ impl Realm {
     }
 }
 
-fn position(number: f64, length: usize, relative: bool) -> usize {
+pub(super) fn position(number: f64, length: usize, relative: bool) -> usize {
     let integer = if number.is_nan() { 0.0 } else { number.trunc() };
     let index = if relative && integer < 0.0 {
         length as f64 + integer

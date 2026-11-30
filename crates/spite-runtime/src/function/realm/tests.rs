@@ -1,6 +1,6 @@
 use super::{EnvironmentHandle, Error, Realm, Span};
 use crate::realm_record::child_realm_fixture;
-use crate::{Limits, ObjectHandle, Value};
+use crate::{ObjectHandle, Value};
 
 fn expose(realm: &mut Realm, name: &str, value: Value) {
     let global = realm.global_object();
@@ -205,10 +205,7 @@ fn foreign_calls_use_creation_intrinsics_and_restore_the_caller() {
 
 #[test]
 fn foreign_errors_and_host_aborts_restore_the_owned_records() {
-    let mut realm = Realm::new(Limits {
-        max_steps: Some(10_000),
-        ..Limits::default()
-    });
+    let mut realm = Realm::default();
     realm.reserve_unsupported_global("missingHost");
     let (environment, function) = child_realm_fixture(
         &mut realm,
@@ -235,6 +232,7 @@ fn foreign_errors_and_host_aborts_restore_the_owned_records() {
         realm.eval("effects===0 && child.started===true"),
         Ok(Value::Boolean(true))
     );
+    realm.limits.max_steps = Some(10_000);
     assert!(matches!(
         realm.eval("child.started=false;try{foreign(3)}catch(e){effects=1}finally{effects=2}"),
         Err(Error::Limit { .. })

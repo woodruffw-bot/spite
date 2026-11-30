@@ -3,12 +3,28 @@
 use spite::{JsString, Realm, Value};
 
 #[test]
-fn annex_b_feature_controls_legacy_globals_through_the_facade() {
+fn annex_b_feature_controls_legacy_builtins_through_the_facade() {
     let expected = if cfg!(feature = "annex_b") {
-        "function function"
+        "function"
     } else {
-        "undefined undefined"
+        "undefined"
     };
-    let value = Realm::default().eval("typeof escape + ' ' + typeof unescape");
-    assert_eq!(value, Ok(Value::String(JsString::from(expected))));
+    let mut realm = Realm::default();
+    for expression in [
+        "typeof escape",
+        "typeof unescape",
+        "typeof String.prototype.substr",
+        "typeof String.prototype.anchor",
+        "typeof String.prototype.trimLeft",
+        "typeof String.prototype.trimRight",
+        "typeof Date.prototype.getYear",
+        "typeof Date.prototype.setYear",
+        "typeof Date.prototype.toGMTString",
+    ] {
+        assert_eq!(
+            realm.eval(expression),
+            Ok(Value::String(JsString::from(expected))),
+            "{expression}"
+        );
+    }
 }

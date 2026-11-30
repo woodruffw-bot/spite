@@ -321,7 +321,8 @@ fn descriptor_results_define_data_properties_even_over_inherited_setters_and_pro
                 p = ds.Proxy,
                 n = ds.undefined,
                 d = Object.getOwnPropertyDescriptor(ds, 'Proxy');
-            Reflect.ownKeys(ds).length === 62 && p.value === Proxy && p.writable && !p.enumerable && p
+            Reflect.ownKeys(ds).length === Reflect.ownKeys(globalThis).length &&
+                p.value === Proxy && p.writable && !p.enumerable && p
                 .configurable && n.value === undefined && !n.writable && !n.enumerable && !n
                 .configurable && d.value === p && d.writable && d.enumerable && d.configurable
         "#,

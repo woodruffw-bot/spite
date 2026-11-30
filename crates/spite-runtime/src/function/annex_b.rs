@@ -86,7 +86,7 @@ impl Realm {
         Ok(Value::String(JsString::from_code_units(result)))
     }
 
-    fn append_annex_b_units(
+    pub(super) fn append_annex_b_units(
         &mut self,
         result: &mut Vec<u16>,
         units: &[u16],
@@ -107,7 +107,15 @@ impl Realm {
         {
             return Err(capacity_error());
         }
-        self.object_work(span, |_, budget| budget.charge(units.len()))?;
+        let movement = if length > result.capacity() {
+            result.len()
+        } else {
+            0
+        };
+        self.object_work(span, |_, budget| {
+            budget.charge(movement)?;
+            budget.charge(units.len())
+        })?;
         result
             .try_reserve(units.len())
             .map_err(|_| capacity_error())?;

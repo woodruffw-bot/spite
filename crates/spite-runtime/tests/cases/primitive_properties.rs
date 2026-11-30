@@ -192,11 +192,15 @@ fn unavailable_regexp_operations_are_distinct_from_absent_and_annex_b_properties
     ] {
         crate::common::regexp_oracle::assert_matches_reference(&mut Realm::default(), source);
     }
+    for source in ["'s'.substr", "'s'.bold", "'s'.trimLeft", "'s'.trimRight"] {
+        let property = Realm::default().eval(source).unwrap();
+        if cfg!(feature = "annex_b") {
+            assert!(matches!(property, Value::Object(_)), "{source}");
+        } else {
+            assert_eq!(property, Value::Undefined, "{source}");
+        }
+    }
     for source in [
-        "'s'.substr",
-        "'s'.bold",
-        "'s'.trimLeft",
-        "'s'.trimRight",
         "'s'.__proto__",
         "true.toFixed",
         "1n.length",

@@ -6,6 +6,10 @@ use crate::{Error, ExceptionKind, ObjectHandle, Realm, Value};
 pub(crate) use replace::Substitution;
 use spite_core::{JsString, Span, WellKnownSymbol};
 
+#[cfg(feature = "annex_b")]
+mod annex_b;
+#[cfg(feature = "annex_b")]
+pub(crate) use annex_b::LegacyMethod;
 mod case;
 mod character;
 mod iteration;
@@ -138,7 +142,34 @@ impl Realm {
                 true,
                 span,
             )?;
+            #[cfg(feature = "annex_b")]
+            if let Some(alias) = match builtin {
+                Builtin::StringTrimStart => Some("trimLeft"),
+                Builtin::StringTrimEnd => Some("trimRight"),
+                _ => None,
+            } {
+                self.define_builtin_property(
+                    &prototype,
+                    alias,
+                    Value::Object(method.clone()),
+                    true,
+                    span,
+                )?;
+            }
             methods.push(method);
+        }
+        #[cfg(feature = "annex_b")]
+        for legacy in LegacyMethod::ALL {
+            let function =
+                self.new_builtin(function_prototype, Builtin::AnnexBString(legacy), span)?;
+            self.define_builtin_property(
+                &prototype,
+                legacy.name(),
+                Value::Object(function.clone()),
+                true,
+                span,
+            )?;
+            methods.push(function);
         }
         let iterator = self.new_builtin(function_prototype, Builtin::StringIterator, span)?;
         self.object_work(span, |objects, budget| {

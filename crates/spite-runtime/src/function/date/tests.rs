@@ -40,12 +40,13 @@ fn intrinsic_property_graph_has_exact_names_lengths_and_descriptors() {
         !p.writable && !p.enumerable && !p.configurable && p.value === Date.prototype && g.writable &&
             !g.enumerable && g.configurable
     "#),Ok(Value::Boolean(true)));
-    assert_eq!(realm.eval(r#"
+    let prototype_names = if cfg!(feature = "annex_b") { 47 } else { 44 };
+    assert_eq!(realm.eval(&format!(r#"
         let d = Object.getOwnPropertyDescriptor(Date.prototype, Symbol.toPrimitive);
         !d.writable && !d.enumerable && d.configurable && d.value.name === '[Symbol.toPrimitive]' && d
             .value.length === 1 && Object.getOwnPropertySymbols(Date.prototype).length === 1 && Object
-            .getOwnPropertyNames(Date.prototype).length === 44
-    "#),Ok(Value::Boolean(true)));
+            .getOwnPropertyNames(Date.prototype).length === {prototype_names}
+    "#)),Ok(Value::Boolean(true)));
     for method in Method::ALL {
         let key = if matches!(method, Method::ToPrimitive) {
             "Symbol.toPrimitive".to_owned()

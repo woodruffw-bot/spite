@@ -426,7 +426,7 @@ fn additional_metadata_functions_reject_construction_before_deferred_bodies() {
 #[test]
 fn global_inventory_has_exact_standard_names_and_data_descriptors() {
     let value = Realm::default()
-        .eval("Object.getOwnPropertyNames(this).sort().join(',')")
+        .eval("Object.getOwnPropertyNames(this).filter(name => name !== 'escape' && name !== 'unescape').sort().join(',')")
         .unwrap();
     let Value::String(names) = value else {
         panic!("global names must be a string: {value:?}")
@@ -436,8 +436,9 @@ fn global_inventory_has_exact_standard_names_and_data_descriptors() {
         r#"
             let names = Object.getOwnPropertyNames(this),
                 keys = Reflect.ownKeys(this),
-                descriptors = Object.getOwnPropertyDescriptors(this);
-            if (names.length !== 62 || keys.length !== 62 || Object.getOwnPropertySymbols(this).length !==
+                descriptors = Object.getOwnPropertyDescriptors(this),
+                expected = typeof escape === 'function' ? 64 : 62;
+            if (names.length !== expected || keys.length !== expected || Object.getOwnPropertySymbols(this).length !==
                 0 || Object.keys(this).length !== 0 || Object.getPrototypeOf(this) !== Object.prototype)
                 throw 1;
             for (let i = 0; i < names.length; i++) {
@@ -855,6 +856,8 @@ fn deleted_global_bindings_do_not_unroot_any_new_intrinsic_metadata_object() {
                 delete this.WeakRef;
                 delete this.FinalizationRegistry;
                 delete this.Atomics;
+                delete this.escape;
+                delete this.unescape;
                 delete this.globalThis
             "#,
         )

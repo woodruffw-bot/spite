@@ -25,6 +25,8 @@ pub(crate) enum Method {
     GetSeconds,
     GetTime,
     GetTimezoneOffset,
+    #[cfg(feature = "annex_b")]
+    GetYear,
     GetUtcDate,
     GetUtcDay,
     GetUtcFullYear,
@@ -41,6 +43,8 @@ pub(crate) enum Method {
     SetMonth,
     SetSeconds,
     SetTime,
+    #[cfg(feature = "annex_b")]
+    SetYear,
     SetUtcDate,
     SetUtcFullYear,
     SetUtcHours,
@@ -62,7 +66,7 @@ pub(crate) enum Method {
 }
 
 impl Method {
-    const ALL: [Self; 44] = [
+    const ALL: &[Self] = &[
         Self::GetDate,
         Self::GetDay,
         Self::GetFullYear,
@@ -73,6 +77,8 @@ impl Method {
         Self::GetSeconds,
         Self::GetTime,
         Self::GetTimezoneOffset,
+        #[cfg(feature = "annex_b")]
+        Self::GetYear,
         Self::GetUtcDate,
         Self::GetUtcDay,
         Self::GetUtcFullYear,
@@ -89,6 +95,8 @@ impl Method {
         Self::SetMonth,
         Self::SetSeconds,
         Self::SetTime,
+        #[cfg(feature = "annex_b")]
+        Self::SetYear,
         Self::SetUtcDate,
         Self::SetUtcFullYear,
         Self::SetUtcHours,
@@ -121,6 +129,8 @@ impl Method {
             Self::GetSeconds => "getSeconds",
             Self::GetTime => "getTime",
             Self::GetTimezoneOffset => "getTimezoneOffset",
+            #[cfg(feature = "annex_b")]
+            Self::GetYear => "getYear",
             Self::GetUtcDate => "getUTCDate",
             Self::GetUtcDay => "getUTCDay",
             Self::GetUtcFullYear => "getUTCFullYear",
@@ -137,6 +147,8 @@ impl Method {
             Self::SetMonth => "setMonth",
             Self::SetSeconds => "setSeconds",
             Self::SetTime => "setTime",
+            #[cfg(feature = "annex_b")]
+            Self::SetYear => "setYear",
             Self::SetUtcDate => "setUTCDate",
             Self::SetUtcFullYear => "setUTCFullYear",
             Self::SetUtcHours => "setUTCHours",
@@ -164,6 +176,8 @@ impl Method {
                 3.0
             }
             Self::SetHours | Self::SetUtcHours => 4.0,
+            #[cfg(feature = "annex_b")]
+            Self::SetYear => 1.0,
             Self::SetMonth | Self::SetSeconds | Self::SetUtcMonth | Self::SetUtcSeconds => 2.0,
             Self::SetDate
             | Self::SetMilliseconds
@@ -237,10 +251,12 @@ impl Realm {
             span,
         )?;
         let mut methods = Vec::new();
-        methods.try_reserve_exact(47).map_err(|_| Error::Limit {
-            span,
-            message: "Date intrinsic allocation failed".into(),
-        })?;
+        methods
+            .try_reserve_exact(3 + Method::ALL.len())
+            .map_err(|_| Error::Limit {
+                span,
+                message: "Date intrinsic allocation failed".into(),
+            })?;
         for builtin in [Builtin::DateNow, Builtin::DateParse, Builtin::DateUtc] {
             let method = self.new_builtin(function_prototype, builtin, span)?;
             self.define_builtin_property(
@@ -253,7 +269,7 @@ impl Realm {
             methods.push(method);
         }
         // Materialize the complete edition-17 property graph.
-        for method in Method::ALL {
+        for &method in Method::ALL {
             let function =
                 self.new_builtin(function_prototype, Builtin::DateMethod(method), span)?;
             if matches!(method, Method::ToPrimitive) {
@@ -274,6 +290,17 @@ impl Realm {
                 self.define_builtin_property(
                     &prototype,
                     method.name(),
+                    Value::Object(function.clone()),
+                    true,
+                    span,
+                )?;
+            }
+            // B.2.3.3 installs the exact same function under both keys.
+            #[cfg(feature = "annex_b")]
+            if matches!(method, Method::ToUtcString) {
+                self.define_builtin_property(
+                    &prototype,
+                    "toGMTString",
                     Value::Object(function.clone()),
                     true,
                     span,
@@ -462,6 +489,15 @@ impl Realm {
         let time = self.this_date_value(&this, span)?;
         match method {
             Method::GetTime | Method::ValueOf => Ok(Value::Number(time)),
+            #[cfg(feature = "annex_b")]
+            Method::GetYear => self.date_get_local(method, time, span),
+            #[cfg(feature = "annex_b")]
+            Method::SetYear => {
+                let Value::Object(object) = this else {
+                    unreachable!("Date brand");
+                };
+                self.date_set_local_calendar(method, object, time, arguments, span)
+            }
             Method::GetDate
             | Method::GetDay
             | Method::GetFullYear
@@ -620,6 +656,8 @@ impl Realm {
             Method::GetDate => f64::from(fields.day),
             Method::GetDay => f64::from(fields.weekday),
             Method::GetFullYear => f64::from(fields.year),
+            #[cfg(feature = "annex_b")]
+            Method::GetYear => f64::from(fields.year) - 1900.0,
             Method::GetHours => f64::from(fields.hour),
             Method::GetMilliseconds => f64::from(fields.millisecond),
             Method::GetMinutes => f64::from(fields.minute),
@@ -744,13 +782,25 @@ impl Realm {
         // captured time even if conversion hooks change the Date's slot.
         let start = match method {
             Method::SetFullYear => 0,
+            #[cfg(feature = "annex_b")]
+            Method::SetYear => 0,
             Method::SetMonth => 1,
             Method::SetDate => 2,
             _ => unreachable!("local calendar setter"),
         };
+        #[cfg(feature = "annex_b")]
+        let legacy_year = matches!(method, Method::SetYear);
+        #[cfg(not(feature = "annex_b"))]
+        let legacy_year = false;
         let mut converted = [None; 3];
-        converted[start] = Some(self.number(arguments.next().unwrap_or(Value::Undefined), span)?);
-        let local = if matches!(method, Method::SetFullYear) {
+        let first = self.number(arguments.next().unwrap_or(Value::Undefined), span)?;
+        // B.2.3.2 maps 0 through 99 and observes only the first argument.
+        converted[start] = Some(if legacy_year {
+            date::make_full_year(first)
+        } else {
+            first
+        });
+        let local = if start == 0 {
             // An invalid Date uses the local calendar epoch, not LocalTime(0).
             Some(if time.is_nan() {
                 0
@@ -760,8 +810,10 @@ impl Realm {
         } else {
             None
         };
-        for (slot, argument) in converted[start + 1..].iter_mut().zip(arguments) {
-            *slot = Some(self.number(argument, span)?);
+        if !legacy_year {
+            for (slot, argument) in converted[start + 1..].iter_mut().zip(arguments) {
+                *slot = Some(self.number(argument, span)?);
+            }
         }
         let local = match local {
             Some(local) => local,

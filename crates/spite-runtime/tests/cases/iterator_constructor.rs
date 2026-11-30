@@ -396,7 +396,8 @@ fn global_keys_support_iterator_prototypes_and_reserved_host_gaps_abort_handlers
             } finally {
                 flag += 4;
             }
-            Array.isArray(result) && result.length === 62 && result.includes('Iterator') && result
+            Array.isArray(result) && result.length === Object.getOwnPropertyNames(globalThis).length &&
+                result.includes('Iterator') && result
                 .includes('Promise') && result.includes('Atomics') && flag === 7
         "#,
     );

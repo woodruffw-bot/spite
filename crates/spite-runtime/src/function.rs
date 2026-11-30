@@ -115,6 +115,8 @@ pub(crate) enum Builtin {
     Eval,
     #[cfg(feature = "annex_b")]
     AnnexBGlobal(annex_b::Global),
+    #[cfg(feature = "annex_b")]
+    AnnexBString(string::LegacyMethod),
     EncodeUri,
     EncodeUriComponent,
     DecodeUri,
@@ -738,6 +740,8 @@ impl Builtin {
             Self::JsonStringify => "stringify",
             #[cfg(feature = "annex_b")]
             Self::AnnexBGlobal(method) => method.name(),
+            #[cfg(feature = "annex_b")]
+            Self::AnnexBString(method) => method.name(),
             Self::EncodeUri => "encodeURI",
             Self::EncodeUriComponent => "encodeURIComponent",
             Self::DecodeUri => "decodeURI",
@@ -758,6 +762,8 @@ impl Builtin {
             Self::GlobalMetadataMember(member) => member.length(),
             #[cfg(feature = "annex_b")]
             Self::AnnexBGlobal(_) => 1.0,
+            #[cfg(feature = "annex_b")]
+            Self::AnnexBString(method) => method.length(),
             Self::Date | Self::DateUtc => 7.0,
             Self::DateNow => 0.0,
             Self::DateParse => 1.0,
