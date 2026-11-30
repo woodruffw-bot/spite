@@ -17,6 +17,12 @@ impl Realm {
         span: Span,
     ) -> Result<Value, Error> {
         match builtin {
+            #[cfg(feature = "annex_b")]
+            Builtin::Test262HtmlDda => Ok(match arguments.next() {
+                None => Value::Null,
+                Some(Value::String(text)) if text.is_empty() => Value::Null,
+                _ => Value::Undefined,
+            }),
             Builtin::GlobalMetadataConstructor(constructor) => Err(Self::exception(
                 ExceptionKind::TypeError,
                 span,
@@ -696,7 +702,7 @@ impl Realm {
                 Ok(Value::Boolean(number::predicate(builtin, arguments.next())))
             }
             Builtin::Boolean => Ok(Value::Boolean(
-                arguments.next().unwrap_or(Value::Undefined).to_boolean(),
+                self.to_boolean(&arguments.next().unwrap_or(Value::Undefined)),
             )),
             Builtin::Array => self.array_constructor(None, arguments, span),
             Builtin::ArrayIsArray => self.array_is_array(arguments.next(), span),

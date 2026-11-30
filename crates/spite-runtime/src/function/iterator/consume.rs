@@ -118,7 +118,7 @@ impl Realm {
                 Ok(value) => value,
                 Err(error) => return Err(self.iterator_close_error(&record, error, span)),
             };
-            let matched = result.to_boolean();
+            let matched = self.to_boolean(&result);
             let output = match builtin {
                 Builtin::IteratorEvery if !matched => Some(Value::Boolean(false)),
                 Builtin::IteratorSome if matched => Some(Value::Boolean(true)),

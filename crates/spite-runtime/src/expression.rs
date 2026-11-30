@@ -157,8 +157,8 @@ impl Realm {
                 let mut reference = self.reference(target)?;
                 let left = self.get(&mut reference, expr.span)?;
                 match op {
-                    BinaryOp::And if !left.to_boolean() => left,
-                    BinaryOp::Or if left.to_boolean() => left,
+                    BinaryOp::And if !self.to_boolean(&left) => left,
+                    BinaryOp::Or if self.to_boolean(&left) => left,
                     BinaryOp::Nullish if !matches!(left, Value::Null | Value::Undefined) => left,
                     _ => {
                         let right =
@@ -182,7 +182,7 @@ impl Realm {
                 self.update_reference(reference, *op, *prefix, expr.span, argument.span)?
             }
             ExprKind::Conditional(test, yes, no) => {
-                if self.expression(test)?.to_boolean() {
+                if self.expression_is_truthy(test)? {
                     self.expression(yes)?
                 } else {
                     self.expression(no)?
@@ -228,8 +228,8 @@ impl Realm {
             ExprKind::Binary(op, left, right) => {
                 let left = self.expression(left)?;
                 match op {
-                    BinaryOp::And if !left.to_boolean() => left,
-                    BinaryOp::Or if left.to_boolean() => left,
+                    BinaryOp::And if !self.to_boolean(&left) => left,
+                    BinaryOp::Or if self.to_boolean(&left) => left,
                     BinaryOp::Nullish if !matches!(left, Value::Null | Value::Undefined) => left,
                     _ => {
                         let right = self.expression(right)?;
@@ -259,8 +259,8 @@ impl Realm {
         let mut value = self.expression(head)?;
         for (index, step) in steps.iter().enumerate() {
             let skip = match step.op {
-                BinaryOp::And => !value.to_boolean(),
-                BinaryOp::Or => value.to_boolean(),
+                BinaryOp::And => !self.to_boolean(&value),
+                BinaryOp::Or => self.to_boolean(&value),
                 BinaryOp::Nullish => !matches!(value, Value::Null | Value::Undefined),
                 _ => false,
             };
@@ -307,6 +307,13 @@ impl Realm {
                 }));
             }
             Equal | NotEqual => {
+                if (matches!(left, Value::Null | Value::Undefined)
+                    && self.emulates_undefined(&right))
+                    || (matches!(right, Value::Null | Value::Undefined)
+                        && self.emulates_undefined(&left))
+                {
+                    return Ok(Value::Boolean(op == Equal));
+                }
                 if matches!(
                     (&left, &right),
                     (

@@ -325,10 +325,8 @@ impl Realm {
             ("unicodeSets", b'v'),
             ("sticky", b'y'),
         ] {
-            if self
-                .get_property(&object, &JsString::from(name), span)?
-                .to_boolean()
-            {
+            let value = self.get_property(&object, &JsString::from(name), span)?;
+            if self.to_boolean(&value) {
                 units[length] = u16::from(flag);
                 length += 1;
             }

@@ -64,8 +64,10 @@ impl Realm {
                 span,
             )?;
             match builtin {
-                Builtin::ArrayEvery if !result.to_boolean() => return Ok(Value::Boolean(false)),
-                Builtin::ArraySome if result.to_boolean() => return Ok(Value::Boolean(true)),
+                Builtin::ArrayEvery if !self.to_boolean(&result) => {
+                    return Ok(Value::Boolean(false));
+                }
+                Builtin::ArraySome if self.to_boolean(&result) => return Ok(Value::Boolean(true)),
                 Builtin::ArrayMap => {
                     self.create_array_element(
                         output.as_ref().expect("map output"),
@@ -74,7 +76,7 @@ impl Realm {
                         span,
                     )?;
                 }
-                Builtin::ArrayFilter if result.to_boolean() => {
+                Builtin::ArrayFilter if self.to_boolean(&result) => {
                     self.create_array_element(
                         output.as_ref().expect("filter output"),
                         selected,

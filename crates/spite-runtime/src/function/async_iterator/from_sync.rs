@@ -127,9 +127,8 @@ impl Realm {
         close_on_rejection: bool,
         span: Span,
     ) -> Result<(), Error> {
-        let done = self
-            .get_property(&result, &JsString::from("done"), span)?
-            .to_boolean();
+        let done = self.get_property(&result, &JsString::from("done"), span)?;
+        let done = self.to_boolean(&done);
         let value = self.get_property(&result, &JsString::from("value"), span)?;
         let constructor = self
             .record

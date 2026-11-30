@@ -51,12 +51,11 @@ impl Realm {
         }
         let unscopables =
             self.get_property(object, &WellKnownSymbol::Unscopables.symbol(), span)?;
-        if let Value::Object(unscopables) = unscopables
-            && self
-                .get_property(&unscopables, &JsString::from(name), span)?
-                .to_boolean()
-        {
-            return Ok(false);
+        if let Value::Object(unscopables) = unscopables {
+            let blocked = self.get_property(&unscopables, &JsString::from(name), span)?;
+            if self.to_boolean(&blocked) {
+                return Ok(false);
+            }
         }
         Ok(true)
     }

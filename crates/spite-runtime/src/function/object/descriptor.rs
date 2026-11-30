@@ -187,14 +187,14 @@ impl Realm {
         // only reject mixed data/accessor descriptors after both accessor reads.
         let enumerable = self
             .descriptor_field(&object, "enumerable", span)?
-            .map(|value| value.to_boolean());
+            .map(|value| self.to_boolean(&value));
         let configurable = self
             .descriptor_field(&object, "configurable", span)?
-            .map(|value| value.to_boolean());
+            .map(|value| self.to_boolean(&value));
         let value = self.descriptor_field(&object, "value", span)?;
         let writable = self
             .descriptor_field(&object, "writable", span)?
-            .map(|value| value.to_boolean());
+            .map(|value| self.to_boolean(&value));
         let get = self.descriptor_accessor(&object, "get", span)?;
         let set = self.descriptor_accessor(&object, "set", span)?;
         let kind = if get.is_some() || set.is_some() {

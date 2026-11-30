@@ -449,10 +449,10 @@ fn allocation_error(span: Span) -> Error {
     }
 }
 
-fn short_circuit(op: BinaryOp, value: &Value) -> bool {
+fn short_circuit(realm: &Realm, op: BinaryOp, value: &Value) -> bool {
     match op {
-        BinaryOp::And => !value.to_boolean(),
-        BinaryOp::Or => value.to_boolean(),
+        BinaryOp::And => !realm.to_boolean(value),
+        BinaryOp::Or => realm.to_boolean(value),
         BinaryOp::Nullish => !matches!(value, Value::Null | Value::Undefined),
         _ => false,
     }
@@ -992,7 +992,7 @@ impl Realm {
                 }
                 ExprTask::BinaryLeft { op, right, span } => {
                     let left = state.current.take().expect("left operand");
-                    if short_circuit(op, &left) {
+                    if short_circuit(self, op, &left) {
                         state.current = Some(left);
                     } else {
                         push(&mut state, ExprTask::BinaryApply { op, left, span }, span)?;
@@ -1011,7 +1011,7 @@ impl Realm {
                     if let Some(step) = steps.get(index) {
                         self.tick(step.span)?;
                         let left = state.current.take().expect("chain left operand");
-                        if short_circuit(step.op, &left) {
+                        if short_circuit(self, step.op, &left) {
                             state.current = Some(left);
                             push(
                                 &mut state,
@@ -1055,7 +1055,7 @@ impl Realm {
                     let test = state.current.take().expect("conditional test");
                     push(
                         &mut state,
-                        ExprTask::Evaluate(if test.to_boolean() { yes } else { no }),
+                        ExprTask::Evaluate(if self.to_boolean(&test) { yes } else { no }),
                         span,
                     )?;
                 }

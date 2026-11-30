@@ -75,7 +75,7 @@ impl Realm {
         let Some(AsyncStatementFrame::Loop(mut cursor)) = data.frames.pop() else {
             unreachable!("loop condition frame");
         };
-        if !value.to_boolean() {
+        if !self.to_boolean(&value) {
             return Ok(Step::Complete(Completion::normal(Some(cursor.value))));
         }
         let span = active_statement(&data.body, Some(&cursor.location)).span;

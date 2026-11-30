@@ -126,14 +126,13 @@ impl Realm {
                             break;
                         };
                         index = next;
-                        let in_other = self
-                            .call(
-                                other.has.clone(),
-                                Value::Object(other.object.clone()),
-                                vec![value.clone()],
-                                span,
-                            )?
-                            .to_boolean();
+                        let in_other = self.call(
+                            other.has.clone(),
+                            Value::Object(other.object.clone()),
+                            vec![value.clone()],
+                            span,
+                        )?;
+                        let in_other = self.to_boolean(&in_other);
                         if in_other {
                             self.object_work(span, |_, budget| {
                                 if matches!(builtin, Builtin::SetDifference) {
@@ -204,14 +203,13 @@ impl Realm {
                             return Ok(Value::Boolean(true));
                         };
                         index = next;
-                        let in_other = self
-                            .call(
-                                other.has.clone(),
-                                Value::Object(other.object.clone()),
-                                vec![value],
-                                span,
-                            )?
-                            .to_boolean();
+                        let in_other = self.call(
+                            other.has.clone(),
+                            Value::Object(other.object.clone()),
+                            vec![value],
+                            span,
+                        )?;
+                        let in_other = self.to_boolean(&in_other);
                         if matches!(builtin, Builtin::SetIsSubsetOf) && !in_other
                             || matches!(builtin, Builtin::SetIsDisjointFrom) && in_other
                         {

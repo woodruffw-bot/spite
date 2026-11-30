@@ -16,7 +16,7 @@ impl Realm {
             unreachable!("conditional statement continuation");
         };
         let span = statement.span;
-        let child = if value.to_boolean() {
+        let child = if self.to_boolean(&value) {
             Some(StatementChild::IfConsequent)
         } else {
             alternate.as_ref().map(|_| StatementChild::IfAlternate)

@@ -121,7 +121,7 @@ impl Realm {
             })?;
             match kind {
                 CallbackKind::Map => return Ok(Some(result)),
-                CallbackKind::Filter if result.to_boolean() => return Ok(retained),
+                CallbackKind::Filter if self.to_boolean(&result) => return Ok(retained),
                 CallbackKind::Filter => {}
                 CallbackKind::FlatMap => unreachable!("flatMap has its own step algorithm"),
             }

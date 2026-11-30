@@ -21,6 +21,7 @@ impl Realm {
     /// [`Self::run_requested_gc`] after JavaScript returns. Accessing
     /// unavailable host facilities reports Unsupported, including through typeof;
     /// they cannot masquerade as missing values or catchable JavaScript errors.
+    /// With `annex_b` enabled, installs the callable `IsHTMLDDA` test object.
     /// Ordinary realms have no Test262 host unless this method is called.
     pub fn install_test262_host(&mut self) -> Result<(), Error> {
         self.initialize_realm()?;
@@ -50,29 +51,26 @@ impl Realm {
         )?;
         let agent = self.test262_agent_object(&object_prototype, &function_prototype, span)?;
         self.define_builtin_property(&host, "agent", Value::Object(agent), true, span)?;
-        for (name, getter_name) in [
-            ("IsHTMLDDA", "get IsHTMLDDA"),
-            ("AbstractModuleSource", "get AbstractModuleSource"),
-        ] {
-            let getter = self.new_builtin(
-                &function_prototype,
-                Builtin::UnavailableHost(getter_name),
-                span,
-            )?;
-            self.define_property_or_throw(
-                &host,
-                JsString::from(name),
-                PropertyDescriptor {
-                    kind: DescriptorKind::Accessor {
-                        get: Some(Some(getter)),
-                        set: Some(None),
-                    },
-                    enumerable: Some(false),
-                    configurable: Some(true),
-                },
-                span,
-            )?;
+        #[cfg(feature = "annex_b")]
+        {
+            let html_dda = self.new_builtin(&function_prototype, Builtin::Test262HtmlDda, span)?;
+            self.define_builtin_property(&host, "IsHTMLDDA", Value::Object(html_dda), true, span)?;
         }
+        #[cfg(not(feature = "annex_b"))]
+        self.define_unavailable_test262_facility(
+            &host,
+            &function_prototype,
+            "IsHTMLDDA",
+            "get IsHTMLDDA",
+            span,
+        )?;
+        self.define_unavailable_test262_facility(
+            &host,
+            &function_prototype,
+            "AbstractModuleSource",
+            "get AbstractModuleSource",
+            span,
+        )?;
         self.define_property_or_throw(
             &self.global_object(),
             JsString::from("$262"),
@@ -83,6 +81,34 @@ impl Realm {
                 configurable: Some(true),
             }
             .into(),
+            span,
+        )
+    }
+
+    fn define_unavailable_test262_facility(
+        &mut self,
+        host: &crate::ObjectHandle,
+        function_prototype: &crate::ObjectHandle,
+        name: &'static str,
+        getter_name: &'static str,
+        span: Span,
+    ) -> Result<(), Error> {
+        let getter = self.new_builtin(
+            function_prototype,
+            Builtin::UnavailableHost(getter_name),
+            span,
+        )?;
+        self.define_property_or_throw(
+            host,
+            JsString::from(name),
+            PropertyDescriptor {
+                kind: DescriptorKind::Accessor {
+                    get: Some(Some(getter)),
+                    set: Some(None),
+                },
+                enumerable: Some(false),
+                configurable: Some(true),
+            },
             span,
         )
     }

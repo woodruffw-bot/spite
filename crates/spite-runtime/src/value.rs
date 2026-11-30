@@ -80,7 +80,8 @@ impl Trace for Value {
 }
 
 impl Value {
-    /// Applies ToBoolean; every object is truthy in this non-browser host.
+    /// Converts primitive values to Boolean and treats object handles as truthy.
+    /// Use [`crate::Realm::to_boolean`] to consult host-defined object slots.
     #[must_use]
     pub fn to_boolean(&self) -> bool {
         match self {

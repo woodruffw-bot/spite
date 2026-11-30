@@ -203,7 +203,7 @@ impl Realm {
             // initially undefined. Condition values never replace it.
             StatementKind::While { test, body } => {
                 let mut value = Value::Undefined;
-                while self.expression(test)?.to_boolean() {
+                while self.expression_is_truthy(test)? {
                     let result = self.statement(body)?.update_empty(Some(value));
                     if !result.loop_continues(labels) {
                         return Ok(result.consume_unlabelled_break());
@@ -221,7 +221,7 @@ impl Realm {
                         return Ok(result.consume_unlabelled_break());
                     }
                     value = result.value.expect("loop UpdateEmpty supplies a value");
-                    if !self.expression(test)?.to_boolean() {
+                    if !self.expression_is_truthy(test)? {
                         return Ok(Completion::normal(Some(value)));
                     }
                 }
@@ -311,7 +311,7 @@ impl Realm {
                 consequent,
                 alternate,
             } => {
-                let result = if self.expression(test)?.to_boolean() {
+                let result = if self.expression_is_truthy(test)? {
                     self.statement(consequent)?
                 } else if let Some(alternate) = alternate {
                     self.statement(alternate)?
@@ -381,7 +381,7 @@ impl Realm {
         self.create_per_iteration_environment(per_iteration)?;
         loop {
             if let Some(test) = test
-                && !self.expression(test)?.to_boolean()
+                && !self.expression_is_truthy(test)?
             {
                 return Ok(Completion::normal(Some(value)));
             }

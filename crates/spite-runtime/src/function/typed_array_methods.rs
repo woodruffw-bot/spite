@@ -273,12 +273,12 @@ impl Realm {
                 span,
             )?;
             match method {
-                Method::Every if !result.to_boolean() => return Ok(Value::Boolean(false)),
-                Method::Some if result.to_boolean() => return Ok(Value::Boolean(true)),
-                Method::Find | Method::FindLast if result.to_boolean() => {
+                Method::Every if !self.to_boolean(&result) => return Ok(Value::Boolean(false)),
+                Method::Some if self.to_boolean(&result) => return Ok(Value::Boolean(true)),
+                Method::Find | Method::FindLast if self.to_boolean(&result) => {
                     return Ok(retained.expect("retained find value"));
                 }
-                Method::FindIndex | Method::FindLastIndex if result.to_boolean() => {
+                Method::FindIndex | Method::FindLastIndex if self.to_boolean(&result) => {
                     return Ok(Value::Number(index as f64));
                 }
                 Method::Map => self.set_property_or_throw(
@@ -287,7 +287,7 @@ impl Realm {
                     result,
                     span,
                 )?,
-                Method::Filter if result.to_boolean() => {
+                Method::Filter if self.to_boolean(&result) => {
                     let movement = if kept.len() == kept.capacity() {
                         kept.len()
                     } else {

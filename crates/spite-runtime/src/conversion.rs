@@ -1,11 +1,46 @@
 //! Budgeted value conversion, comparison and string operations.
 
+#[cfg(feature = "annex_b")]
+use crate::function::{Builtin, Callable};
 use crate::realm_object::Hint;
 use crate::{ConversionError, Error, ExceptionKind, Realm, Value};
 use spite_bigint::{Budget, Error as IntegerError};
 use spite_core::{JsString, Span};
 
 impl Realm {
+    /// Applies ECMAScript ToBoolean with access to host-defined object slots.
+    #[must_use]
+    pub fn to_boolean(&self, value: &Value) -> bool {
+        !self.emulates_undefined(value) && value.to_boolean()
+    }
+
+    #[cfg(feature = "annex_b")]
+    pub(crate) fn emulates_undefined(&self, value: &Value) -> bool {
+        // B.3.6. Only the Test262 host can create this branded callable.
+        if let Value::Object(object) = value {
+            return self.objects.inspect(object).is_ok_and(|object| {
+                matches!(
+                    object.callable(),
+                    Some(Callable::Builtin(Builtin::Test262HtmlDda))
+                )
+            });
+        }
+        false
+    }
+
+    #[cfg(not(feature = "annex_b"))]
+    pub(crate) fn emulates_undefined(&self, _: &Value) -> bool {
+        false
+    }
+
+    pub(crate) fn expression_is_truthy(
+        &mut self,
+        expression: &spite_parser::ast::Expr,
+    ) -> Result<bool, Error> {
+        let value = self.expression(expression)?;
+        Ok(self.to_boolean(&value))
+    }
+
     pub(crate) fn exception(kind: ExceptionKind, span: Span, message: impl Into<String>) -> Error {
         Error::Exception {
             kind,

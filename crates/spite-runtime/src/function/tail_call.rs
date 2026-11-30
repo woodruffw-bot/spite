@@ -102,7 +102,7 @@ impl Realm {
                 }
                 ExprKind::Conditional(test, yes, no) => {
                     self.tick(expression.span)?;
-                    expression = if self.expression(test)?.to_boolean() {
+                    expression = if self.expression_is_truthy(test)? {
                         yes
                     } else {
                         no
@@ -111,7 +111,7 @@ impl Realm {
                 ExprKind::Binary(op, left, right) if tail_operator(*op) => {
                     self.tick(expression.span)?;
                     let value = self.expression(left)?;
-                    if skips_right(*op, &value) {
+                    if skips_right(self, *op, &value) {
                         return Ok(CallOutcome::Value(value));
                     }
                     expression = right;
@@ -129,7 +129,7 @@ impl Realm {
                     } else {
                         self.expression(head)?
                     };
-                    if skips_right(last.op, &value) {
+                    if skips_right(self, last.op, &value) {
                         return Ok(CallOutcome::Value(value));
                     }
                     expression = &last.right;
@@ -218,10 +218,10 @@ fn tail_operator(op: BinaryOp) -> bool {
     )
 }
 
-fn skips_right(op: BinaryOp, value: &Value) -> bool {
+fn skips_right(realm: &Realm, op: BinaryOp, value: &Value) -> bool {
     match op {
-        BinaryOp::And => !value.to_boolean(),
-        BinaryOp::Or => value.to_boolean(),
+        BinaryOp::And => !realm.to_boolean(value),
+        BinaryOp::Or => realm.to_boolean(value),
         BinaryOp::Nullish => !matches!(value, Value::Null | Value::Undefined),
         _ => false,
     }

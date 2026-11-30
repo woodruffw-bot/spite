@@ -204,10 +204,8 @@ impl Realm {
                         "async iterator result is not an object",
                     ));
                 };
-                if self
-                    .get_property(&result, &JsString::from("done"), span)?
-                    .to_boolean()
-                {
+                let value = self.get_property(&result, &JsString::from("done"), span)?;
+                if self.to_boolean(&value) {
                     return self.complete_array_from_async(state, span);
                 }
                 // Async iterator values pass through without an extra Await.

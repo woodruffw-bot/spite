@@ -466,7 +466,7 @@ impl Realm {
                 self.error_constructor(kind, Some(new_target), arguments.into_iter(), span)
             }
             Builtin::Boolean => {
-                let value = arguments.first().unwrap_or(&Value::Undefined).to_boolean();
+                let value = self.to_boolean(arguments.first().unwrap_or(&Value::Undefined));
                 let prototype =
                     self.get_property(&new_target, &JsString::from("prototype"), span)?;
                 let prototype = if let Value::Object(prototype) = prototype {

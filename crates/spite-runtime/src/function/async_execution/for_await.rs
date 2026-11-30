@@ -81,10 +81,8 @@ impl Realm {
                 "async iterator result is not an object",
             ));
         };
-        if self
-            .get_property(&result, &JsString::from("done"), span)?
-            .to_boolean()
-        {
+        let value = self.get_property(&result, &JsString::from("done"), span)?;
+        if self.to_boolean(&value) {
             let Some(AsyncStatementFrame::ForAwait(cursor)) = data.frames.pop() else {
                 unreachable!("exhausted async iterator cursor")
             };

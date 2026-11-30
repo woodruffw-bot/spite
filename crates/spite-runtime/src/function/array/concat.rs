@@ -75,7 +75,7 @@ impl Realm {
         let spreadable =
             self.get_property(object, &WellKnownSymbol::IsConcatSpreadable.symbol(), span)?;
         if !matches!(spreadable, Value::Undefined) {
-            return Ok(spreadable.to_boolean());
+            return Ok(self.to_boolean(&spreadable));
         }
         // IsArray uses the internal brand, independently of public prototypes.
         self.is_array(&Value::Object(object.clone()), span)

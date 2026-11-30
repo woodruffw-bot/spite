@@ -117,7 +117,7 @@ impl Realm {
             return Err(Self::missing_delegated_throw(span));
         }
         let done = self.get_property(object, &JsString::from("done"), span)?;
-        if done.to_boolean() {
+        if self.to_boolean(&done) {
             let value = self.get_property(object, &JsString::from("value"), span)?;
             if matches!(operation, DelegationOperation::Return) {
                 return Ok(Step::Complete(Completion {

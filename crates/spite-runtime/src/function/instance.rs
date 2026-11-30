@@ -43,7 +43,7 @@ impl Realm {
                     }
                     return self
                         .call(method, Value::Object(object), vec![value], span)
-                        .map(|result| result.to_boolean());
+                        .map(|result| self.to_boolean(&result));
                 }
             } else if !self.is_callable(&Value::Object(object.clone()), span)? {
                 return Err(Self::exception(

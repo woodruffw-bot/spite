@@ -88,7 +88,7 @@ impl Realm {
         };
         let matcher = self.get_property(object, &WellKnownSymbol::Match.symbol(), span)?;
         if !matches!(matcher, Value::Undefined) {
-            return Ok(matcher.to_boolean());
+            return Ok(self.to_boolean(&matcher));
         }
         self.object_work(span, |objects, _| {
             Ok(objects.inspect(object)?.regexp_data().is_some())

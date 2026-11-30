@@ -10,6 +10,34 @@ fn host() -> Realm {
 }
 
 #[test]
+#[cfg(feature = "annex_b")]
+fn html_dda_uses_the_annex_b_slot_in_coercion_and_keeps_object_identity() {
+    let mut realm = host();
+    let object = realm.eval("$262.IsHTMLDDA").unwrap();
+    assert!(matches!(object, Value::Object(_)));
+    assert!(!realm.to_boolean(&object));
+    assert_true_in(
+        &mut realm,
+        r#"
+            const host = $262.IsHTMLDDA;
+            const foreign = $262.createRealm().IsHTMLDDA;
+            const proxy = new Proxy(host, {});
+            const bound = host.bind(null);
+            const object = Object.defineProperty({}, 'value', {
+                value: 1, enumerable: host
+            });
+            host() === null && host('') === null && !Boolean(host) &&
+                !new Boolean(host).valueOf() && typeof host === 'undefined' &&
+                host == undefined && null == host && host !== undefined && host === host &&
+                (host ?? 'fallback') === host && foreign == null && !foreign &&
+                Object.keys(object).length === 0 &&
+                ![1].some(() => host) && !({} instanceof { [Symbol.hasInstance]: () => host }) &&
+                Boolean(proxy) && Boolean(bound) && typeof proxy === 'function' && proxy != null
+        "#,
+    );
+}
+
+#[test]
 fn forwarded_call_errors_use_the_forwarding_realm_until_the_callee_enters_its_own() {
     let mut realm = host();
     assert_true_in(
@@ -241,20 +269,22 @@ fn repeated_detachment_ignores_this_and_extra_arguments_but_checks_keys_each_tim
 
 #[test]
 fn unavailable_facilities_report_host_errors_on_access_and_bypass_language_cleanup() {
-    for member in ["IsHTMLDDA", "AbstractModuleSource"] {
-        let mut realm = host();
-        realm
-            .eval(
-                "let caught=0,finalized=0,disposed=0;let resource={[Symbol.dispose](){disposed++}}",
-            )
-            .unwrap();
-        let error=realm.eval(&format!("function f(){{using r=resource;try{{typeof $262.{member}}}catch(e){{caught++}}finally{{finalized++}}}}f()")).unwrap_err();
-        assert!(
-            matches!(error, Error::Unsupported { .. }),
-            "{member}: {error}"
-        );
-        assert_true_in(&mut realm, "caught===0&&finalized===0&&disposed===0");
-    }
+    let mut realm = host();
+    realm
+        .eval("let caught=0,finalized=0,disposed=0;let resource={[Symbol.dispose](){disposed++}}")
+        .unwrap();
+    let error = realm.eval("function f(){using r=resource;try{typeof $262.AbstractModuleSource}catch(e){caught++}finally{finalized++}}f()").unwrap_err();
+    assert!(matches!(error, Error::Unsupported { .. }), "{error}");
+    assert_true_in(&mut realm, "caught===0&&finalized===0&&disposed===0");
+}
+
+#[test]
+#[cfg(not(feature = "annex_b"))]
+fn html_dda_is_unavailable_without_annex_b() {
+    assert!(matches!(
+        host().eval("typeof $262.IsHTMLDDA"),
+        Err(Error::Unsupported { .. })
+    ));
 }
 
 #[test]
@@ -431,7 +461,7 @@ fn script_host_failures_restore_context_and_bypass_caller_cleanup() {
                     using r = resource;
                     let entered = 99;
                     try {
-                        $262.evalScript('entered++;$262.IsHTMLDDA')
+                        $262.evalScript('entered++;$262.AbstractModuleSource')
                     } catch (e) {
                         caught++
                     } finally {
@@ -583,7 +613,11 @@ fn worker_retirement_stops_program_loops_sleeps_and_infinite_waits() {
 fn worker_failures_keep_host_unsupported_and_limit_categories() {
     for (limits, source, expected) in [
         (Limits::default(), "throw new TypeError('worker')", "host"),
-        (Limits::default(), "typeof $262.IsHTMLDDA", "unsupported"),
+        (
+            Limits::default(),
+            "typeof $262.AbstractModuleSource",
+            "unsupported",
+        ),
         (
             Limits {
                 max_steps: Some(2000),

@@ -59,7 +59,7 @@ impl Realm {
                 ],
                 span,
             )?;
-            if result.to_boolean() {
+            if self.to_boolean(&result) {
                 // Return the value read before the predicate, even if it has
                 // since replaced or deleted the source property.
                 return Ok(if return_index {

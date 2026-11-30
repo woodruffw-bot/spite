@@ -222,9 +222,8 @@ impl Realm {
             let options =
                 self.uint8_base64_options(arguments.next().unwrap_or(Value::Undefined), span)?;
             let alphabet = self.uint8_base64_alphabet(&options, span)?;
-            let omit_padding = self
-                .get_property(&options, &JsString::from("omitPadding"), span)?
-                .to_boolean();
+            let omit_padding = self.get_property(&options, &JsString::from("omitPadding"), span)?;
+            let omit_padding = self.to_boolean(&omit_padding);
             let layout = self.uint8_layout(&object, span)?;
             return self.uint8_base64_encode(&layout, alphabet, omit_padding, span);
         }

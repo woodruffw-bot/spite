@@ -437,14 +437,14 @@ impl Realm {
         // convert the offset, then convert setter values before live bounds.
         let index = self.data_view_index(byte_offset, span)?;
         let (value, little_endian) = match member {
-            Member::Get(_) => (Value::Undefined, value_or_endian.to_boolean()),
+            Member::Get(_) => (Value::Undefined, self.to_boolean(&value_or_endian)),
             Member::Set(_) => {
                 let value = if element.is_bigint() {
                     Value::BigInt(self.bigint(value_or_endian, span)?)
                 } else {
                     Value::Number(self.number(value_or_endian, span)?)
                 };
-                (value, little_endian.to_boolean())
+                (value, self.to_boolean(&little_endian))
             }
             _ => unreachable!("getters returned above"),
         };

@@ -98,6 +98,8 @@ pub(crate) enum Builtin {
     RequestGc,
     Test262Agent(test262_host::agent::Method),
     UnavailableHost(&'static str),
+    #[cfg(feature = "annex_b")]
+    Test262HtmlDda,
     DisposableStack(crate::object::DisposableStackKind),
     DisposableStackMember(crate::object::DisposableStackKind, disposable_stack::Member),
     GlobalMetadataConstructor(global_metadata::Constructor),
@@ -438,6 +440,8 @@ impl Builtin {
             Self::RequestGc => "gc",
             Self::Test262Agent(method) => method.name(),
             Self::UnavailableHost(name) => name,
+            #[cfg(feature = "annex_b")]
+            Self::Test262HtmlDda => "IsHTMLDDA",
             Self::GlobalMetadataConstructor(constructor) => constructor.name(),
             Self::GlobalMetadataMember(member) => member.name(),
             Self::Function => "Function",
@@ -758,6 +762,8 @@ impl Builtin {
             Self::RequestGc => 0.0,
             Self::Test262Agent(method) => method.length(),
             Self::UnavailableHost(_) => 0.0,
+            #[cfg(feature = "annex_b")]
+            Self::Test262HtmlDda => 0.0,
             Self::GlobalMetadataConstructor(constructor) => constructor.length(),
             Self::GlobalMetadataMember(member) => member.length(),
             #[cfg(feature = "annex_b")]

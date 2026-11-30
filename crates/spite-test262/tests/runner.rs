@@ -451,13 +451,9 @@ fn harness_runs_in_order_in_the_same_realm_but_its_errors_are_setup_failures() {
 fn unsupported_host_helpers_never_appear_missing_or_undefined() {
     for body in [
         "$DONE",
-        "Reflect.get($262,'IsHTMLDDA')",
         "typeof $DONE",
-        "typeof $262.createRealm().IsHTMLDDA",
         "$262.AbstractModuleSource",
         "typeof $262.AbstractModuleSource",
-        "typeof $262.IsHTMLDDA",
-        "$262.IsHTMLDDA",
         "delete $DONE",
         "$DONE = 1",
         "var $DONE",
@@ -586,7 +582,7 @@ fn suspending_agent_flags_run_real_waits_and_preserve_negative_accounting() {
     }
     let cases = run(
         "flags: [CanBlockIsTrue]\nnegative:\n  phase: runtime\n  type: TypeError",
-        "try{$262.createRealm().IsHTMLDDA}catch(e){throw new TypeError()}finally{throw new TypeError()}",
+        "try{$262.createRealm().AbstractModuleSource}catch(e){throw new TypeError()}finally{throw new TypeError()}",
     );
     assert!(
         cases

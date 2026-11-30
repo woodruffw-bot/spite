@@ -116,7 +116,7 @@ impl Realm {
                 Value::Number(value) => Value::Number(-value),
                 _ => unreachable!("ToNumeric returns a numeric value"),
             },
-            UnaryOp::Not => Value::Boolean(!value.to_boolean()),
+            UnaryOp::Not => Value::Boolean(!self.to_boolean(&value)),
             UnaryOp::BitNot => match self.numeric(value, span)? {
                 Value::BigInt(value) => {
                     Value::BigInt(self.integer_work(span, |budget| value.bitnot(budget))?)
@@ -125,7 +125,9 @@ impl Realm {
                 _ => unreachable!("ToNumeric returns a numeric value"),
             },
             UnaryOp::Void => Value::Undefined,
-            UnaryOp::Typeof => Value::String(JsString::from(if self.is_callable(&value, span)? {
+            UnaryOp::Typeof => Value::String(JsString::from(if self.emulates_undefined(&value) {
+                "undefined"
+            } else if self.is_callable(&value, span)? {
                 "function"
             } else {
                 value.type_name()

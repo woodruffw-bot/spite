@@ -63,8 +63,8 @@ impl Realm {
         };
         if let (Some(op), Some(left)) = (op, left.as_ref()) {
             let short = match op {
-                BinaryOp::And => !left.to_boolean(),
-                BinaryOp::Or => left.to_boolean(),
+                BinaryOp::And => !self.to_boolean(left),
+                BinaryOp::Or => self.to_boolean(left),
                 BinaryOp::Nullish => !matches!(left, Value::Null | Value::Undefined),
                 _ => false,
             };

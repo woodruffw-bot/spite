@@ -135,7 +135,7 @@ impl Realm {
         match cursor.phase {
             AsyncForPhase::Initialize => Ok(Step::Complete(Completion::normal(None))),
             AsyncForPhase::Test => {
-                if value.to_boolean() {
+                if self.to_boolean(&value) {
                     let span = active_statement(&data.body, Some(&cursor.location)).span;
                     data.next = Some(child_location(
                         &cursor.location,

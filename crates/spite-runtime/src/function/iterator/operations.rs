@@ -186,7 +186,7 @@ impl Realm {
             ));
         };
         let done = self.get_property(&result, &JsString::from("done"), span)?;
-        if done.to_boolean() {
+        if self.to_boolean(&done) {
             return Ok(None);
         }
         Ok(Some(result))

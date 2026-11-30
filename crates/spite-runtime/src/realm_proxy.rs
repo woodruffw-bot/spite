@@ -964,10 +964,12 @@ impl Realm {
             ObjectContinuation::DescriptorGet(mut walk) => {
                 let result = value(reply);
                 match walk.field {
-                    DescriptorField::Enumerable => walk.enumerable = Some(result.to_boolean()),
-                    DescriptorField::Configurable => walk.configurable = Some(result.to_boolean()),
+                    DescriptorField::Enumerable => walk.enumerable = Some(self.to_boolean(&result)),
+                    DescriptorField::Configurable => {
+                        walk.configurable = Some(self.to_boolean(&result));
+                    }
                     DescriptorField::Value => walk.value = Some(result),
-                    DescriptorField::Writable => walk.writable = Some(result.to_boolean()),
+                    DescriptorField::Writable => walk.writable = Some(self.to_boolean(&result)),
                     DescriptorField::Get | DescriptorField::Set => {
                         let accessor = match result {
                             Value::Undefined => None,
@@ -1127,7 +1129,7 @@ impl Realm {
                 )
             }
             ObjectOperation::SetPrototypeOf(proto) => {
-                if !result.to_boolean() {
+                if !self.to_boolean(&result) {
                     return Ok(ObjectStep::Reply(ObjectReply::Boolean(false)));
                 }
                 (
@@ -1136,11 +1138,11 @@ impl Realm {
                 )
             }
             ObjectOperation::IsExtensible => (
-                ProxyInvariant::IsExtensibleResult(result.to_boolean()),
+                ProxyInvariant::IsExtensibleResult(self.to_boolean(&result)),
                 internal(target, ObjectOperation::IsExtensible),
             ),
             ObjectOperation::PreventExtensions => {
-                if !result.to_boolean() {
+                if !self.to_boolean(&result) {
                     return Ok(ObjectStep::Reply(ObjectReply::Boolean(false)));
                 }
                 (
@@ -1165,7 +1167,7 @@ impl Realm {
                 )
             }
             ObjectOperation::DefineOwnProperty(key, descriptor) => {
-                if !result.to_boolean() {
+                if !self.to_boolean(&result) {
                     return Ok(ObjectStep::Reply(ObjectReply::Boolean(false)));
                 }
                 (
@@ -1174,7 +1176,7 @@ impl Realm {
                 )
             }
             ObjectOperation::HasProperty(key) => {
-                if result.to_boolean() {
+                if self.to_boolean(&result) {
                     return Ok(ObjectStep::Reply(ObjectReply::Boolean(true)));
                 }
                 (
@@ -1187,7 +1189,7 @@ impl Realm {
                 internal(target, ObjectOperation::GetOwnProperty(key)),
             ),
             ObjectOperation::Set(key, assigned, _) => {
-                if !result.to_boolean() {
+                if !self.to_boolean(&result) {
                     return Ok(ObjectStep::Reply(ObjectReply::Boolean(false)));
                 }
                 (
@@ -1196,7 +1198,7 @@ impl Realm {
                 )
             }
             ObjectOperation::Delete(key) => {
-                if !result.to_boolean() {
+                if !self.to_boolean(&result) {
                     return Ok(ObjectStep::Reply(ObjectReply::Boolean(false)));
                 }
                 (
