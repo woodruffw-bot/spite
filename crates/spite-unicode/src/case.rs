@@ -1,7 +1,7 @@
 //! Full default case mappings from the versioned Unicode Character Database.
 
 use crate::case_data::{CASE_IGNORABLE, CASED, LOWERCASE, UPPERCASE};
-use crate::unicode::contains;
+use crate::unicode;
 
 /// Returns the full, context-independent Unicode default case mapping as UTF-16.
 ///
@@ -20,7 +20,7 @@ pub fn is_unicode_cased(point: char) -> bool {
     if point.is_ascii() {
         point.is_ascii_alphabetic()
     } else {
-        contains(CASED, point as u32)
+        unicode::contains(CASED, point as u32)
     }
 }
 
@@ -32,6 +32,6 @@ pub fn is_unicode_case_ignorable(point: char) -> bool {
         // The five ASCII Case_Ignorable points in the pinned Unicode data.
         matches!(point, '\u{27}' | '.' | ':' | '^' | '`')
     } else {
-        contains(CASE_IGNORABLE, point as u32)
+        unicode::contains(CASE_IGNORABLE, point as u32)
     }
 }

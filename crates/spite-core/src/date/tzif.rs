@@ -1,7 +1,7 @@
 //! Checked TZif offset histories, preserving explicit and recurring transitions.
 
-use super::local::resolve_local;
-use super::posix::parse_with_syntax;
+use super::local;
+use super::posix;
 use super::{LocalTimeZoneError, RecurringTimeZone, RecurringTimeZoneError};
 
 /// An owned UTC offset history loaded from TZif bytes.
@@ -148,7 +148,7 @@ impl TzifTimeZone {
             if text.is_empty() {
                 None
             } else {
-                let rules = parse_with_syntax(text, header.version >= b'3')
+                let rules = posix::parse_with_syntax(text, header.version >= b'3')
                     .ok_or(TzifTimeZoneError::InvalidData)?;
                 let recurring =
                     RecurringTimeZone::from_posix(rules).map_err(|error| match error {
@@ -231,7 +231,7 @@ impl TzifTimeZone {
     /// overlapping local intervals from closely spaced historical transitions.
     /// Lookup allocates nothing; final TimeClip remains the caller's operation.
     pub fn resolve_local(&self, local: i128) -> Result<i128, LocalTimeZoneError> {
-        resolve_local(
+        local::resolve_local(
             local,
             self.possible_offsets(),
             |utc| self.offset_at(utc),

@@ -1,6 +1,6 @@
 //! Exact UnicodePropertyValueExpression grammar and property-name early errors.
 
-use super::{Failure, Pattern, property_data, syntax};
+use super::{Failure, Pattern, property_data};
 
 impl Pattern {
     pub(super) fn property_escape(&mut self, negated: bool) -> Result<bool, Failure> {
@@ -9,24 +9,32 @@ impl Pattern {
         // https://262.ecma-international.org/17.0/#sec-patterns
         // https://262.ecma-international.org/17.0/#sec-patterns-static-semantics-early-errors
         if !self.eat(b'{') {
-            return Err(syntax(
+            return Err(super::syntax(
                 "regular expression Unicode property requires braces",
             ));
         }
         let name = self.property_word()?;
         if self.eat(b'=') {
             if name.bytes().any(|byte| byte.is_ascii_digit()) {
-                return Err(syntax("invalid regular expression Unicode property name"));
+                return Err(super::syntax(
+                    "invalid regular expression Unicode property name",
+                ));
             }
             let value = self.property_word()?;
             self.property_close()?;
             let values = match name.as_str() {
                 "General_Category" | "gc" => property_data::GENERAL_CATEGORY,
                 "Script" | "sc" | "Script_Extensions" | "scx" => property_data::SCRIPT,
-                _ => return Err(syntax("unknown regular expression Unicode property name")),
+                _ => {
+                    return Err(super::syntax(
+                        "unknown regular expression Unicode property name",
+                    ));
+                }
             };
             if values.binary_search(&value.as_str()).is_err() {
-                return Err(syntax("unknown regular expression Unicode property value"));
+                return Err(super::syntax(
+                    "unknown regular expression Unicode property value",
+                ));
             }
             return Ok(false);
         }
@@ -40,7 +48,7 @@ impl Pattern {
         }
         if self.mode.sets && property_data::STRINGS.binary_search(&name.as_str()).is_ok() {
             if negated {
-                return Err(syntax(
+                return Err(super::syntax(
                     "regular expression string property cannot be negated",
                 ));
             }
@@ -48,7 +56,7 @@ impl Pattern {
             // when some of their members happen to be individual characters.
             return Ok(true);
         }
-        Err(syntax("unknown regular expression Unicode property"))
+        Err(super::syntax("unknown regular expression Unicode property"))
     }
 
     fn property_word(&mut self) -> Result<String, Failure> {
@@ -62,7 +70,7 @@ impl Pattern {
             self.pos += 1;
         }
         if word.is_empty() {
-            return Err(syntax(
+            return Err(super::syntax(
                 "expected regular expression Unicode property identifier",
             ));
         }
@@ -71,7 +79,7 @@ impl Pattern {
 
     fn property_close(&mut self) -> Result<(), Failure> {
         if !self.eat(b'}') {
-            return Err(syntax(
+            return Err(super::syntax(
                 "invalid regular expression Unicode property expression",
             ));
         }

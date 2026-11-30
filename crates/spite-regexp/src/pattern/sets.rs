@@ -1,6 +1,6 @@
 //! UnicodeSetsMode class grammar with iterative nesting and string containment.
 
-use super::{Failure, Pattern, syntax};
+use super::{Failure, Pattern};
 
 enum Operand {
     Character(u32),
@@ -71,16 +71,18 @@ impl Pattern {
         let mut parents = Vec::new();
         loop {
             if self.peek().is_none() {
-                return Err(syntax("unterminated regular expression Unicode class"));
+                return Err(super::syntax(
+                    "unterminated regular expression Unicode class",
+                ));
             }
             if self.eat(b']') {
                 if current.need_operand && current.mode != SetMode::Empty {
-                    return Err(syntax(
+                    return Err(super::syntax(
                         "regular expression Unicode class operator requires an operand",
                     ));
                 }
                 if current.invert && current.may_contain_strings {
-                    return Err(syntax(
+                    return Err(super::syntax(
                         "negated regular expression class may contain strings",
                     ));
                 }
@@ -106,7 +108,7 @@ impl Pattern {
             let operator = if self.points[self.pos..].starts_with(&[0x26, 0x26]) {
                 // ClassIntersection explicitly excludes a third unescaped '&'.
                 if self.points.get(self.pos + 2) == Some(&0x26) {
-                    return Err(syntax(
+                    return Err(super::syntax(
                         "invalid regular expression Unicode class intersection",
                     ));
                 }
@@ -120,7 +122,7 @@ impl Pattern {
                 if current.last_range
                     || (current.mode != SetMode::Single && current.mode != operator)
                 {
-                    return Err(syntax(
+                    return Err(super::syntax(
                         "regular expression Unicode class cannot mix unions, ranges and set operators",
                     ));
                 }
@@ -131,28 +133,30 @@ impl Pattern {
             }
             if self.eat(b'-') {
                 let Some(left) = current.last_character else {
-                    return Err(syntax(
+                    return Err(super::syntax(
                         "regular expression Unicode class range requires character endpoints",
                     ));
                 };
                 if matches!(current.mode, SetMode::Intersection | SetMode::Subtraction) {
-                    return Err(syntax(
+                    return Err(super::syntax(
                         "regular expression Unicode class cannot mix unions, ranges and set operators",
                     ));
                 }
                 // A NestedClass is an operand, never a ClassSetCharacter.
                 if self.peek() == Some(0x5b) {
-                    return Err(syntax(
+                    return Err(super::syntax(
                         "regular expression Unicode class range requires character endpoints",
                     ));
                 }
                 let Operand::Character(right) = self.set_operand()? else {
-                    return Err(syntax(
+                    return Err(super::syntax(
                         "regular expression Unicode class range requires character endpoints",
                     ));
                 };
                 if left > right {
-                    return Err(syntax("regular expression Unicode class range is reversed"));
+                    return Err(super::syntax(
+                        "regular expression Unicode class range is reversed",
+                    ));
                 }
                 current.last_character = None;
                 current.last_range = true;
@@ -162,7 +166,7 @@ impl Pattern {
                 SetMode::Single => current.mode = SetMode::Union,
                 SetMode::Union => {}
                 _ => {
-                    return Err(syntax(
+                    return Err(super::syntax(
                         "regular expression Unicode class cannot mix unions, ranges and set operators",
                     ));
                 }
@@ -205,7 +209,7 @@ impl Pattern {
 
     fn class_string_disjunction(&mut self) -> Result<bool, Failure> {
         if !self.eat(b'{') {
-            return Err(syntax(
+            return Err(super::syntax(
                 "regular expression class string disjunction requires braces",
             ));
         }
@@ -216,7 +220,7 @@ impl Pattern {
         loop {
             match self.peek() {
                 None => {
-                    return Err(syntax(
+                    return Err(super::syntax(
                         "unterminated regular expression class string disjunction",
                     ));
                 }
@@ -241,7 +245,7 @@ impl Pattern {
 
     fn class_set_character(&mut self) -> Result<u32, Failure> {
         let Some(point) = self.peek() else {
-            return Err(syntax(
+            return Err(super::syntax(
                 "expected regular expression Unicode class character",
             ));
         };
@@ -249,7 +253,7 @@ impl Pattern {
         if point == 0x5c {
             // \
             let Some(escape) = self.peek() else {
-                return Err(syntax(
+                return Err(super::syntax(
                     "unterminated regular expression Unicode class escape",
                 ));
             };
@@ -269,7 +273,7 @@ impl Pattern {
             return self.character_escape(escape);
         }
         if b"()[]{}/-|".iter().any(|byte| u32::from(*byte) == point) {
-            return Err(syntax(
+            return Err(super::syntax(
                 "unescaped regular expression Unicode class syntax character",
             ));
         }
@@ -278,7 +282,7 @@ impl Pattern {
                 .iter()
                 .any(|byte| u32::from(*byte) == point)
         {
-            return Err(syntax(
+            return Err(super::syntax(
                 "reserved double punctuation in regular expression Unicode class",
             ));
         }

@@ -1,7 +1,6 @@
 //! RegExp.escape and EncodeForRegExpEscape (22.2.5.1, edition 17).
 
 use spite_core::JsString;
-use spite_unicode::{is_line_terminator, is_whitespace};
 
 /// Streams the UTF-16 result of RegExp.escape for a String argument.
 ///
@@ -42,7 +41,8 @@ fn encode(cp: u32, leading: bool) -> ([u16; 6], usize) {
     // Syntax characters and ControlEscape values take precedence over this
     // branch. In particular, NUL stays literal rather than becoming \\0.
     let punctuator = cp <= 0x7f && b",-=<>#&!%:;@~'`\"".contains(&(cp as u8));
-    let space = char::from_u32(cp).is_some_and(|c| is_whitespace(c) || is_line_terminator(c));
+    let space = char::from_u32(cp)
+        .is_some_and(|c| spite_unicode::is_whitespace(c) || spite_unicode::is_line_terminator(c));
     if punctuator || space || (0xd800..=0xdfff).contains(&cp) {
         return hex_escape(cp as u16, if cp <= 0xff { 2 } else { 4 });
     }

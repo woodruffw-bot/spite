@@ -1,6 +1,6 @@
 //! Exact Gregorian transition calendars for recurring political time-zone rules.
 
-use super::{MS_PER_DAY, day_from_year, month_lengths};
+use super::MS_PER_DAY;
 
 /// A recurring transition date in the POSIX rule notation used by TZif files.
 ///
@@ -77,14 +77,14 @@ impl TransitionRule {
             TransitionClock::Standard => standard_offset,
             TransitionClock::Utc => 0,
         };
-        let day = i128::from(day_from_year(year)) + i128::from(self.day.day_of_year(year)?);
+        let day = i128::from(super::day_from_year(year)) + i128::from(self.day.day_of_year(year)?);
         Some(day * i128::from(MS_PER_DAY) + (i128::from(self.seconds) - i128::from(offset)) * 1000)
     }
 }
 
 impl TransitionDay {
     fn day_of_year(self, year: i32) -> Option<u16> {
-        let lengths = month_lengths(year);
+        let lengths = super::month_lengths(year);
         match self {
             Self::JulianWithoutLeap(day) => {
                 if !(1..=365).contains(&day) {
@@ -103,7 +103,8 @@ impl TransitionDay {
                 }
                 let month_index = usize::from(month - 1);
                 let first_day: u16 = lengths[..month_index].iter().map(|&n| u16::from(n)).sum();
-                let first_weekday = (day_from_year(year) + i64::from(first_day) + 4).rem_euclid(7);
+                let first_weekday =
+                    (super::day_from_year(year) + i64::from(first_day) + 4).rem_euclid(7);
                 let first_match = (i64::from(weekday) - first_weekday).rem_euclid(7) as u16;
                 let mut day = first_match + 7 * u16::from(week - 1);
                 if day >= u16::from(lengths[month_index]) {

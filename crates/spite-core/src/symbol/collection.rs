@@ -1,7 +1,7 @@
 //! Workspace collector support; never an embedding rooting requirement.
 
 use super::{JsSymbol, WeakJsSymbol};
-use std::hint::spin_loop;
+use std::hint;
 use std::marker::PhantomData;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -33,7 +33,7 @@ pub(super) fn lock() -> GateGuard {
         // Only finite, prepared scans run under this gate. Contended callers
         // can spend CPU spinning; this is the initial correctness tradeoff.
         while UPGRADE_GATE.load(Ordering::Relaxed) {
-            spin_loop();
+            hint::spin_loop();
         }
     }
 }

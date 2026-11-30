@@ -1,6 +1,6 @@
 //! Local Date strings and exact parsing of our own whole-second output.
 
-use super::utc_string::{MONTHS, WEEKDAYS, ascii, name};
+use super::utc_string::{self, MONTHS, WEEKDAYS};
 use super::{DateTimeString, DateTimeZone, MAX_TIME_VALUE, UtcDateTime};
 use crate::JsString;
 use std::fmt::Write;
@@ -113,8 +113,8 @@ pub fn parse_local_date_string(source: &JsString) -> Option<i64> {
     {
         return None;
     }
-    let weekday = name(&units[..3], &WEEKDAYS)?;
-    let month = name(&units[4..7], &MONTHS)?;
+    let weekday = utc_string::name(&units[..3], &WEEKDAYS)?;
+    let month = utc_string::name(&units[4..7], &MONTHS)?;
     let day = decimal(&units[8..10])? as u8;
     let end = 11
         + units[11..]
@@ -137,7 +137,7 @@ pub fn parse_local_date_string(source: &JsString) -> Option<i64> {
         || time[0] != u16::from(b' ')
         || time[3] != u16::from(b':')
         || time[6] != u16::from(b':')
-        || !ascii(&time[9..13], " GMT")
+        || !utc_string::ascii(&time[9..13], " GMT")
     {
         return None;
     }
@@ -152,7 +152,7 @@ pub fn parse_local_date_string(source: &JsString) -> Option<i64> {
     } else {
         let suffix = &time[18..];
         if suffix.len() < 15
-            || !ascii(&suffix[..5], " (UTC")
+            || !utc_string::ascii(&suffix[..5], " (UTC")
             || suffix.last() != Some(&u16::from(b')'))
         {
             return None;

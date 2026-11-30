@@ -1,7 +1,7 @@
 //! RegExp character Canonicalize (22.2.2.7.3), using pinned Unicode data.
 
+use crate::case;
 use crate::case_data::SIMPLE_CASE_FOLD;
-use crate::unicode_case_mapping;
 
 /// Returns the character used for RegExp comparisons under the supplied flags.
 ///
@@ -18,7 +18,8 @@ pub fn regexp_canonicalize_character(point: u32, ignore_case: bool, unicode_mode
             .binary_search_by_key(&point, |&(source, _)| source)
             .map_or(point, |index| SIMPLE_CASE_FOLD[index].1);
     }
-    let Some(mapped) = char::from_u32(point).and_then(|point| unicode_case_mapping(point, true))
+    let Some(mapped) =
+        char::from_u32(point).and_then(|point| case::unicode_case_mapping(point, true))
     else {
         return point;
     };

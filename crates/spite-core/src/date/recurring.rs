@@ -1,7 +1,7 @@
 //! Gregorian offset cycles for recurring TZif political time-zone rules.
 
-use super::local::resolve_local;
-use super::{LocalTimeZoneError, MS_PER_DAY, PosixTimeZone, day_from_year};
+use super::local;
+use super::{LocalTimeZoneError, MS_PER_DAY, PosixTimeZone};
 
 // Gregorian dates and weekdays repeat exactly after 400 years (146097 days).
 const CYCLE_MILLISECONDS: i64 = 146_097 * MS_PER_DAY;
@@ -79,7 +79,8 @@ impl RecurringTimeZone {
                 .epoch_milliseconds(year, daylight.offset, zone.standard_offset)
                 .ok_or(RecurringTimeZoneError::InvalidRule)?;
             let year_length =
-                i128::from(day_from_year(year + 1) - day_from_year(year)) * i128::from(MS_PER_DAY);
+                i128::from(super::day_from_year(year + 1) - super::day_from_year(year))
+                    * i128::from(MS_PER_DAY);
             // Reversed dates describe southern seasons. For ordered dates,
             // omit zero-length or whole-year daylight intervals as in tzcode's
             // recurring-rule expansion. If the whole cycle has no transitions,
@@ -145,7 +146,7 @@ impl RecurringTimeZone {
     /// at the latest epoch of the last valid local time before the gap. Native
     /// arithmetic remains exact and allocation-free; TimeClip is separate.
     pub fn resolve_local(&self, local: i128) -> Result<i128, LocalTimeZoneError> {
-        resolve_local(
+        local::resolve_local(
             local,
             self.offsets.into_iter(),
             |utc| self.offset_at(utc),
