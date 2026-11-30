@@ -1,14 +1,13 @@
 //! Boundary assertions outside complete single Unicode atom captures.
 use crate::common::assert_true;
-use crate::common::regexp_matches::last_index_cases;
+use crate::common::regexp_matches::indexed_exec_matrix;
 use spite_core::JsString;
 use spite_runtime::{Error, Limits, Realm, Value};
 use std::fmt::Write;
 
 #[test]
 fn unicode_atom_outer_assertion_results_snapshot() {
-    let mut rows = String::new();
-    for body in [
+    let patterns = [
         r"^(?<x>.)$",
         r"^((?:\w))$",
         r"^([😀])$",
@@ -18,45 +17,10 @@ fn unicode_atom_outer_assertion_results_snapshot() {
         r"^(?<x>[\p{ASCII}])",
         r"^((\u{10400}))$",
         r"^(\$)$",
-    ] {
-        let pattern = JsString::from(body);
-        for flags in ["dug", "diumg", "dvy", "divmy"] {
-            for input in ["A\nſ\nK\n😀\n$", "😀", "\u{10428}", ""] {
-                let input = JsString::from(input);
-                for start in last_index_cases(input.len()) {
-                    let script = format!(
-                        r#"
-                            let r = new RegExp({pattern:?}, '{flags}');
-                            r.lastIndex = {start};
-                            let m = r.exec({input:?});
-                            JSON.stringify(m === null ? {{
-                                match: null,
-                                lastIndex: r.lastIndex
-                            }} : {{
-                                matches: [...m],
-                                index: m.index,
-                                input: m.input,
-                                groups: m.groups,
-                                indices: m.indices,
-                                indexGroups: m.indices.groups,
-                                lastIndex: r.lastIndex,
-                                source: r.source
-                            }})
-                        "#
-                    );
-                    let Value::String(result) = Realm::default().eval(&script).unwrap() else {
-                        panic!("{script}")
-                    };
-                    writeln!(
-                        rows,
-                        "{pattern:?} flags={flags:?} input={input:?} lastIndex={start} => {result}",
-                        result = result.to_utf8().expect("JSON output must be valid UTF-8"),
-                    )
-                    .unwrap();
-                }
-            }
-        }
-    }
+    ];
+    let flags = ["dug", "diumg", "dvy", "divmy"];
+    let inputs = ["A\nſ\nK\n😀\n$", "😀", "\u{10428}", ""];
+    let rows = indexed_exec_matrix(patterns, &flags, inputs);
     insta::assert_snapshot!(rows);
 }
 

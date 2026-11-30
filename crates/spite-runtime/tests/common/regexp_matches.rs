@@ -3,6 +3,60 @@
 //! The report keeps capture slots, UTF-16 ranges, named aliases, and group
 //! prototype checks visible as separate fields. Undefined slots use a sentinel.
 
+use super::eval_string;
+use spite_core::JsString;
+use spite_runtime::Realm;
+use std::fmt::Write;
+
+/// Records indexed exec results at each starting offset in a fresh Realm.
+///
+/// Every flag set must include `d`. Inputs may include unpaired UTF-16 surrogates.
+#[track_caller]
+pub fn indexed_exec_matrix(
+    patterns: impl IntoIterator<Item = impl AsRef<str>>,
+    flags: &[&str],
+    inputs: impl IntoIterator<Item = impl Into<JsString>>,
+) -> String {
+    let inputs: Vec<JsString> = inputs.into_iter().map(Into::into).collect();
+    let mut rows = String::new();
+    for pattern in patterns {
+        let pattern = JsString::from(pattern.as_ref());
+        for flags in flags {
+            for input in &inputs {
+                for start in last_index_cases(input.len()) {
+                    let source = format!(
+                        r#"
+                            let r = new RegExp({pattern:?}, '{flags}');
+                            r.lastIndex = {start};
+                            let m = r.exec({input:?});
+                            JSON.stringify(m === null ? {{
+                                match: null,
+                                lastIndex: r.lastIndex
+                            }} : {{
+                                matches: [...m],
+                                index: m.index,
+                                input: m.input,
+                                groups: m.groups,
+                                indices: m.indices,
+                                indexGroups: m.indices.groups,
+                                lastIndex: r.lastIndex,
+                                source: r.source
+                            }})
+                        "#
+                    );
+                    let result = eval_string(&mut Realm::default(), &source);
+                    writeln!(
+                        rows,
+                        "{pattern:?} flags={flags:?} input={input:?} lastIndex={start} => {result}"
+                    )
+                    .unwrap();
+                }
+            }
+        }
+    }
+    rows
+}
+
 /// Starting offsets for match-result matrices, including the UTF-16 end boundary.
 ///
 /// Short inputs can make the end or past-end offset coincide with 0, 1, or 2.

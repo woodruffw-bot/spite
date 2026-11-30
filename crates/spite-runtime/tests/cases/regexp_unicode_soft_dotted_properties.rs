@@ -1,15 +1,13 @@
 //! Soft_Dotted and its exact SD alias over complete Unicode characters.
 use spite_core::JsString;
 use spite_runtime::{Error, Limits, Realm, Value};
-use std::fmt::Write;
 
 use crate::common::assert_true;
-use crate::common::regexp_matches::last_index_cases;
+use crate::common::regexp_matches::indexed_exec_matrix;
 
 #[test]
 fn unicode_soft_dotted_property_results_snapshot() {
-    let mut rows = String::new();
-    for body in [
+    let patterns = [
         r"\p{Soft_Dotted}",
         r"\P{SD}",
         r"[^\p{SD}]",
@@ -17,50 +15,15 @@ fn unicode_soft_dotted_property_results_snapshot() {
         r"[\P{Soft_Dotted}K]",
         r"^(?<x>[\p{SD}K])$",
         r"(?<x>\P{Soft_Dotted})",
-    ] {
-        let pattern = JsString::from(body);
-        for flags in ["dug", "diug", "divg", "divmy"] {
-            for input in [
-                "😀\u{49}\u{4a}\u{68}\u{69}\u{6a}\u{6b}\u{12e}\u{12f}\u{130}\u{197}\u{248}\u{249}\u{24a}\u{267}\u{268}\u{269}\u{29c}\u{29d}\u{29e}\u{2b1}\u{2b2}\u{2b3}\u{37f}\u{3f2}\u{3f3}\u{3f4}\u{406}\u{408}\u{455}\u{456}\u{457}\u{458}\u{459}\u{1d61}\u{1d62}\u{1d63}\u{1d95}\u{1d96}\u{1d97}\u{1da3}\u{1da4}\u{1da5}\u{1da7}\u{1da8}\u{1da9}\u{1e2c}\u{1e2d}\u{1e2e}\u{1eca}\u{1ecb}\u{1ecc}\u{2070}\u{2071}\u{2072}\u{2147}\u{2148}\u{2149}\u{214a}\u{2c7b}\u{2c7c}\u{2c7d}\u{a7b2}\u{1d421}\u{1d422}\u{1d423}\u{1d424}\u{1d455}\u{1d456}\u{1d457}\u{1d458}\u{1d489}\u{1d48a}\u{1d48b}\u{1d48c}\u{1d4bd}\u{1d4be}\u{1d4bf}\u{1d4c0}\u{1d4f1}\u{1d4f2}\u{1d4f3}\u{1d4f4}\u{1d525}\u{1d526}\u{1d527}\u{1d528}\u{1d559}\u{1d55a}\u{1d55b}\u{1d55c}\u{1d58d}\u{1d58e}\u{1d58f}\u{1d590}\u{1d5c1}\u{1d5c2}\u{1d5c3}\u{1d5c4}\u{1d5f5}\u{1d5f6}\u{1d5f7}\u{1d5f8}\u{1d629}\u{1d62a}\u{1d62b}\u{1d62c}\u{1d65d}\u{1d65e}\u{1d65f}\u{1d660}\u{1d691}\u{1d692}\u{1d693}\u{1d694}\u{1df19}\u{1df1a}\u{1df1b}\u{1df72}\u{1dfd8}\u{1dfda}\u{1e04b}\u{1e04c}\u{1e04d}\u{1e04e}\u{1e067}\u{1e068}\u{1e069}\u{feff}ſK\n",
-                "X\r\n\u{69}\u{2028}\u{6a}\u{2029}",
-                "\u{ff10}\u{ff26}",
-                "",
-            ] {
-                let input = JsString::from(input);
-                for start in last_index_cases(input.len()) {
-                    let script = format!(
-                        r#"
-                            let r = new RegExp({pattern:?}, '{flags}');
-                            r.lastIndex = {start};
-                            let m = r.exec({input:?});
-                            JSON.stringify(m === null ? {{
-                                match: null,
-                                lastIndex: r.lastIndex
-                            }} : {{
-                                matches: [...m],
-                                index: m.index,
-                                input: m.input,
-                                groups: m.groups,
-                                indices: m.indices,
-                                indexGroups: m.indices.groups,
-                                lastIndex: r.lastIndex,
-                                source: r.source
-                            }})
-                        "#
-                    );
-                    let Value::String(result) = Realm::default().eval(&script).unwrap() else {
-                        panic!("{script}")
-                    };
-                    writeln!(
-                        rows,
-                        "{pattern:?} flags={flags:?} input={input:?} lastIndex={start} => {result}",
-                        result = result.to_utf8().expect("JSON output must be valid UTF-8"),
-                    )
-                    .unwrap();
-                }
-            }
-        }
-    }
+    ];
+    let flags = ["dug", "diug", "divg", "divmy"];
+    let inputs = [
+        "😀\u{49}\u{4a}\u{68}\u{69}\u{6a}\u{6b}\u{12e}\u{12f}\u{130}\u{197}\u{248}\u{249}\u{24a}\u{267}\u{268}\u{269}\u{29c}\u{29d}\u{29e}\u{2b1}\u{2b2}\u{2b3}\u{37f}\u{3f2}\u{3f3}\u{3f4}\u{406}\u{408}\u{455}\u{456}\u{457}\u{458}\u{459}\u{1d61}\u{1d62}\u{1d63}\u{1d95}\u{1d96}\u{1d97}\u{1da3}\u{1da4}\u{1da5}\u{1da7}\u{1da8}\u{1da9}\u{1e2c}\u{1e2d}\u{1e2e}\u{1eca}\u{1ecb}\u{1ecc}\u{2070}\u{2071}\u{2072}\u{2147}\u{2148}\u{2149}\u{214a}\u{2c7b}\u{2c7c}\u{2c7d}\u{a7b2}\u{1d421}\u{1d422}\u{1d423}\u{1d424}\u{1d455}\u{1d456}\u{1d457}\u{1d458}\u{1d489}\u{1d48a}\u{1d48b}\u{1d48c}\u{1d4bd}\u{1d4be}\u{1d4bf}\u{1d4c0}\u{1d4f1}\u{1d4f2}\u{1d4f3}\u{1d4f4}\u{1d525}\u{1d526}\u{1d527}\u{1d528}\u{1d559}\u{1d55a}\u{1d55b}\u{1d55c}\u{1d58d}\u{1d58e}\u{1d58f}\u{1d590}\u{1d5c1}\u{1d5c2}\u{1d5c3}\u{1d5c4}\u{1d5f5}\u{1d5f6}\u{1d5f7}\u{1d5f8}\u{1d629}\u{1d62a}\u{1d62b}\u{1d62c}\u{1d65d}\u{1d65e}\u{1d65f}\u{1d660}\u{1d691}\u{1d692}\u{1d693}\u{1d694}\u{1df19}\u{1df1a}\u{1df1b}\u{1df72}\u{1dfd8}\u{1dfda}\u{1e04b}\u{1e04c}\u{1e04d}\u{1e04e}\u{1e067}\u{1e068}\u{1e069}\u{feff}ſK\n",
+        "X\r\n\u{69}\u{2028}\u{6a}\u{2029}",
+        "\u{ff10}\u{ff26}",
+        "",
+    ];
+    let rows = indexed_exec_matrix(patterns, &flags, inputs);
     insta::assert_snapshot!(rows);
 }
 

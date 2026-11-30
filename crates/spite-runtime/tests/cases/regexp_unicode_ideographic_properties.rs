@@ -1,15 +1,13 @@
 //! Ideographic and its exact Ideo alias over complete Unicode characters.
 use spite_core::JsString;
 use spite_runtime::{Error, Limits, Realm, Value};
-use std::fmt::Write;
 
 use crate::common::assert_true;
-use crate::common::regexp_matches::last_index_cases;
+use crate::common::regexp_matches::indexed_exec_matrix;
 
 #[test]
 fn unicode_ideographic_property_results_snapshot() {
-    let mut rows = String::new();
-    for body in [
+    let patterns = [
         r"\p{Ideographic}",
         r"\P{Ideo}",
         r"[^\p{Ideo}]",
@@ -17,50 +15,15 @@ fn unicode_ideographic_property_results_snapshot() {
         r"[\P{Ideographic}K]",
         r"^(?<x>[\p{Ideo}K])$",
         r"(?<x>\P{Ideographic})",
-    ] {
-        let pattern = JsString::from(body);
-        for flags in ["dug", "diug", "divg", "divmy"] {
-            for input in [
-                "😀\u{3005}\u{3006}\u{3007}\u{3008}\u{3020}\u{3021}\u{3029}\u{302a}\u{3037}\u{3038}\u{303a}\u{303b}\u{33ff}\u{3400}\u{4dbf}\u{4dc0}\u{4dff}\u{4e00}\u{9fff}\u{a000}\u{f8ff}\u{f900}\u{fa6d}\u{fa6e}\u{fa6f}\u{fa70}\u{fad9}\u{fada}\u{16fe3}\u{16fe4}\u{16fe5}\u{16ff1}\u{16ff2}\u{16ff6}\u{16ff7}\u{16fff}\u{17000}\u{18cdb}\u{18cfe}\u{18cff}\u{18d21}\u{18d7f}\u{18d80}\u{18df2}\u{18df3}\u{18dff}\u{19192}\u{1919f}\u{191d3}\u{1b16f}\u{1b170}\u{1b2fb}\u{1b2fc}\u{1ffff}\u{20000}\u{2a6df}\u{2a6e0}\u{2a6ff}\u{2a700}\u{2b81f}\u{2b820}\u{2cead}\u{2ceae}\u{2ceaf}\u{2ceb0}\u{2ebe0}\u{2ebe1}\u{2ebef}\u{2ebf0}\u{2ee5d}\u{2ee5e}\u{2f7ff}\u{2f800}\u{2fa1d}\u{2fa1e}\u{2ffff}\u{30000}\u{3134a}\u{3134b}\u{3134f}\u{31350}\u{33479}\u{3347a}\u{3cfff}\u{3fc40}\u{feff}ſK\n",
-                "X\r\n\u{4e00}\u{2028}\u{4e09}\u{2029}",
-                "\u{ff10}\u{ff26}",
-                "",
-            ] {
-                let input = JsString::from(input);
-                for start in last_index_cases(input.len()) {
-                    let script = format!(
-                        r#"
-                            let r = new RegExp({pattern:?}, '{flags}');
-                            r.lastIndex = {start};
-                            let m = r.exec({input:?});
-                            JSON.stringify(m === null ? {{
-                                match: null,
-                                lastIndex: r.lastIndex
-                            }} : {{
-                                matches: [...m],
-                                index: m.index,
-                                input: m.input,
-                                groups: m.groups,
-                                indices: m.indices,
-                                indexGroups: m.indices.groups,
-                                lastIndex: r.lastIndex,
-                                source: r.source
-                            }})
-                        "#
-                    );
-                    let Value::String(result) = Realm::default().eval(&script).unwrap() else {
-                        panic!("{script}")
-                    };
-                    writeln!(
-                        rows,
-                        "{pattern:?} flags={flags:?} input={input:?} lastIndex={start} => {result}",
-                        result = result.to_utf8().expect("JSON output must be valid UTF-8"),
-                    )
-                    .unwrap();
-                }
-            }
-        }
-    }
+    ];
+    let flags = ["dug", "diug", "divg", "divmy"];
+    let inputs = [
+        "😀\u{3005}\u{3006}\u{3007}\u{3008}\u{3020}\u{3021}\u{3029}\u{302a}\u{3037}\u{3038}\u{303a}\u{303b}\u{33ff}\u{3400}\u{4dbf}\u{4dc0}\u{4dff}\u{4e00}\u{9fff}\u{a000}\u{f8ff}\u{f900}\u{fa6d}\u{fa6e}\u{fa6f}\u{fa70}\u{fad9}\u{fada}\u{16fe3}\u{16fe4}\u{16fe5}\u{16ff1}\u{16ff2}\u{16ff6}\u{16ff7}\u{16fff}\u{17000}\u{18cdb}\u{18cfe}\u{18cff}\u{18d21}\u{18d7f}\u{18d80}\u{18df2}\u{18df3}\u{18dff}\u{19192}\u{1919f}\u{191d3}\u{1b16f}\u{1b170}\u{1b2fb}\u{1b2fc}\u{1ffff}\u{20000}\u{2a6df}\u{2a6e0}\u{2a6ff}\u{2a700}\u{2b81f}\u{2b820}\u{2cead}\u{2ceae}\u{2ceaf}\u{2ceb0}\u{2ebe0}\u{2ebe1}\u{2ebef}\u{2ebf0}\u{2ee5d}\u{2ee5e}\u{2f7ff}\u{2f800}\u{2fa1d}\u{2fa1e}\u{2ffff}\u{30000}\u{3134a}\u{3134b}\u{3134f}\u{31350}\u{33479}\u{3347a}\u{3cfff}\u{3fc40}\u{feff}ſK\n",
+        "X\r\n\u{4e00}\u{2028}\u{4e09}\u{2029}",
+        "\u{ff10}\u{ff26}",
+        "",
+    ];
+    let rows = indexed_exec_matrix(patterns, &flags, inputs);
     insta::assert_snapshot!(rows);
 }
 

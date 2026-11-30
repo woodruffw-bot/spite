@@ -1,15 +1,12 @@
 //! Deprecated and its exact Dep alias over complete Unicode characters.
-use spite_core::JsString;
 use spite_runtime::{Error, Limits, Realm, Value};
-use std::fmt::Write;
 
 use crate::common::assert_true;
-use crate::common::regexp_matches::last_index_cases;
+use crate::common::regexp_matches::indexed_exec_matrix;
 
 #[test]
 fn unicode_deprecated_property_results_snapshot() {
-    let mut rows = String::new();
-    for body in [
+    let patterns = [
         r"\p{Deprecated}",
         r"\P{Dep}",
         r"[^\p{Dep}]",
@@ -17,50 +14,15 @@ fn unicode_deprecated_property_results_snapshot() {
         r"[\P{Deprecated}K]",
         r"^(?<x>[\p{Dep}K])$",
         r"(?<x>\P{Deprecated})",
-    ] {
-        let pattern = JsString::from(body);
-        for flags in ["dug", "diug", "divg", "divmy"] {
-            for input in [
-                "😀\u{148}\u{149}\u{14a}\u{672}\u{673}\u{674}\u{f76}\u{f77}\u{f78}\u{f79}\u{f7a}\u{17a2}\u{17a3}\u{17a4}\u{17a5}\u{17a3}\u{206a}\u{206f}\u{2070}\u{2328}\u{2329}\u{232a}\u{232b}\u{e0000}\u{e0001}\u{e0002}\u{feff}ſK\n",
-                "X\r\n\u{673}\u{2028}\u{17a3}\u{2029}",
-                "\u{ff10}\u{ff26}",
-                "",
-            ] {
-                let input = JsString::from(input);
-                for start in last_index_cases(input.len()) {
-                    let script = format!(
-                        r#"
-                            let r = new RegExp({pattern:?}, '{flags}');
-                            r.lastIndex = {start};
-                            let m = r.exec({input:?});
-                            JSON.stringify(m === null ? {{
-                                match: null,
-                                lastIndex: r.lastIndex
-                            }} : {{
-                                matches: [...m],
-                                index: m.index,
-                                input: m.input,
-                                groups: m.groups,
-                                indices: m.indices,
-                                indexGroups: m.indices.groups,
-                                lastIndex: r.lastIndex,
-                                source: r.source
-                            }})
-                        "#
-                    );
-                    let Value::String(result) = Realm::default().eval(&script).unwrap() else {
-                        panic!("{script}")
-                    };
-                    writeln!(
-                        rows,
-                        "{pattern:?} flags={flags:?} input={input:?} lastIndex={start} => {result}",
-                        result = result.to_utf8().expect("JSON output must be valid UTF-8"),
-                    )
-                    .unwrap();
-                }
-            }
-        }
-    }
+    ];
+    let flags = ["dug", "diug", "divg", "divmy"];
+    let inputs = [
+        "😀\u{148}\u{149}\u{14a}\u{672}\u{673}\u{674}\u{f76}\u{f77}\u{f78}\u{f79}\u{f7a}\u{17a2}\u{17a3}\u{17a4}\u{17a5}\u{17a3}\u{206a}\u{206f}\u{2070}\u{2328}\u{2329}\u{232a}\u{232b}\u{e0000}\u{e0001}\u{e0002}\u{feff}ſK\n",
+        "X\r\n\u{673}\u{2028}\u{17a3}\u{2029}",
+        "\u{ff10}\u{ff26}",
+        "",
+    ];
+    let rows = indexed_exec_matrix(patterns, &flags, inputs);
     insta::assert_snapshot!(rows);
 }
 

@@ -1,15 +1,12 @@
 //! Default_Ignorable_Code_Point and its exact DI alias over complete Unicode characters.
-use spite_core::JsString;
 use spite_runtime::{Error, Limits, Realm, Value};
-use std::fmt::Write;
 
 use crate::common::assert_true;
-use crate::common::regexp_matches::last_index_cases;
+use crate::common::regexp_matches::indexed_exec_matrix;
 
 #[test]
 fn unicode_default_ignorable_property_results_snapshot() {
-    let mut rows = String::new();
-    for body in [
+    let patterns = [
         r"\p{Default_Ignorable_Code_Point}",
         r"\P{DI}",
         r"[^\p{DI}]",
@@ -17,50 +14,15 @@ fn unicode_default_ignorable_property_results_snapshot() {
         r"[\P{Default_Ignorable_Code_Point}K]",
         r"^(?<x>[\p{DI}K])$",
         r"(?<x>\P{Default_Ignorable_Code_Point})",
-    ] {
-        let pattern = JsString::from(body);
-        for flags in ["dug", "diug", "divg", "divmy"] {
-            for input in [
-                "😀\u{ac}\u{ad}\u{ae}\u{34e}\u{34f}\u{350}\u{61b}\u{61c}\u{61d}\u{115e}\u{115f}\u{1160}\u{1161}\u{17b3}\u{17b4}\u{17b5}\u{17b6}\u{180a}\u{180b}\u{180f}\u{1810}\u{200a}\u{200b}\u{200f}\u{2010}\u{2029}\u{202a}\u{202e}\u{202f}\u{205f}\u{2060}\u{206f}\u{2070}\u{3163}\u{3164}\u{3165}\u{fdff}\u{fe00}\u{fe0f}\u{fe10}\u{fefe}\u{feff}\u{ff00}\u{ff9f}\u{ffa0}\u{ffa1}\u{ffef}\u{fff0}\u{fff8}\u{fff9}\u{1bc9f}\u{1bca0}\u{1bca3}\u{1bca4}\u{1d172}\u{1d173}\u{1d17a}\u{1d17b}\u{dffff}\u{e0000}\u{e0fff}\u{e1000}\u{feff}ſK\n",
-                "X\r\n\u{200c}\u{2028}\u{200d}\u{2029}",
-                "\u{ff10}\u{ff26}",
-                "",
-            ] {
-                let input = JsString::from(input);
-                for start in last_index_cases(input.len()) {
-                    let script = format!(
-                        r#"
-                            let r = new RegExp({pattern:?}, '{flags}');
-                            r.lastIndex = {start};
-                            let m = r.exec({input:?});
-                            JSON.stringify(m === null ? {{
-                                match: null,
-                                lastIndex: r.lastIndex
-                            }} : {{
-                                matches: [...m],
-                                index: m.index,
-                                input: m.input,
-                                groups: m.groups,
-                                indices: m.indices,
-                                indexGroups: m.indices.groups,
-                                lastIndex: r.lastIndex,
-                                source: r.source
-                            }})
-                        "#
-                    );
-                    let Value::String(result) = Realm::default().eval(&script).unwrap() else {
-                        panic!("{script}")
-                    };
-                    writeln!(
-                        rows,
-                        "{pattern:?} flags={flags:?} input={input:?} lastIndex={start} => {result}",
-                        result = result.to_utf8().expect("JSON output must be valid UTF-8"),
-                    )
-                    .unwrap();
-                }
-            }
-        }
-    }
+    ];
+    let flags = ["dug", "diug", "divg", "divmy"];
+    let inputs = [
+        "😀\u{ac}\u{ad}\u{ae}\u{34e}\u{34f}\u{350}\u{61b}\u{61c}\u{61d}\u{115e}\u{115f}\u{1160}\u{1161}\u{17b3}\u{17b4}\u{17b5}\u{17b6}\u{180a}\u{180b}\u{180f}\u{1810}\u{200a}\u{200b}\u{200f}\u{2010}\u{2029}\u{202a}\u{202e}\u{202f}\u{205f}\u{2060}\u{206f}\u{2070}\u{3163}\u{3164}\u{3165}\u{fdff}\u{fe00}\u{fe0f}\u{fe10}\u{fefe}\u{feff}\u{ff00}\u{ff9f}\u{ffa0}\u{ffa1}\u{ffef}\u{fff0}\u{fff8}\u{fff9}\u{1bc9f}\u{1bca0}\u{1bca3}\u{1bca4}\u{1d172}\u{1d173}\u{1d17a}\u{1d17b}\u{dffff}\u{e0000}\u{e0fff}\u{e1000}\u{feff}ſK\n",
+        "X\r\n\u{200c}\u{2028}\u{200d}\u{2029}",
+        "\u{ff10}\u{ff26}",
+        "",
+    ];
+    let rows = indexed_exec_matrix(patterns, &flags, inputs);
     insta::assert_snapshot!(rows);
 }
 

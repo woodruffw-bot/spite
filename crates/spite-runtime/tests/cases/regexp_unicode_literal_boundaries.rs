@@ -1,15 +1,12 @@
 //! Exact complete Unicode literal matching with outer boundary assertions.
-use spite_core::JsString;
 use spite_runtime::{Error, Limits, Realm, Value};
-use std::fmt::Write;
 
 use crate::common::assert_true;
-use crate::common::regexp_matches::last_index_cases;
+use crate::common::regexp_matches::indexed_exec_matrix;
 
 #[test]
 fn unicode_literal_boundary_results_snapshot() {
-    let mut rows = String::new();
-    for body in [
+    let patterns = [
         "^(A)(b)$",
         "((^A(b)$))",
         "(Ab$)",
@@ -18,51 +15,16 @@ fn unicode_literal_boundary_results_snapshot() {
         r"^(\$)(A)\$$",
         "^(())A(b)$",
         "^(?<x>A)(?<y>b)$",
-    ] {
-        let pattern = JsString::from(body);
-        for flags in ["dug", "dumg", "dvy", "dvmy"] {
-            for input in [
-                "Ab\naB\r\nAb\u{2028}AB\u{2029}",
-                "\u{10400}\u{10428}\n\u{10428}\u{10400}",
-                "$A$\n$a$",
-                "Ab\n",
-                "",
-            ] {
-                let input = JsString::from(input);
-                for start in last_index_cases(input.len()) {
-                    let script = format!(
-                        r#"
-                            let r = new RegExp({pattern:?}, '{flags}');
-                            r.lastIndex = {start};
-                            let m = r.exec({input:?});
-                            JSON.stringify(m === null ? {{
-                                match: null,
-                                lastIndex: r.lastIndex
-                            }} : {{
-                                matches: [...m],
-                                index: m.index,
-                                input: m.input,
-                                groups: m.groups,
-                                indices: m.indices,
-                                indexGroups: m.indices.groups,
-                                lastIndex: r.lastIndex,
-                                source: r.source
-                            }})
-                        "#
-                    );
-                    let Value::String(result) = Realm::default().eval(&script).unwrap() else {
-                        panic!("{script}")
-                    };
-                    writeln!(
-                        rows,
-                        "{pattern:?} flags={flags:?} input={input:?} lastIndex={start} => {result}",
-                        result = result.to_utf8().expect("JSON output must be valid UTF-8"),
-                    )
-                    .unwrap();
-                }
-            }
-        }
-    }
+    ];
+    let flags = ["dug", "dumg", "dvy", "dvmy"];
+    let inputs = [
+        "Ab\naB\r\nAb\u{2028}AB\u{2029}",
+        "\u{10400}\u{10428}\n\u{10428}\u{10400}",
+        "$A$\n$a$",
+        "Ab\n",
+        "",
+    ];
+    let rows = indexed_exec_matrix(patterns, &flags, inputs);
     insta::assert_snapshot!(rows);
 }
 

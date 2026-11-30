@@ -1,15 +1,12 @@
 //! Pattern_Syntax and its exact Pat_Syn alias over complete Unicode characters.
-use spite_core::JsString;
 use spite_runtime::{Error, Limits, Realm, Value};
-use std::fmt::Write;
 
 use crate::common::assert_true;
-use crate::common::regexp_matches::last_index_cases;
+use crate::common::regexp_matches::indexed_exec_matrix;
 
 #[test]
 fn unicode_pattern_syntax_property_results_snapshot() {
-    let mut rows = String::new();
-    for body in [
+    let patterns = [
         r"\p{Pattern_Syntax}",
         r"\P{Pat_Syn}",
         r"[^\p{Pat_Syn}]",
@@ -17,50 +14,15 @@ fn unicode_pattern_syntax_property_results_snapshot() {
         r"[\P{Pattern_Syntax}K]",
         r"^(?<x>[\p{Pat_Syn}K])$",
         r"(?<x>\P{Pattern_Syntax})",
-    ] {
-        let pattern = JsString::from(body);
-        for flags in ["dug", "diug", "divg", "divmy"] {
-            for input in [
-                "😀\u{21}\u{2f}\u{3a}\u{40}\u{5b}\u{5e}\u{60}\u{7b}\u{7e}\u{a1}\u{a7}\u{a9}\u{ab}\u{ac}\u{ae}\u{b0}\u{b1}\u{b6}\u{bb}\u{bf}\u{d7}\u{f7}\u{2010}\u{2027}\u{2030}\u{203e}\u{2041}\u{2053}\u{2055}\u{205e}\u{2190}\u{245f}\u{2500}\u{2775}\u{2794}\u{2bff}\u{2e00}\u{2e7f}\u{3001}\u{3003}\u{3008}\u{3020}\u{3030}\u{fd3e}\u{fd3f}\u{fe45}\u{fe46}\u{20}\u{30}\u{39}\u{41}\u{5a}\u{5f}\u{61}\u{7a}\u{7f}\u{a0}\u{a8}\u{aa}\u{ad}\u{af}\u{b2}\u{b5}\u{b7}\u{ba}\u{bc}\u{be}\u{c0}\u{d6}\u{d8}\u{f6}\u{f8}\u{200f}\u{2028}\u{202f}\u{203f}\u{2040}\u{2054}\u{205f}\u{218f}\u{2460}\u{24ff}\u{2776}\u{2793}\u{2c00}\u{2dff}\u{2e80}\u{3000}\u{3004}\u{3007}\u{3021}\u{302f}\u{3031}\u{fd3d}\u{fd40}\u{fe44}\u{fe47}\u{feff}ſK\n",
-                "X\r\n\u{21}\u{2028}\u{2337}\u{2029}",
-                "\u{ff10}\u{ff26}",
-                "",
-            ] {
-                let input = JsString::from(input);
-                for start in last_index_cases(input.len()) {
-                    let script = format!(
-                        r#"
-                            let r = new RegExp({pattern:?}, '{flags}');
-                            r.lastIndex = {start};
-                            let m = r.exec({input:?});
-                            JSON.stringify(m === null ? {{
-                                match: null,
-                                lastIndex: r.lastIndex
-                            }} : {{
-                                matches: [...m],
-                                index: m.index,
-                                input: m.input,
-                                groups: m.groups,
-                                indices: m.indices,
-                                indexGroups: m.indices.groups,
-                                lastIndex: r.lastIndex,
-                                source: r.source
-                            }})
-                        "#
-                    );
-                    let Value::String(result) = Realm::default().eval(&script).unwrap() else {
-                        panic!("{script}")
-                    };
-                    writeln!(
-                        rows,
-                        "{pattern:?} flags={flags:?} input={input:?} lastIndex={start} => {result}",
-                        result = result.to_utf8().expect("JSON output must be valid UTF-8"),
-                    )
-                    .unwrap();
-                }
-            }
-        }
-    }
+    ];
+    let flags = ["dug", "diug", "divg", "divmy"];
+    let inputs = [
+        "😀\u{21}\u{2f}\u{3a}\u{40}\u{5b}\u{5e}\u{60}\u{7b}\u{7e}\u{a1}\u{a7}\u{a9}\u{ab}\u{ac}\u{ae}\u{b0}\u{b1}\u{b6}\u{bb}\u{bf}\u{d7}\u{f7}\u{2010}\u{2027}\u{2030}\u{203e}\u{2041}\u{2053}\u{2055}\u{205e}\u{2190}\u{245f}\u{2500}\u{2775}\u{2794}\u{2bff}\u{2e00}\u{2e7f}\u{3001}\u{3003}\u{3008}\u{3020}\u{3030}\u{fd3e}\u{fd3f}\u{fe45}\u{fe46}\u{20}\u{30}\u{39}\u{41}\u{5a}\u{5f}\u{61}\u{7a}\u{7f}\u{a0}\u{a8}\u{aa}\u{ad}\u{af}\u{b2}\u{b5}\u{b7}\u{ba}\u{bc}\u{be}\u{c0}\u{d6}\u{d8}\u{f6}\u{f8}\u{200f}\u{2028}\u{202f}\u{203f}\u{2040}\u{2054}\u{205f}\u{218f}\u{2460}\u{24ff}\u{2776}\u{2793}\u{2c00}\u{2dff}\u{2e80}\u{3000}\u{3004}\u{3007}\u{3021}\u{302f}\u{3031}\u{fd3d}\u{fd40}\u{fe44}\u{fe47}\u{feff}ſK\n",
+        "X\r\n\u{21}\u{2028}\u{2337}\u{2029}",
+        "\u{ff10}\u{ff26}",
+        "",
+    ];
+    let rows = indexed_exec_matrix(patterns, &flags, inputs);
     insta::assert_snapshot!(rows);
 }
 

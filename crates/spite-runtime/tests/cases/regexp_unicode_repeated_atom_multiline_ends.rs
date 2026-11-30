@@ -4,12 +4,11 @@ use spite_runtime::{Error, Limits, Realm, Value};
 use std::fmt::Write;
 
 use crate::common::assert_true;
-use crate::common::regexp_matches::last_index_cases;
+use crate::common::regexp_matches::indexed_exec_matrix;
 
 #[test]
 fn unicode_repeated_atom_multiline_end_results_snapshot() {
-    let mut rows = String::new();
-    for atom in [
+    let atoms = [
         r"a+",
         r"a*?",
         r"a??",
@@ -28,50 +27,19 @@ fn unicode_repeated_atom_multiline_end_results_snapshot() {
         r"\D+?",
         r"\D{1,3}?",
         r"a{1,3}?",
-    ] {
-        for begin in [false, true] {
-            let pattern =
-                JsString::from(format!("{}(?<x>{atom}$)", if begin { "^" } else { "" }).as_str());
-            for flags in ["dumg", "diumg", "divmg", "divmy", "dsumg", "disvmy"] {
-                for input in [
-                    JsString::from("Aaaa\nAA"),
-                    JsString::from("A\r\n\u{200c}\u{200d}\u{ffff}\u{10ffff}"),
-                    JsString::from("😀??aaaſK"),
-                    JsString::from_code_units(vec![0x61, 0xd800, 0x61, 0xdc00]),
-                    JsString::from(""),
-                ] {
-                    for start in last_index_cases(input.len()) {
-                        let script = format!(
-                            r#"
-                                let r = new RegExp({pattern:?}, '{flags}');
-                                r.lastIndex = {start};
-                                let m = r.exec({input:?});
-                                JSON.stringify(m === null ? {{
-                                    match: null,
-                                    lastIndex: r.lastIndex
-                                }} : {{
-                                    matches: [...m],
-                                    index: m.index,
-                                    input: m.input,
-                                    groups: m.groups,
-                                    indices: m.indices,
-                                    indexGroups: m.indices.groups,
-                                    lastIndex: r.lastIndex,
-                                    source: r.source
-                                }})
-                            "#
-                        );
-                        let Value::String(result) = Realm::default().eval(&script).unwrap() else {
-                            panic!("{script}")
-                        };
-                        writeln!(rows,"{pattern:?} flags={flags:?} input={input:?} lastIndex={start} => {result}",
-result = result.to_utf8().expect("JSON output must be valid UTF-8"),
-).unwrap();
-                    }
-                }
-            }
-        }
-    }
+    ];
+    let patterns = atoms
+        .into_iter()
+        .flat_map(|atom| [format!("(?<x>{atom}$)"), format!("^(?<x>{atom}$)")]);
+    let flags = ["dumg", "diumg", "divmg", "divmy", "dsumg", "disvmy"];
+    let inputs = [
+        JsString::from("Aaaa\nAA"),
+        JsString::from("A\r\n\u{200c}\u{200d}\u{ffff}\u{10ffff}"),
+        JsString::from("😀??aaaſK"),
+        JsString::from_code_units(vec![0x61, 0xd800, 0x61, 0xdc00]),
+        JsString::from(""),
+    ];
+    let rows = indexed_exec_matrix(patterns, &flags, inputs);
     insta::assert_snapshot!(rows);
 }
 

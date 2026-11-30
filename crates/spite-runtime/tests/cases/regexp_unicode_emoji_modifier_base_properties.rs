@@ -1,17 +1,14 @@
 //! Emoji_Modifier_Base and its exact EBase alias over complete Unicode characters.
-use spite_core::JsString;
 use spite_runtime::{Error, Limits, Realm, Value};
-use std::fmt::Write;
 use std::ops::RangeInclusive;
 
-use crate::common::regexp_matches::last_index_cases;
+use crate::common::regexp_matches::indexed_exec_matrix;
 use crate::common::{assert_true, unicode_samples};
 
 #[test]
 fn unicode_emoji_modifier_base_property_results_snapshot() {
     let boundary_samples = unicode_samples::from_ranges(BOUNDARY_SAMPLES);
-    let mut rows = String::new();
-    for body in [
+    let patterns = [
         r"\p{Emoji_Modifier_Base}",
         r"\P{EBase}",
         r"[^\p{EBase}]",
@@ -19,50 +16,15 @@ fn unicode_emoji_modifier_base_property_results_snapshot() {
         r"[\P{Emoji_Modifier_Base}K]",
         r"^(?<x>[\p{EBase}K])$",
         r"(?<x>\P{Emoji_Modifier_Base})",
-    ] {
-        let pattern = JsString::from(body);
-        for flags in ["dug", "diug", "divg", "divmy"] {
-            for input in [
-                boundary_samples.as_str(),
-                "X\r\n\u{261d}\u{2028}\u{270a}\u{2029}",
-                "\u{ff10}\u{ff26}",
-                "",
-            ] {
-                let input = JsString::from(input);
-                for start in last_index_cases(input.len()) {
-                    let script = format!(
-                        r#"
-                            let r = new RegExp({pattern:?}, '{flags}');
-                            r.lastIndex = {start};
-                            let m = r.exec({input:?});
-                            JSON.stringify(m === null ? {{
-                                match: null,
-                                lastIndex: r.lastIndex
-                            }} : {{
-                                matches: [...m],
-                                index: m.index,
-                                input: m.input,
-                                groups: m.groups,
-                                indices: m.indices,
-                                indexGroups: m.indices.groups,
-                                lastIndex: r.lastIndex,
-                                source: r.source
-                            }})
-                        "#
-                    );
-                    let Value::String(result) = Realm::default().eval(&script).unwrap() else {
-                        panic!("{script}")
-                    };
-                    writeln!(
-                        rows,
-                        "{pattern:?} flags={flags:?} input={input:?} lastIndex={start} => {result}",
-                        result = result.to_utf8().expect("JSON output must be valid UTF-8"),
-                    )
-                    .unwrap();
-                }
-            }
-        }
-    }
+    ];
+    let flags = ["dug", "diug", "divg", "divmy"];
+    let inputs = [
+        boundary_samples.as_str(),
+        "X\r\n\u{261d}\u{2028}\u{270a}\u{2029}",
+        "\u{ff10}\u{ff26}",
+        "",
+    ];
+    let rows = indexed_exec_matrix(patterns, &flags, inputs);
     insta::assert_snapshot!(rows);
 }
 
