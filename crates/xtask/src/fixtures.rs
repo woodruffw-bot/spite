@@ -57,7 +57,7 @@ pub(crate) fn check(root: &Path) -> Result<()> {
         return Err(invalid("fixture inventory does not match the manifest").into());
     }
     let mut reviewed = BTreeSet::new();
-    for row in integrity::rows(&root.join("runner.tsv"), 4)? {
+    for row in integrity::runner_rows(root)? {
         let [path, start, end, message] = row.as_slice() else {
             unreachable!()
         };

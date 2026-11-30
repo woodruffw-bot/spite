@@ -172,7 +172,7 @@ fn retained(root: &Path, entries: &Entries) -> Result<BTreeSet<String>> {
         }
     }
     let mut retained = BTreeSet::new();
-    for row in integrity::rows(&root.join("runner.tsv"), 4)? {
+    for row in integrity::runner_rows(root)? {
         let path = &row[0];
         if !manifest.contains(path) || !retained.insert(path.clone()) {
             return Err(invalid(format!("duplicate or unmanifested runner path: {path}")).into());

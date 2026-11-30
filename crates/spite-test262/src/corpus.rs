@@ -84,6 +84,7 @@ impl CorpusReport {
 }
 
 /// Runs entries from `runner.tsv` using unchanged files beneath `upstream/`.
+/// With `annex_b` enabled, also runs entries from `runner-annex-b.tsv` if present.
 ///
 /// Each row has path, reviewed start/end byte offsets, and exact diagnostic text.
 /// Executed rows, including runtime negatives, use `-` for all three review fields.
@@ -181,7 +182,28 @@ fn read_manifest(root: &Path) -> io::Result<(String, String)> {
         return Err(invalid("REVISION must be a full lowercase commit SHA"));
     }
     let manifest = fs::read_to_string(root.join("runner.tsv"))?;
+    #[cfg(feature = "annex_b")]
+    let manifest = append_annex_b_inventory(root, manifest)?;
     Ok((revision, manifest))
+}
+
+#[cfg(feature = "annex_b")]
+fn append_annex_b_inventory(root: &Path, manifest: String) -> io::Result<String> {
+    match fs::read_to_string(root.join("runner-annex-b.tsv")) {
+        Ok(annex_b) => {
+            // The base inventory reserves a serial tail for resource-intensive
+            // cases. Keep the Annex B inventory in the parallel prefix.
+            let serial = manifest
+                .split_inclusive('\n')
+                .take_while(|line| line.trim_end_matches(['\r', '\n']) != "# serial")
+                .map(str::len)
+                .sum();
+            let (parallel, serial) = manifest.split_at(serial);
+            Ok(format!("{parallel}\n{annex_b}\n{serial}"))
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(manifest),
+        Err(error) => Err(error),
+    }
 }
 
 fn rows<'a>(lines: impl Iterator<Item = &'a str>) -> impl Iterator<Item = &'a str> {

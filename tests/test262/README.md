@@ -16,6 +16,7 @@ This uses the optimized conformance profile with debug assertions and overflow
 checks. Each original runs with the harness, modes, and phases in its frontmatter. Each variant starts in a fresh realm with runtime quotas
 disabled. The gate uses three workers and preserves manifest order in its report.
 Rows after `# serial` in `runner.tsv` run one at a time after the workers finish.
+The default `annex_b` feature adds the cases in `runner-annex-b.tsv`.
 
 Use the serial CLI to print a report for each variant.
 
@@ -47,6 +48,7 @@ separately from passes.
 | --- | --- |
 | [manifest.tsv](manifest.tsv) | File kind, SHA-256, and upstream path |
 | [runner.tsv](runner.tsv) | Selected originals and reviewed parse diagnostics |
+| [runner-annex-b.tsv](runner-annex-b.tsv) | Selected Annex B originals and reviewed parse diagnostics |
 | [audit/](audit/README.md) | Git identities, exclusions, and supporting evidence |
 
 Run `cargo xtask verify` to check fixture provenance and scope offline.

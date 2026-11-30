@@ -60,3 +60,4 @@ jobs:
       - name: Install Rust checks
         run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy
       - run: cargo +stable xtask check
+      - run: cargo +stable test -p spite --locked --no-default-features --test annex_b_features

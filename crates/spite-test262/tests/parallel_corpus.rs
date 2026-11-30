@@ -44,6 +44,28 @@ impl Drop for TemporaryCorpus {
 }
 
 #[test]
+fn annex_b_inventory_runs_before_the_serial_cases_when_enabled() {
+    let corpus = TemporaryCorpus::new();
+    corpus.source("annex.js", "", "1;");
+    corpus.source("serial.js", "", "2;");
+    corpus.manifest("# serial\r\ntest/serial.js\t-\t-\t-\r\n");
+    fs::write(
+        corpus.0.join("runner-annex-b.tsv"),
+        "test/annex.js\t-\t-\t-\n",
+    )
+    .unwrap();
+    let report = run_corpus_with_workers(&corpus.0, NonZeroUsize::new(2).unwrap()).unwrap();
+    assert!(report.is_success());
+    let paths: Vec<_> = report.tests.iter().map(|test| test.path.as_str()).collect();
+    let expected: &[&str] = if cfg!(feature = "annex_b") {
+        &["test/annex.js", "test/serial.js"]
+    } else {
+        &["test/serial.js"]
+    };
+    assert_eq!(paths, expected);
+}
+
+#[test]
 fn parallel_reports_preserve_order_modes_isolation_and_non_passing_categories() {
     let corpus = TemporaryCorpus::new();
     corpus.source("z-first.js", "", "Object.prototype.shared = 1;");

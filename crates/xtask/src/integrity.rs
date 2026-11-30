@@ -59,3 +59,12 @@ pub(crate) fn rows(path: &Path, fields: usize) -> Result<Vec<Vec<String>>> {
     }
     Ok(rows)
 }
+
+pub(crate) fn runner_rows(root: &Path) -> Result<Vec<Vec<String>>> {
+    let mut inventory = rows(&root.join("runner.tsv"), 4)?;
+    let annex_b = root.join("runner-annex-b.tsv");
+    if annex_b.try_exists()? {
+        inventory.extend(rows(&annex_b, 4)?);
+    }
+    Ok(inventory)
+}
