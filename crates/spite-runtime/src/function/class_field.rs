@@ -135,6 +135,12 @@ pub(crate) struct InstanceElements {
     pub private_methods: Rc<[crate::private::PrivateMethod]>,
 }
 
+impl InstanceElements {
+    pub(super) fn is_empty(&self) -> bool {
+        self.fields.is_empty() && self.private_methods.is_empty()
+    }
+}
+
 impl Realm {
     pub(super) fn instance_elements(
         &mut self,

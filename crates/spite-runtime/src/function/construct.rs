@@ -1,12 +1,13 @@
-//! Ordinary construction and iterative bound/default forwarding (10.2.2, 10.4.1.2).
+//! Ordinary construction and iterative forwarding (10.2.2, 10.4.1.2, 15.7.14).
 
 use super::ordinary::OrdinaryInvocation;
 use super::realm::RealmTransition;
-use super::{Builtin, Callable};
+use super::{Builtin, Callable, ClassConstructor};
 use crate::environment::{EnvironmentHandle, FunctionContext};
 use crate::object::ProxyState;
 use crate::{Error, ExceptionKind, ObjectHandle, Realm, Value};
 use spite_core::{JsString, Span};
+use spite_parser::ast::{ArrowBody, ExprKind, StatementKind};
 
 enum FunctionRealmStep {
     Known(Option<crate::environment::EnvironmentHandle>),
@@ -62,7 +63,7 @@ impl Realm {
         mut arguments: Vec<Value>,
         new_target: Option<ObjectHandle>,
         pending: &mut Vec<PendingDefaultConstructor>,
-        span: Span,
+        mut span: Span,
     ) -> Result<Value, Error> {
         self.check_argument_count(arguments.len(), span)?;
         // EvaluateNew (13.3.5.1.1) evaluates every argument before IsConstructor.
@@ -157,8 +158,7 @@ impl Realm {
                     );
                 }
                 Callable::ClassConstructor(class) if class.default && class.derived => {
-                    let has_elements = !class.elements.fields.is_empty()
-                        || !class.elements.private_methods.is_empty();
+                    let has_elements = !class.elements.is_empty();
                     let foreign = creation_realm.as_ref().is_some_and(|realm| {
                         self.record.global_environment.as_ref() != Some(realm)
                     });
@@ -215,6 +215,14 @@ impl Realm {
                     };
                 }
                 Callable::ClassConstructor(class) => {
+                    if let Some((superclass, super_span)) =
+                        self.explicit_super_forwarding(&function, &class, creation_realm.as_ref())?
+                    {
+                        function = superclass;
+                        arguments = Vec::new();
+                        span = super_span;
+                        continue;
+                    }
                     return self.construct_source(
                         OrdinaryInvocation {
                             code: class.method.code,
@@ -235,6 +243,60 @@ impl Realm {
                 _ => unreachable!("built-in constructors dispatch before source construction"),
             }
         }
+    }
+
+    /// An empty-argument `super()` can forward through another source class
+    /// without retaining a native frame. This constructor has no parameters,
+    /// other code, or initializers that could observe its own context (13.3.7.1).
+    fn explicit_super_forwarding(
+        &mut self,
+        function: &ObjectHandle,
+        class: &ClassConstructor,
+        creation_realm: Option<&EnvironmentHandle>,
+    ) -> Result<Option<(ObjectHandle, Span)>, Error> {
+        if !class.derived
+            || !class.elements.is_empty()
+            || !class.method.code.parameters.is_empty()
+            || creation_realm != self.record.global_environment.as_ref()
+            || self.limits.max_steps.is_some()
+            || self.limits.max_heap_entries.is_some()
+        {
+            return Ok(None);
+        }
+        let ArrowBody::Block(body) = &class.method.code.body else {
+            unreachable!("class constructor body")
+        };
+        let [statement] = body.statements() else {
+            return Ok(None);
+        };
+        let StatementKind::Expression(expression) = &statement.kind else {
+            return Ok(None);
+        };
+        let ExprKind::SuperCall(arguments) = &expression.kind else {
+            return Ok(None);
+        };
+        if !arguments.is_empty() {
+            return Ok(None);
+        }
+        let span = expression.span;
+        // Only follow ordinary explicit class links, whose prototype chain is
+        // acyclic. A proxy or default forwarding constructor can target a
+        // previously visited class and must enter through normal source code.
+        let superclass = self.object_work(span, |objects, _| {
+            let Some(superclass) = objects.inspect(function)?.prototype() else {
+                return Ok(None);
+            };
+            match objects.inspect(superclass)?.callable() {
+                Some(Callable::ClassConstructor(parent)) if !parent.default => {
+                    Ok(Some(superclass.clone()))
+                }
+                _ => Ok(None),
+            }
+        })?;
+        if superclass.is_some() {
+            self.tick(span)?;
+        }
+        Ok(superclass.map(|target| (target, span)))
     }
 
     fn construct_builtin(
@@ -577,6 +639,63 @@ mod tests {
     use crate::Limits;
     use crate::function::BoundFunction;
     use crate::object::{Budget, DescriptorKind, PropertyDescriptor};
+
+    #[test]
+    fn explicit_super_forwarding_preserves_arguments_and_new_target_on_small_stacks() {
+        std::thread::Builder::new()
+            .stack_size(2 * 1024 * 1024)
+            .spawn(|| {
+                let mut realm = Realm::default();
+                assert_eq!(
+                    realm.eval(
+                        r#"
+                        let prototypeReads = 0;
+                        class Base {
+                            constructor() {
+                                this.argumentsSeen = arguments.length;
+                                this.target = new.target;
+                            }
+                        }
+                        let current = Base;
+                        for (let i = 0; i < 120; i++) {
+                            current = class extends current {
+                                constructor() { super(); }
+                            };
+                        }
+                        const target = new Proxy(current, {
+                            get(object, key, receiver) {
+                                if (key === 'prototype') prototypeReads++;
+                                return Reflect.get(object, key, receiver);
+                            }
+                        });
+                        const instance = Reflect.construct(current, [1, 2], target);
+                        instance.argumentsSeen === 0 && instance.target === target &&
+                            prototypeReads === 1
+                        "#,
+                    ),
+                    Ok(Value::Boolean(true)),
+                );
+                assert!(matches!(
+                    realm.eval(
+                        r#"
+                        class Cycle extends Base {
+                            constructor() { super(); }
+                        }
+                        Object.setPrototypeOf(Cycle, new Proxy(Cycle, {}));
+                        new Cycle();
+                        "#,
+                    ),
+                    Err(Error::Limit { .. }),
+                ));
+                assert_eq!(
+                    realm.eval("new current().argumentsSeen"),
+                    Ok(Value::Number(0.0))
+                );
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+    }
 
     #[test]
     fn creation_realm_survives_prototype_changes_and_proxy_bound_forwarding() {

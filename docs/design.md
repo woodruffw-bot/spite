@@ -86,6 +86,10 @@ or failure. Source invocations dispatch separately from native algorithms so
 their bodies do not retain the native dispatch frame.
 Calls and construction expressions use dedicated evaluation frames to reduce
 native stack use during recursion.
+Construction follows ordinary explicit class links iteratively when a same-realm
+derived constructor consists of `super()` alone and has no parameters or
+instance initializers. It passes an empty argument list and preserves `new.target`.
+Explicit work and heap limits retain ordinary source invocation.
 
 Call setup can omit the implicit `arguments` binding when the retained function
 source has no possible reference to it. An occurrence of `arguments` or `eval`,
