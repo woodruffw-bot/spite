@@ -86,10 +86,7 @@ impl Realm {
                 &JsString::from(name.as_ref()),
                 span,
             )?,
-            Reference::Global { key, .. } => {
-                let object = Value::Object(self.global_object());
-                self.delete_property_value(&object, &key, span)?
-            }
+            Reference::Global { name, key } => self.delete_global(&name, &key, span)?,
             Reference::Unresolvable(_) => true,
             Reference::UnsupportedGlobal(name) => {
                 return Err(Self::unsupported(

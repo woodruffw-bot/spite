@@ -476,8 +476,26 @@ impl Realm {
         self.set_object_binding(&self.global_object(), name, key, value, span)
     }
 
+    pub(super) fn delete_global(
+        &mut self,
+        name: &str,
+        key: &JsString,
+        span: Span,
+    ) -> Result<bool, Error> {
+        if let Some(reference) = self.global_declarative_reference(name) {
+            return self.delete_reference(reference, span);
+        }
+        let object = self.global_object();
+        if !self.object_work(span, |objects, budget| {
+            objects.has_own(&object, key, budget)
+        })? {
+            return Ok(true);
+        }
+        self.delete_property_value(&Value::Object(object), key, span)
+    }
+
     fn global_declarative_reference<'a>(&self, name: &'a str) -> Option<Reference<'a>> {
-        // 9.1.1.4.5–6 select the live binding. A reentrant Script can introduce
+        // 9.1.1.4.5–7 select the live binding. A reentrant Script can introduce
         // a lexical declaration after resolution or Annex B var instantiation.
         let environment = self.scopes.first().expect("global environment");
         self.objects

@@ -529,6 +529,35 @@ fn declarations_remain_separate_and_keep_ordinary_global_descriptors() {
 }
 
 #[test]
+fn delete_identifier_uses_a_global_lexical_binding_added_during_resolution() {
+    let mut realm = Realm::default();
+    realm.install_test262_host().unwrap();
+    crate::common::assert_true_in(
+        &mut realm,
+        r#"
+            const original = Object.getPrototypeOf(globalThis);
+            const prototype = new Proxy(Object.create(original), {
+                has(target, key) {
+                    if (key !== 'lateBinding') return Reflect.has(target, key);
+                    $262.evalScript('let lateBinding = 42;');
+                    Object.defineProperty(globalThis, key, {value: 7, configurable: true});
+                    return true;
+                }
+            });
+            let deleted;
+            try {
+                Object.setPrototypeOf(globalThis, prototype);
+                deleted = delete lateBinding;
+            } finally {
+                Object.setPrototypeOf(globalThis, original);
+            }
+            deleted === false && lateBinding === 42 && globalThis.lateBinding === 7 &&
+                delete globalThis.lateBinding && lateBinding === 42
+        "#,
+    );
+}
+
+#[test]
 fn materialized_globals_can_be_deleted_recreated_and_redeclared_without_reservations() {
     assert_true(
         r#"
