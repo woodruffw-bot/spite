@@ -6,7 +6,7 @@ use crate::value::{exponentiate, to_uint32};
 use crate::{Error, ExceptionKind, Realm, Value};
 use spite_bigint::BitwiseOp;
 use spite_core::{JsString, Span};
-use spite_parser::ast::{BinaryOp, Expr, ExprKind, UnaryOp};
+use spite_parser::ast::{Argument, BinaryOp, Expr, ExprKind, UnaryOp};
 
 impl Realm {
     pub(crate) fn check_evaluation_depth(&self, span: Span) -> Result<(), Error> {
@@ -28,13 +28,16 @@ impl Realm {
 
     pub(crate) fn expression(&mut self, expr: &Expr) -> Result<Value, Error> {
         self.enter_evaluation(expr.span)?;
-        // Debug builds reserve space for every general expression branch. Do
-        // not retain that frame through calls and recursive eval compilation.
+        // Dispatch calls and construction before entering the general
+        // expression frame, which reserves space for all branches in debug builds.
         let result = match &expr.kind {
             ExprKind::Call { callee, arguments } => {
                 self.call_expression(callee, arguments, expr.span)
             }
             ExprKind::SuperCall(arguments) => self.super_call(arguments, expr.span),
+            ExprKind::New { callee, arguments } => {
+                self.new_expression(callee, arguments.as_deref().unwrap_or(&[]), expr.span)
+            }
             _ => self.expression_inner(expr),
         };
         self.evaluation_depth -= 1;
@@ -44,7 +47,7 @@ impl Realm {
     pub(crate) fn call_expression(
         &mut self,
         callee: &Expr,
-        arguments: &[spite_parser::ast::Argument],
+        arguments: &[Argument],
         span: Span,
     ) -> Result<Value, Error> {
         self.tick(span)?;
@@ -55,7 +58,21 @@ impl Realm {
         Ok(result)
     }
 
-    pub(crate) fn expression_inner(&mut self, expr: &Expr) -> Result<Value, Error> {
+    fn new_expression(
+        &mut self,
+        callee: &Expr,
+        arguments: &[Argument],
+        span: Span,
+    ) -> Result<Value, Error> {
+        self.tick(span)?;
+        let constructor = self.expression(callee)?;
+        let arguments = self.argument_list(arguments)?;
+        let result = self.construct(constructor, arguments, span)?;
+        self.check_string(&result, span)?;
+        Ok(result)
+    }
+
+    fn expression_inner(&mut self, expr: &Expr) -> Result<Value, Error> {
         self.tick(expr.span)?;
         let result = match &expr.kind {
             ExprKind::This => self.this_value(expr.span)?,
@@ -70,13 +87,8 @@ impl Realm {
             } => self.arrow_function(*kind, parameters, body, source, expr.span)?,
             ExprKind::Object(properties) => self.object_literal(properties, expr.span)?,
             ExprKind::Array(elements) => self.array_literal(elements, expr.span)?,
-            ExprKind::New { callee, arguments } => {
-                let constructor = self.expression(callee)?;
-                let values = self.argument_list(arguments.as_deref().unwrap_or(&[]))?;
-                self.construct(constructor, values, expr.span)?
-            }
-            ExprKind::Call { .. } | ExprKind::SuperCall(_) => {
-                unreachable!("call dispatched separately")
+            ExprKind::Call { .. } | ExprKind::SuperCall(_) | ExprKind::New { .. } => {
+                unreachable!("invocation dispatched separately")
             }
             ExprKind::TaggedTemplate {
                 tag,
