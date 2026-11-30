@@ -1,11 +1,15 @@
+use super::calendar;
 use super::{
-    DateTimeString, DateTimeZone, JsString, MAX_TIME_VALUE, MS_PER_DAY, UtcDateTime, Write,
-    day_from_year, format_iso_date_time, format_utc_date_string, make_date, make_full_year,
-    make_time, month_lengths, parse_date_time_string, parse_utc_date_string, time_clip,
+    DateTimeString, DateTimeZone, MAX_TIME_VALUE, MS_PER_DAY, UtcDateTime, format_iso_date_time,
+    format_utc_date_string, make_date, make_full_year, make_time, parse_date_time_string,
+    parse_utc_date_string, time_clip,
 };
+use crate::JsString;
 
 #[test]
 fn standard_utc_strings_cover_names_year_widths_and_range_boundaries() {
+    use std::fmt::Write;
+
     let mut report = String::new();
     for text in [
         "1970-01-01T00:00:00.000Z",
@@ -353,11 +357,11 @@ fn unclipped_native_calendar_decomposition_round_trips_across_integer_millisecon
         state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
         let time = state as i64;
         let date = UtcDateTime::from_epoch_milliseconds(time);
-        let lengths = month_lengths(date.year);
+        let lengths = calendar::month_lengths(date.year);
         assert!(date.month < 12);
         assert!((1..=lengths[usize::from(date.month)]).contains(&date.day));
         assert!(date.hour < 24 && date.minute < 60 && date.second < 60 && date.millisecond < 1000);
-        let day = day_from_year(date.year)
+        let day = calendar::day_from_year(date.year)
             + lengths[..usize::from(date.month)]
                 .iter()
                 .map(|length| i64::from(*length))

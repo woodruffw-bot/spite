@@ -86,8 +86,8 @@ impl DateTimeString {
         {
             return None;
         }
-        let day = super::day_from_year(self.year)
-            + super::month_lengths(self.year)
+        let day = super::calendar::day_from_year(self.year)
+            + super::calendar::month_lengths(self.year)
                 .into_iter()
                 .take(usize::from(self.month))
                 .map(i64::from)

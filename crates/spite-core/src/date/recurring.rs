@@ -78,9 +78,9 @@ impl RecurringTimeZone {
                 .end
                 .epoch_milliseconds(year, daylight.offset, zone.standard_offset)
                 .ok_or(RecurringTimeZoneError::InvalidRule)?;
-            let year_length =
-                i128::from(super::day_from_year(year + 1) - super::day_from_year(year))
-                    * i128::from(MS_PER_DAY);
+            let year_length = i128::from(
+                super::calendar::day_from_year(year + 1) - super::calendar::day_from_year(year),
+            ) * i128::from(MS_PER_DAY);
             // Reversed dates describe southern seasons. For ordered dates,
             // omit zero-length or whole-year daylight intervals as in tzcode's
             // recurring-rule expansion. If the whole cycle has no transitions,

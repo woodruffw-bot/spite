@@ -51,7 +51,7 @@ pub fn make_day(year: f64, month: f64, date: f64, budget: &mut Budget) -> Result
     // calendar day and month prefix are exact Numbers. Larger years use the
     // same algorithm with explicit witness checks, without an input cap.
     if (i32::MIN as f64..=i32::MAX as f64).contains(&year) {
-        let day = super::day_from_year(year as i32) + i64::from(prefix);
+        let day = super::calendar::day_from_year(year as i32) + i64::from(prefix);
         return Ok((day as f64 + date.trunc()) - 1.0);
     }
     let start = day_from_year(year, budget)?;
@@ -107,7 +107,7 @@ fn day_from_year(year: f64, budget: &mut Budget) -> Result<f64, Error> {
         return Ok(year);
     }
     if (i32::MIN as f64..=i32::MAX as f64).contains(&year) {
-        return Ok(super::day_from_year(year as i32) as f64);
+        return Ok(super::calendar::day_from_year(year as i32) as f64);
     }
     // DayFromYear (21.4.1.6) performs all of this integer arithmetic in the
     // mathematical domain and rounds once. Ordered floating additions here
