@@ -1,61 +1,40 @@
 # Test262 provenance and scope
 
-The corpus selects tests for a particular published language edition and host.
-These records make that selection inspectable and verify that retained files
-still match upstream. Test outcomes do not determine scope.
-
-## Records
+Select tests by the published language edition and host choices.
 
 | Record | Purpose |
 | --- | --- |
-| [specification.json](specification.json) | Exact published ECMA-262 source identity |
-| [upstream-commit.txt](upstream-commit.txt) | Git commit object named by [REVISION](../REVISION) |
-| [upstream-tree.tsv](upstream-tree.tsv) | Expanded test and harness trees, with the remaining root entries |
+| [specification.json](specification.json) | Published ECMA-262 source identity |
+| [upstream-commit.txt](upstream-commit.txt) | Git commit named by [REVISION](../REVISION) |
+| [upstream-tree.tsv](upstream-tree.tsv) | Entries of the pinned upstream tree |
 | [scope.tsv](scope.tsv) | Reason for excluding each unretained original |
-| [staging-reviewed.tsv](staging-reviewed.tsv) | Source-specific rationale and Git blob for each decided staging exclusion |
-| [unicode-witnesses.tsv](unicode-witnesses.tsv) | Code points whose property membership contradicts an older fixture |
-| [published-policy-probes.js](published-policy-probes.js) | Bounded checks of published algorithms and host choices |
-| [resource-stress.json](resource-stress.json) | Nonpassing native-limit outcomes and diagnostic conditions |
+| [staging-reviewed.tsv](staging-reviewed.tsv) | Source review and pinned Git blob for staging exclusions |
+| [unicode-witnesses.tsv](unicode-witnesses.tsv) | Code points with changed Unicode properties |
+| [published-policy-probes.js](published-policy-probes.js) | Checks of published algorithms and host choices |
+| [resource-stress.json](resource-stress.json) | Native-limit outcomes and diagnostic conditions |
 
 ## What verification establishes
 
-`cargo xtask verify` reconstructs the pinned Git trees and commit, checks retained
-files against upstream blobs and the local SHA-256 manifest, and checks that the
-runner and scope inventories account for every upstream original exactly once.
-Files marked `_FIXTURE` remain support files rather than standalone tests.
+`cargo xtask verify` reconstructs the pinned Git commit and trees, verifies
+retained files against upstream blobs and their local SHA-256 hashes, and
+accounts for every upstream original across the runner and scope records.
+`_FIXTURE` files are support files.
 
-A matching local SHA-256 alone is insufficient: editing a fixture and updating
-its manifest must still fail the upstream Git identity check. Verification uses
-the checked-in records, without an upstream checkout or network access.
-
-Scope decisions have additional evidence requirements:
-
-- Decided staging exclusions need a matching source-specific explanation and
-  pinned Git blob. A feature tag alone is insufficient.
-- Unicode property exclusions need a code-point witness with contradictory
-  old/current membership.
-- Native resource exclusions need a pinned, nonpassing limit result for each
-  recorded execution mode. They cannot claim passing credit.
-
-The [core review](core-review.md), [later-proposal review](post-baseline.md), and
-[staging review](staging.md) explain the corresponding reasons.
+A staging exclusion needs a source-specific reason and pinned Git blob. A
+Unicode-property exclusion needs a witness of changed membership. A resource
+exclusion needs a pinned, nonpassing limit result in each execution mode.
+[Core review](core-review.md) · [Later proposals](post-baseline.md) · [Staging review](staging.md)
 
 ## Commands
 
-From the repository root:
+Run from the repository root.
 
 ```sh
 cargo xtask verify
 cargo test -p xtask --locked
-```
-
-The first checks repository records; the second tests the verifier itself.
-
-To download and verify the exact published specification:
-
-```sh
 cargo xtask verify-spec
 ```
 
-To verify an existing copy, pass its path as the final argument. An annotated or
-edited copy does not substitute for the pinned source.
+`verify` checks local records, and the tests exercise the verifier.
+`verify-spec` downloads the exact published specification or verifies a local
+copy supplied as its final argument.

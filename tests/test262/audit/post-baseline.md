@@ -1,12 +1,8 @@
 # Facilities outside ECMAScript 2026
 
-These comparisons use the exact published ECMA-262 edition recorded in
-[specification.json](specification.json). They concern requirements absent from
-that edition, including later changes to an existing algorithm.
-
-A metadata `esid` can name an existing clause while the tested behavior comes
-from a later proposal. Review source requirements rather than relying on the
-clause name or feature tag.
+The tables compare tested requirements with the pinned published edition.
+An existing clause name can appear in metadata for a later proposal.
+[Specification pin](specification.json)
 
 ## Syntax and module loading
 
@@ -16,10 +12,9 @@ clause name or feature tag.
 | `explicit-resource-management` | No using/await-using declarations, disposal symbols, DisposableStack, AsyncDisposableStack, or SuppressedError |
 | `source-phase-imports` | No source-phase import syntax, module-source objects, or source-phase loading algorithms |
 | `import-defer` | No deferred import syntax, deferred namespace methods, or defer import option |
-| `import-text` | No text-module creation/loading contract; supported module attribute types remain a host choice |
+| `import-text` | No text-module creation or loading contract |
 
-The import comparisons cover the full published
-[import grammar](https://262.ecma-international.org/17.0/#sec-imports) and
+The import comparisons follow the published [import grammar](https://262.ecma-international.org/17.0/#sec-imports) and
 [dynamic import evaluation](https://262.ecma-international.org/17.0/#sec-import-call-runtime-semantics-evaluation),
 including their module records and loading algorithms.
 
@@ -27,7 +22,7 @@ including their module records and loading algorithms.
 
 | Scope feature | Difference from the published edition |
 | --- | --- |
-| `Temporal` | No Temporal API or `Date.prototype.toTemporalInstant`; the similarly named offset grammar does not introduce that API |
+| `Temporal` | No Temporal API or `Date.prototype.toTemporalInstant` |
 | `ShadowRealm` | No ShadowRealm constructor, evaluation, or `importValue` |
 | `await-dictionary` | No `Promise.allKeyed` or `Promise.allSettledKeyed` |
 | `joint-iteration` | No `Iterator.zip`, `Iterator.zipKeyed`, or zip iterator modes |
@@ -46,14 +41,10 @@ Tests requiring a `TypeError` for non-extensibility assert a different algorithm
 
 ## Promise.try result identity
 
-Published [Promise.try](https://262.ecma-international.org/17.0/#sec-promise.try)
-creates and validates a new promise capability before invoking the callback. It
-passes the callback's return value to that capability's resolve function and
-returns the new promise, including when the callback returns a native promise or
-a promise subclass instance.
+The published algorithm creates and validates a new promise capability before
+calling the callback. It passes the returned value to that capability's resolve
+function and returns the new promise. [Promise.try](https://262.ecma-international.org/17.0/#sec-promise.try)
 
-The upstream `Promise/try/avoids-wrap.js` and
-`Promise/try/avoids-wrap-for-subclass.js` originals require returning the callback's
-promise unchanged. Their identity assertions contradict the published algorithm,
-so they are recorded as `post-publication-assertion` exclusions. The remaining
-Promise.try originals exercise behavior shared with the published edition.
+`Promise/try/avoids-wrap.js` and `Promise/try/avoids-wrap-for-subclass.js` expect
+the callback's promise by identity. Both are recorded as
+`post-publication-assertion` exclusions.
