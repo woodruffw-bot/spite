@@ -12,11 +12,11 @@ impl Realm {
         bindings: BTreeMap<String, BindingState>,
         span: Span,
     ) -> Result<(), Error> {
-        let outer = self.scopes.last().cloned();
+        let outer = self.execution.scopes.last().cloned();
         let scope = self.object_work(span, |objects, budget| {
             objects.create_environment(outer, bindings, budget)
         })?;
-        self.scopes.push(scope);
+        self.execution.scopes.push(scope);
         Ok(())
     }
 
@@ -26,7 +26,12 @@ impl Realm {
         global: bool,
         functions_lexical: bool,
     ) -> Result<(), Error> {
-        let handle = self.scopes.last().expect("active environment").clone();
+        let handle = self
+            .execution
+            .scopes
+            .last()
+            .expect("active environment")
+            .clone();
         for statement in statements {
             for (name, span, _) in lexical_declarations(statement, functions_lexical) {
                 if self
@@ -57,7 +62,12 @@ impl Realm {
         if !global {
             self.check_lexical_conflicts(statements.clone(), false, functions_lexical)?;
         }
-        let handle = self.scopes.last().expect("active environment").clone();
+        let handle = self
+            .execution
+            .scopes
+            .last()
+            .expect("active environment")
+            .clone();
         let scope = &mut self
             .objects
             .environment_mut(&handle)
@@ -88,7 +98,12 @@ impl Realm {
     }
 
     pub(crate) fn initialize_bindings(&mut self, bindings: &[BindingElement]) -> Result<(), Error> {
-        let environment = self.scopes.last().expect("active environment").clone();
+        let environment = self
+            .execution
+            .scopes
+            .last()
+            .expect("active environment")
+            .clone();
         for binding in bindings {
             self.tick(binding.pattern.span)?;
             self.initialize_binding_element(binding, Value::Undefined, &environment)?;
@@ -110,7 +125,7 @@ impl Realm {
             self.tick(binding.span)?;
             if self
                 .objects
-                .environment(&self.scopes[0])
+                .environment(&self.execution.scopes[0])
                 .expect("global environment")
                 .bindings
                 .contains_key(binding.name)
@@ -136,7 +151,7 @@ impl Realm {
             self.tick(name.span)?;
             if self
                 .objects
-                .environment(&self.scopes[0])
+                .environment(&self.execution.scopes[0])
                 .expect("global environment")
                 .bindings
                 .contains_key(&name.name)

@@ -84,13 +84,14 @@ impl Realm {
         // The job's creation Realm is active. Retain its global roots while
         // ordinary Call enters and restores each callback's own context.
         let global = self
+            .execution
             .scopes
             .first()
             .expect("queued registry has a Realm")
             .clone();
-        let caller_variable = self.variable_environment.replace(global);
-        let caller_strict = std::mem::replace(&mut self.strict, false);
-        let caller_scope_depth = self.scopes.len();
+        let caller_variable = self.execution.code.variable_environment.replace(global);
+        let caller_strict = std::mem::replace(&mut self.execution.code.strict, false);
+        let caller_scope_depth = self.execution.scopes.len();
         self.job_active = true;
         let result = loop {
             let Some(prepared_cell) = cell else {
@@ -127,9 +128,9 @@ impl Realm {
         // This finish is infallible even after the optional allowance is spent.
         self.objects.finish_finalization_cleanup_job(job);
         self.job_active = false;
-        self.strict = caller_strict;
-        self.variable_environment = caller_variable;
-        debug_assert_eq!(self.scopes.len(), caller_scope_depth);
+        self.execution.code.strict = caller_strict;
+        self.execution.code.variable_environment = caller_variable;
+        debug_assert_eq!(self.execution.scopes.len(), caller_scope_depth);
         let result = self.leave_function_realm(transition, result);
         self.remaining_steps = caller_work;
         debug_assert_eq!((self.call_depth, self.evaluation_depth), (0, 0));
@@ -177,7 +178,7 @@ mod tests {
             Ok(FinalizationCleanupOutcome::NoJob)
         ));
         assert!(realm.record.intrinsics.is_none());
-        assert!(realm.scopes.is_empty());
+        assert!(realm.execution.scopes.is_empty());
         assert_eq!(realm.remaining_steps, Some(11));
         for (call_depth, evaluation_depth, job_active) in
             [(1, 0, false), (0, 1, false), (0, 0, true)]
@@ -194,7 +195,7 @@ mod tests {
                 Err(Error::Host { .. })
             ));
             assert!(realm.record.intrinsics.is_none());
-            assert!(realm.scopes.is_empty());
+            assert!(realm.execution.scopes.is_empty());
             assert_eq!(realm.remaining_steps, Some(11));
             assert_eq!(
                 (realm.call_depth, realm.evaluation_depth, realm.job_active),
@@ -213,12 +214,12 @@ mod tests {
         realm.limits.max_steps = Some(1000);
         realm.remaining_steps = Some(0);
         realm.job_active = true;
-        realm.strict = true;
-        realm.variable_environment = None;
+        realm.execution.code.strict = true;
+        realm.execution.code.variable_environment = None;
         assert!(matches!(realm.eval("0"), Err(Error::Limit { .. })));
         assert_eq!(realm.remaining_steps, Some(0));
-        assert!(realm.strict);
-        assert!(realm.variable_environment.is_none());
+        assert!(realm.execution.code.strict);
+        assert!(realm.execution.code.variable_environment.is_none());
         assert!(matches!(
             realm.read_property(&object, &key),
             Err(Error::Limit { .. })
@@ -230,8 +231,8 @@ mod tests {
             Err(Error::Limit { .. })
         ));
         assert_eq!(realm.remaining_steps, Some(0));
-        assert!(realm.strict);
-        assert!(realm.variable_environment.is_none());
+        assert!(realm.execution.code.strict);
+        assert!(realm.execution.code.variable_environment.is_none());
         assert!(realm.job_active);
 
         // Idle host entries still receive their ordinary fresh allowance.

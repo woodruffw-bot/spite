@@ -14,6 +14,7 @@ mod declaration;
 mod environment;
 mod error;
 mod eval;
+mod execution_context;
 mod expression;
 mod for_in;
 mod for_of;

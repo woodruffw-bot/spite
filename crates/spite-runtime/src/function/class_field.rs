@@ -43,7 +43,7 @@ mod tests {
         let original = fields[0].initializer.as_ref().unwrap();
         for (environment, home_object, expected) in [
             (
-                other.scopes[0].clone(),
+                other.execution.scopes[0].clone(),
                 original.home_object.clone(),
                 ObjectError::Heap(spite_heap::Error::ForeignHandle),
             ),
@@ -271,18 +271,23 @@ impl Realm {
                 budget,
             )
         })?;
-        let caller_module = std::mem::replace(&mut self.active_module, initializer.module.clone());
-        let caller_depth = self.scopes.len();
-        let caller_strict = std::mem::replace(&mut self.strict, true);
-        let caller_variable = self.variable_environment.replace(environment.clone());
-        self.scopes.push(environment);
+        let caller_module =
+            std::mem::replace(&mut self.execution.code.module, initializer.module.clone());
+        let caller_depth = self.execution.scopes.len();
+        let caller_strict = std::mem::replace(&mut self.execution.code.strict, true);
+        let caller_variable = self
+            .execution
+            .code
+            .variable_environment
+            .replace(environment.clone());
+        self.execution.scopes.push(environment);
         // EvaluateBody for Initializer omits FunctionDeclarationInstantiation
         // and performs NamedEvaluation of anonymous functions/classes (15.2.3).
         let result = self.named_expression(&initializer.expression, name);
-        self.scopes.truncate(caller_depth);
-        self.active_module = caller_module;
-        self.strict = caller_strict;
-        self.variable_environment = caller_variable;
+        self.execution.scopes.truncate(caller_depth);
+        self.execution.code.module = caller_module;
+        self.execution.code.strict = caller_strict;
+        self.execution.code.variable_environment = caller_variable;
         result
     }
 }

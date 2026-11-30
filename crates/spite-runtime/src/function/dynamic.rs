@@ -146,7 +146,12 @@ impl Realm {
         } else {
             self.function_realm_intrinsic(&new_target, span, fallback)?
         };
-        let environment = self.scopes.first().expect("global environment").clone();
+        let environment = self
+            .execution
+            .scopes
+            .first()
+            .expect("global environment")
+            .clone();
         self.allocate_ordinary_function(
             &syntax,
             environment,

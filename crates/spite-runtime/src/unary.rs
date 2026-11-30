@@ -55,7 +55,7 @@ impl Realm {
                 Self::require_object_coercible(&base, span)?;
                 let key = self.reference_key(&mut key, span)?;
                 let deleted = self.delete_property_value(&base, &key, span)?;
-                if !deleted && self.strict {
+                if !deleted && self.execution.code.strict {
                     return Err(Self::exception(
                         ExceptionKind::TypeError,
                         span,

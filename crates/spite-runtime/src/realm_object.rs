@@ -556,10 +556,11 @@ impl Realm {
     /// work budget too.
     pub fn collect(&mut self, max_work: usize) -> Result<Collection, spite_heap::Error> {
         let scanned = self
+            .execution
             .scopes
             .len()
             .checked_add(1)
-            .and_then(|count| count.checked_add(self.active_module.iter().count()))
+            .and_then(|count| count.checked_add(self.execution.code.module.iter().count()))
             .and_then(|count| {
                 count.checked_add(
                     self.record
@@ -582,8 +583,8 @@ impl Realm {
             .record
             .global_object
             .iter()
-            .chain(self.active_module.iter())
-            .chain(self.scopes.iter().map(|scope| &scope.0))
+            .chain(self.execution.code.module.iter())
+            .chain(self.execution.scopes.iter().map(|scope| &scope.0))
             .chain(
                 self.record
                     .intrinsics

@@ -210,7 +210,7 @@ fn foreign_calls_use_creation_intrinsics_and_restore_the_caller() {
         Ok(Value::Boolean(true))
     );
     assert_ne!(realm.record.global_environment.as_ref(), Some(&environment));
-    assert_eq!(realm.scopes.len(), 1);
+    assert_eq!(realm.execution.scopes.len(), 1);
 }
 
 #[test]
@@ -260,7 +260,7 @@ fn foreign_errors_and_host_aborts_restore_the_owned_records() {
         Some(&parent)
     );
     assert_eq!(realm.call_depth, 0);
-    assert_eq!(realm.scopes.len(), 1);
+    assert_eq!(realm.execution.scopes.len(), 1);
 }
 
 #[test]
@@ -290,7 +290,7 @@ fn cross_realm_tail_calls_restore_each_record_before_forwarding() {
     );
     assert_eq!(realm.call_depth, 0);
     assert_eq!(realm.evaluation_depth, 0);
-    assert_eq!(realm.scopes.len(), 1);
+    assert_eq!(realm.execution.scopes.len(), 1);
     assert!(
         realm
             .objects
@@ -626,7 +626,7 @@ fn iterative_realm_transitions_unwind_foreign_errors_to_the_original_caller() {
         Ok(Value::Boolean(true))
     );
     assert_eq!(realm.record.global_environment.as_ref(), Some(&parent));
-    assert_eq!(realm.scopes.len(), 1);
+    assert_eq!(realm.execution.scopes.len(), 1);
 }
 
 #[test]
@@ -818,7 +818,7 @@ fn recursive_foreign_builtin_construction_keeps_the_two_mebibyte_guard() {
             );
             assert_eq!(realm.record.global_environment.as_ref(), Some(&parent));
             assert_eq!(realm.call_depth, 0);
-            assert_eq!(realm.scopes.len(), 1);
+            assert_eq!(realm.execution.scopes.len(), 1);
         })
         .unwrap()
         .join()
@@ -864,7 +864,7 @@ fn source_constructor_bodies_and_fields_use_their_creation_realm() {
         ),
         Ok(Value::String("[]".into()))
     );
-    assert_eq!(realm.scopes.len(), 1);
+    assert_eq!(realm.execution.scopes.len(), 1);
     assert_eq!(realm.call_depth, 0);
 }
 
@@ -907,7 +907,7 @@ fn source_and_default_constructor_allocation_have_distinct_caller_realms() {
         ),
         Ok(Value::String("[]".into()))
     );
-    assert_eq!(realm.scopes.len(), 1);
+    assert_eq!(realm.execution.scopes.len(), 1);
     assert_eq!(realm.call_depth, 0);
 }
 
@@ -957,7 +957,7 @@ fn source_constructor_late_errors_and_tail_forwarding_restore_the_caller_realm()
     );
     assert_eq!(
         realm.record.global_environment.as_ref(),
-        realm.scopes.first()
+        realm.execution.scopes.first()
     );
     assert_eq!(realm.call_depth, 0);
 }
@@ -994,16 +994,16 @@ fn deep_default_constructor_realms_and_source_recursion_restore_on_all_exits() {
             ),Ok(Value::Boolean(true)));
             realm.limits.max_steps=Some(1000);
             assert!(matches!(realm.eval("try{new C;}catch(e){effects++;}finally{effects++;}"),Err(Error::Limit{..})));
-            assert_eq!(realm.record.global_environment.as_ref(), realm.scopes.first());
-            assert_eq!(realm.scopes.len(),1);
+            assert_eq!(realm.record.global_environment.as_ref(), realm.execution.scopes.first());
+            assert_eq!(realm.execution.scopes.len(),1);
             assert_eq!(realm.call_depth,0);
             realm.limits.max_steps=None;
             assert!(matches!(realm.eval(
                 "function Root(){new child.Recursive;}child.rootCtor=Root;try{new Root;}catch(e){effects++;}finally{effects++;}"
             ),Err(Error::Limit{..})));
             assert_eq!(realm.eval("effects"),Ok(Value::Number(0.0)));
-            assert_eq!(realm.record.global_environment.as_ref(), realm.scopes.first());
-            assert_eq!(realm.scopes.len(),1);
+            assert_eq!(realm.record.global_environment.as_ref(), realm.execution.scopes.first());
+            assert_eq!(realm.execution.scopes.len(),1);
             assert_eq!(realm.call_depth,0);
         }).unwrap().join().unwrap();
 }
@@ -1094,9 +1094,9 @@ fn borrowed_generator_methods_resume_the_defining_realm_and_keep_result_boundari
             }
         "#),Err(Error::Limit{..})));
         assert_eq!(realm.eval("effects"),Ok(Value::Number(0.0)));
-        assert_eq!(realm.scopes.len(),1);
+        assert_eq!(realm.execution.scopes.len(),1);
         assert_eq!(realm.call_depth,0);
-        assert_eq!(realm.record.global_environment.as_ref(),realm.scopes.first());
+        assert_eq!(realm.record.global_environment.as_ref(),realm.execution.scopes.first());
     }).unwrap().join().unwrap();
 }
 
@@ -1158,9 +1158,9 @@ fn borrowed_async_generator_methods_keep_source_allocations_and_errors_in_their_
     );
     assert_eq!(
         realm.record.global_environment.as_ref(),
-        realm.scopes.first()
+        realm.execution.scopes.first()
     );
-    assert_eq!(realm.scopes.len(), 1);
+    assert_eq!(realm.execution.scopes.len(), 1);
     assert_eq!(realm.call_depth, 0);
 }
 
@@ -1241,7 +1241,7 @@ fn foreign_atomic_wait_capabilities_keep_their_realm_until_reactions_complete() 
         assert!(realm.objects.environment(&environment).is_err());
         assert_eq!(
             realm.record.global_environment.as_ref(),
-            realm.scopes.first()
+            realm.execution.scopes.first()
         );
     }
 }
@@ -1275,9 +1275,9 @@ fn linked_foreign_module_context_uses_its_defining_global_environment() {
     );
     assert_eq!(
         realm.record.global_environment.as_ref(),
-        realm.scopes.first()
+        realm.execution.scopes.first()
     );
-    assert_eq!(realm.scopes.len(), 1);
+    assert_eq!(realm.execution.scopes.len(), 1);
     assert_eq!(realm.call_depth, 0);
 }
 
@@ -1328,7 +1328,7 @@ fn thenable_jobs_create_resolving_functions_and_proxy_arguments_in_the_captured_
     );
     assert_eq!(
         realm.record.global_environment.as_ref(),
-        realm.scopes.first()
+        realm.execution.scopes.first()
     );
 }
 
@@ -1383,10 +1383,10 @@ fn promise_job_realms_capture_revocation_at_enqueue_and_pending_settlement() {
     );
     assert_eq!(
         realm.record.global_environment.as_ref(),
-        realm.scopes.first()
+        realm.execution.scopes.first()
     );
     assert_eq!(realm.call_depth, 0);
-    assert_eq!(realm.scopes.len(), 1);
+    assert_eq!(realm.execution.scopes.len(), 1);
 }
 
 #[test]
@@ -1476,7 +1476,7 @@ fn foreign_promise_job_preflight_refusals_and_started_aborts_restore_the_caller(
     assert_eq!(realm.remaining_steps, caller_work);
     assert_eq!(
         realm.record.global_environment.as_ref(),
-        realm.scopes.first()
+        realm.execution.scopes.first()
     );
     realm.limits.max_steps = None;
     realm.limits.max_arguments = Some(1);
@@ -1488,7 +1488,7 @@ fn foreign_promise_job_preflight_refusals_and_started_aborts_restore_the_caller(
     assert_eq!(realm.remaining_steps, caller_work);
     assert_eq!(
         realm.record.global_environment.as_ref(),
-        realm.scopes.first()
+        realm.execution.scopes.first()
     );
     assert!(
         realm
@@ -1513,7 +1513,7 @@ fn foreign_promise_job_preflight_refusals_and_started_aborts_restore_the_caller(
     assert!(realm.promise_jobs.is_empty());
     assert_eq!(
         realm.record.global_environment.as_ref(),
-        realm.scopes.first()
+        realm.execution.scopes.first()
     );
     assert!(
         realm
@@ -1525,7 +1525,7 @@ fn foreign_promise_job_preflight_refusals_and_started_aborts_restore_the_caller(
     );
     assert!(!realm.job_active);
     assert_eq!(realm.call_depth, 0);
-    assert_eq!(realm.scopes.len(), 1);
+    assert_eq!(realm.execution.scopes.len(), 1);
     realm.limits.max_steps = None;
     assert_eq!(realm.eval("child.effects"), Ok(Value::Number(0.0)));
 }
@@ -1600,10 +1600,10 @@ fn suspended_async_generator_returns_await_with_the_source_realms_promise() {
     ));
     assert_eq!(
         realm.record.global_environment.as_ref(),
-        realm.scopes.first()
+        realm.execution.scopes.first()
     );
     assert_eq!(realm.call_depth, 0);
-    assert_eq!(realm.scopes.len(), 1);
+    assert_eq!(realm.execution.scopes.len(), 1);
     assert!(
         realm
             .objects
@@ -1674,7 +1674,7 @@ fn initial_and_completed_async_generator_returns_keep_the_method_realm() {
     "#),Ok(Value::Boolean(true)));
     assert_eq!(
         realm.record.global_environment.as_ref(),
-        realm.scopes.first()
+        realm.execution.scopes.first()
     );
 }
 
@@ -1811,9 +1811,9 @@ fn cross_realm_module_dependencies_keep_their_own_environments_through_await() {
     );
     assert_eq!(
         realm.record.global_environment.as_ref(),
-        realm.scopes.first()
+        realm.execution.scopes.first()
     );
-    assert_eq!(realm.scopes.len(), 1);
+    assert_eq!(realm.execution.scopes.len(), 1);
     assert_eq!(realm.call_depth, 0);
 }
 
@@ -1867,7 +1867,7 @@ fn borrowed_map_set_and_string_next_resume_creation_realms_before_returning_to_m
     "#),Ok(Value::String("[]".into())));
     assert_eq!(
         realm.record.global_environment.as_ref(),
-        realm.scopes.first()
+        realm.execution.scopes.first()
     );
 }
 
@@ -1961,7 +1961,7 @@ fn native_string_iterator_context_retains_then_releases_a_realm_after_prototype_
     );
     assert_eq!(
         realm.record.global_environment.as_ref(),
-        realm.scopes.first()
+        realm.execution.scopes.first()
     );
 }
 
@@ -2123,7 +2123,7 @@ fn helper_body_errors_initial_return_and_reentry_preserve_their_distinct_realms(
     "#),Ok(Value::String("[]".into())));
     assert_eq!(
         realm.record.global_environment.as_ref(),
-        realm.scopes.first()
+        realm.execution.scopes.first()
     );
 }
 
@@ -2228,7 +2228,7 @@ fn object_tags_preserve_brand_snapshots_accessor_realms_and_primitive_boxing() {
     "#),Ok(Value::String("[]".into())));
     assert_eq!(
         realm.record.global_environment.as_ref(),
-        realm.scopes.first()
+        realm.execution.scopes.first()
     );
 }
 
@@ -2320,9 +2320,9 @@ fn recursive_foreign_helper_callbacks_keep_the_two_mebibyte_guard_and_restore_re
             );
             assert_eq!(
                 realm.record.global_environment.as_ref(),
-                realm.scopes.first()
+                realm.execution.scopes.first()
             );
-            assert_eq!(realm.scopes.len(), 1);
+            assert_eq!(realm.execution.scopes.len(), 1);
             assert_eq!(realm.call_depth, 0);
         })
         .unwrap()
@@ -2385,7 +2385,7 @@ fn finalization_registry_realm_survives_foreign_new_target_revoked_callback_and_
     assert!(realm.objects.inspect(&prototype).is_err());
     assert_eq!(
         realm.record.global_environment.as_ref(),
-        realm.scopes.first()
+        realm.execution.scopes.first()
     );
 }
 
@@ -2446,7 +2446,7 @@ fn finalization_cleanup_starts_in_the_registry_realm_then_calls_the_callbacks_re
     );
     assert_eq!(
         realm.record.global_environment.as_ref(),
-        realm.scopes.first()
+        realm.execution.scopes.first()
     );
 }
 
@@ -2480,7 +2480,7 @@ fn foreign_finalization_preflight_refusals_and_started_host_aborts_restore_the_c
     assert_eq!(realm.remaining_steps, work);
     assert_eq!(
         realm.record.global_environment.as_ref(),
-        realm.scopes.first()
+        realm.execution.scopes.first()
     );
     realm.limits.max_steps = None;
     realm.limits.max_arguments = Some(0);
@@ -2491,7 +2491,7 @@ fn foreign_finalization_preflight_refusals_and_started_host_aborts_restore_the_c
     assert_eq!(realm.remaining_steps, work);
     assert_eq!(
         realm.record.global_environment.as_ref(),
-        realm.scopes.first()
+        realm.execution.scopes.first()
     );
     assert!(
         realm
@@ -2520,7 +2520,7 @@ fn foreign_finalization_preflight_refusals_and_started_host_aborts_restore_the_c
     ));
     assert_eq!(
         realm.record.global_environment.as_ref(),
-        realm.scopes.first()
+        realm.execution.scopes.first()
     );
     assert!(
         realm
@@ -2532,7 +2532,7 @@ fn foreign_finalization_preflight_refusals_and_started_host_aborts_restore_the_c
     );
     assert!(!realm.job_active);
     assert_eq!(realm.call_depth, 0);
-    assert_eq!(realm.scopes.len(), 1);
+    assert_eq!(realm.execution.scopes.len(), 1);
     realm.limits.max_steps = None;
     assert_eq!(
         realm.eval("JSON.stringify(child.state.read())"),
@@ -2553,10 +2553,10 @@ fn child_bootstrap_failure_restores_owned_source_context_job_flags_and_allowance
     realm
         .push_scope(std::collections::BTreeMap::new(), span)
         .unwrap();
-    let scopes = realm.scopes.clone();
-    let variable = realm.scopes.last().cloned();
-    realm.variable_environment = variable.clone();
-    realm.strict = true;
+    let scopes = realm.execution.scopes.clone();
+    let variable = realm.execution.scopes.last().cloned();
+    realm.execution.code.variable_environment = variable.clone();
+    realm.execution.code.strict = true;
     realm.tail_scope = Some(1);
     realm.limits.max_steps = Some(1000);
     realm.remaining_steps = Some(41);
@@ -2573,8 +2573,8 @@ fn child_bootstrap_failure_restores_owned_source_context_job_flags_and_allowance
             Err(Error::Unsupported { .. })
         ));
         assert!(child.job_active);
-        assert!(!child.strict);
-        assert_eq!(child.scopes.len(), 1);
+        assert!(!child.execution.code.strict);
+        assert_eq!(child.execution.scopes.len(), 1);
         Err(Error::Host {
             span,
             message: "stop initialization".into(),
@@ -2582,15 +2582,15 @@ fn child_bootstrap_failure_restores_owned_source_context_job_flags_and_allowance
     });
     assert!(matches!(result,Err(Error::Host{message,..}) if message=="stop initialization"));
     assert_eq!(realm.record.global_environment.as_ref(), Some(&parent));
-    assert_eq!(realm.scopes, scopes);
-    assert_eq!(realm.variable_environment, variable);
-    assert!(realm.strict);
+    assert_eq!(realm.execution.scopes, scopes);
+    assert_eq!(realm.execution.code.variable_environment, variable);
+    assert!(realm.execution.code.strict);
     assert_eq!(realm.tail_scope, Some(1));
     assert_eq!(realm.remaining_steps, Some(41));
     assert!(realm.job_active);
-    realm.scopes.truncate(1);
-    realm.variable_environment = None;
-    realm.strict = false;
+    realm.execution.scopes.truncate(1);
+    realm.execution.code.variable_environment = None;
+    realm.execution.code.strict = false;
     realm.tail_scope = None;
     realm.limits.max_steps = None;
     realm.remaining_steps = None;
@@ -2629,7 +2629,7 @@ fn repeated_public_child_creation_cannot_reset_script_or_job_work_allowances() {
     );
     assert!(!realm.job_active);
     assert_eq!(realm.call_depth, 0);
-    assert_eq!(realm.scopes.len(), 1);
+    assert_eq!(realm.execution.scopes.len(), 1);
     realm.limits.max_steps = None;
     assert_eq!(
         realm.eval("controller.read()>0 && controller.read()<256"),
@@ -2647,7 +2647,7 @@ fn repeated_public_child_creation_cannot_reset_script_or_job_work_allowances() {
     ));
     assert!(!realm.job_active);
     assert_eq!(realm.call_depth, 0);
-    assert_eq!(realm.scopes.len(), 1);
+    assert_eq!(realm.execution.scopes.len(), 1);
     realm.limits.max_steps = None;
     assert_eq!(realm.eval("controller.read()>0 && controller.read()<256 && Object.getPrototypeOf((()=>[])())===Array.prototype"),Ok(Value::Boolean(true)));
 }

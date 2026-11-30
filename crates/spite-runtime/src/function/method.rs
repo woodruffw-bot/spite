@@ -37,12 +37,17 @@ impl Realm {
         let method = MethodFunction {
             code: ScriptFunction {
                 kind: syntax.kind,
-                module: self.active_module.clone(),
-                environment: self.scopes.last().expect("active environment").clone(),
+                module: self.execution.code.module.clone(),
+                environment: self
+                    .execution
+                    .scopes
+                    .last()
+                    .expect("active environment")
+                    .clone(),
                 parameters: syntax.parameters.clone(),
                 body: ArrowBody::Block(syntax.body.clone()),
                 source: syntax.source.clone(),
-                strict: self.strict || syntax.body.is_strict(),
+                strict: self.execution.code.strict || syntax.body.is_strict(),
                 may_observe_arguments: self.source_may_observe_arguments(&syntax.source),
             },
             home_object: home_object.clone(),

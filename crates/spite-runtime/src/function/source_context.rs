@@ -1,17 +1,13 @@
 //! Caller restoration for source calls and resumed execution.
 
 use crate::environment::EnvironmentHandle;
-use crate::object::source_context::SourceExecutionContext;
+use crate::execution_context::{CodeContext, ExecutionContext};
 use crate::{Error, ObjectHandle, Realm};
 use spite_core::Span;
 
 pub(super) struct SourceCallContext {
     scope_depth: usize,
-    variable_environment: Option<EnvironmentHandle>,
-    #[cfg(feature = "annex_b")]
-    block_function_aliases: crate::annex_b::BlockFunctionAliases,
-    strict: bool,
-    module: Option<ObjectHandle>,
+    code: CodeContext,
 }
 
 impl Realm {
@@ -21,27 +17,18 @@ impl Realm {
         strict: bool,
         module: Option<ObjectHandle>,
     ) -> SourceCallContext {
+        let code = CodeContext::new(Some(environment.clone()), strict, module);
         let caller = SourceCallContext {
-            scope_depth: self.scopes.len(),
-            variable_environment: self.variable_environment.replace(environment.clone()),
-            #[cfg(feature = "annex_b")]
-            block_function_aliases: std::mem::take(&mut self.block_function_aliases),
-            strict: std::mem::replace(&mut self.strict, strict),
-            module: std::mem::replace(&mut self.active_module, module),
+            scope_depth: self.execution.scopes.len(),
+            code: std::mem::replace(&mut self.execution.code, code),
         };
-        self.scopes.push(environment);
+        self.execution.scopes.push(environment);
         caller
     }
 
     pub(super) fn leave_source_call_context(&mut self, caller: SourceCallContext) {
-        self.active_module = caller.module;
-        self.strict = caller.strict;
-        self.variable_environment = caller.variable_environment;
-        #[cfg(feature = "annex_b")]
-        {
-            self.block_function_aliases = caller.block_function_aliases;
-        }
-        self.scopes.truncate(caller.scope_depth);
+        self.execution.code = caller.code;
+        self.execution.scopes.truncate(caller.scope_depth);
     }
 
     pub(super) fn capture_source_execution_context(
@@ -49,29 +36,31 @@ impl Realm {
         base: usize,
         span: Span,
         allocation_message: &'static str,
-    ) -> Result<SourceExecutionContext, Error> {
-        let count = self.scopes.len() - base + 1;
+    ) -> Result<ExecutionContext, Error> {
+        let count = self.execution.scopes.len() - base + 1;
         self.object_work(span, |_, budget| budget.charge(count))?;
         let mut scopes = Vec::new();
         scopes.try_reserve(count).map_err(|_| Error::Limit {
             span,
             message: allocation_message.into(),
         })?;
-        scopes.push(self.scopes.first().expect("global environment").clone());
-        scopes.extend(self.scopes[base..].iter().cloned());
-        Ok(SourceExecutionContext {
+        scopes.push(
+            self.execution
+                .scopes
+                .first()
+                .expect("global environment")
+                .clone(),
+        );
+        scopes.extend(self.execution.scopes[base..].iter().cloned());
+        Ok(ExecutionContext {
             scopes,
-            variable: self.variable_environment.clone(),
-            #[cfg(feature = "annex_b")]
-            block_function_aliases: self.block_function_aliases.clone(),
-            strict: self.strict,
-            module: self.active_module.clone(),
+            code: self.execution.code.clone(),
         })
     }
 
     pub(super) fn with_source_execution_context<T>(
         &mut self,
-        context: SourceExecutionContext,
+        context: ExecutionContext,
         span: Span,
         execute: impl FnOnce(&mut Self) -> Result<T, Error>,
     ) -> Result<T, Error> {
@@ -83,26 +72,7 @@ impl Realm {
             .expect("saved global environment")
             .clone();
         let transition = self.enter_function_realm(&target, span)?;
-        let caller = SourceExecutionContext {
-            scopes: std::mem::replace(&mut self.scopes, context.scopes),
-            variable: std::mem::replace(&mut self.variable_environment, context.variable),
-            #[cfg(feature = "annex_b")]
-            block_function_aliases: std::mem::replace(
-                &mut self.block_function_aliases,
-                context.block_function_aliases,
-            ),
-            strict: std::mem::replace(&mut self.strict, context.strict),
-            module: std::mem::replace(&mut self.active_module, context.module),
-        };
-        let result = execute(self);
-        self.scopes = caller.scopes;
-        self.variable_environment = caller.variable;
-        #[cfg(feature = "annex_b")]
-        {
-            self.block_function_aliases = caller.block_function_aliases;
-        }
-        self.strict = caller.strict;
-        self.active_module = caller.module;
+        let result = self.with_execution_context(context, execute);
         self.leave_function_realm(transition, result)
     }
 }

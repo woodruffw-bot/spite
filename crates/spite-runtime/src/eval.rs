@@ -1,6 +1,7 @@
 //! PerformEval and EvalDeclarationInstantiation (19.2.1.1–3).
 
 use crate::environment::{EnvironmentHandle, ThisBinding};
+use crate::execution_context::ExecutionContext;
 use crate::{BindingState, CompletionKind, Error, ExceptionKind, Realm, Reference, Value};
 use spite_core::{DiagnosticKind, JsString, Span};
 use spite_parser::EvalContext;
@@ -65,10 +66,10 @@ impl Realm {
         let direct = mode == EvalMode::Direct;
         let mut context = EvalContext::default();
         if direct {
-            let strict = self.strict;
+            let strict = self.execution.code.strict;
             context.strict = strict;
             // GetThisEnvironment skips declarative/with/arrow environments.
-            let mut next = self.scopes.last().cloned();
+            let mut next = self.execution.scopes.last().cloned();
             while let Some(environment) = next {
                 let (caller, outer) = self.object_work(span, |objects, budget| {
                     budget.charge(1)?;
@@ -109,9 +110,15 @@ impl Realm {
         if script.statements().is_empty() {
             return Ok(Value::Undefined);
         }
-        let global = self.scopes.first().expect("global environment").clone();
+        let global = self
+            .execution
+            .scopes
+            .first()
+            .expect("global environment")
+            .clone();
         let outer = if direct {
-            self.scopes
+            self.execution
+                .scopes
                 .last()
                 .expect("caller lexical environment")
                 .clone()
@@ -124,7 +131,9 @@ impl Realm {
         let variable = if script.is_strict() {
             lexical.clone()
         } else if direct {
-            self.variable_environment
+            self.execution
+                .code
+                .variable_environment
                 .as_ref()
                 .expect("caller variable environment")
                 .clone()
@@ -133,25 +142,18 @@ impl Realm {
         };
         // The lexical chain retains the direct caller; indirect eval starts from
         // GlobalEnv. Restore all caller state after language and host failures.
-        let caller = std::mem::replace(&mut self.scopes, vec![global, lexical]);
-        let caller_strict = std::mem::replace(&mut self.strict, script.is_strict());
-        let caller_variable = self.variable_environment.replace(variable.clone());
-        #[cfg(feature = "annex_b")]
-        let caller_aliases = std::mem::take(&mut self.block_function_aliases);
-        let result = (|| {
-            self.instantiate_eval(&script, &variable)?;
-            let completion = self.statements(script.statements())?;
+        let context = ExecutionContext::new(
+            vec![global, lexical],
+            Some(variable.clone()),
+            script.is_strict(),
+            self.execution.code.module.clone(),
+        );
+        self.with_execution_context(context, |realm| {
+            realm.instantiate_eval(&script, &variable)?;
+            let completion = realm.statements(script.statements())?;
             debug_assert_eq!(completion.kind, CompletionKind::Normal);
             Ok(completion.value.unwrap_or(Value::Undefined))
-        })();
-        self.scopes = caller;
-        self.strict = caller_strict;
-        self.variable_environment = caller_variable;
-        #[cfg(feature = "annex_b")]
-        {
-            self.block_function_aliases = caller_aliases;
-        }
-        result
+        })
     }
 
     fn instantiate_eval(
@@ -170,7 +172,7 @@ impl Realm {
         }
         functions.reverse();
         let variables = script.var_declarations();
-        let global = self.scopes.first().expect("global environment") == variable;
+        let global = self.execution.scopes.first().expect("global environment") == variable;
         let names: Vec<_> = variables
             .iter()
             .map(|binding| (binding.name, binding.span))
@@ -179,13 +181,14 @@ impl Realm {
                 (name.name.as_str(), name.span)
             }))
             .collect();
-        if !self.strict {
+        if !self.execution.code.strict {
             if global {
                 self.check_eval_conflicts(variable, &names)?;
             }
             // Skip object environments without invoking property hooks. B.3.4
             // also lets eval hoist var declarations across catch parameter records.
             let mut environment = self
+                .execution
                 .scopes
                 .last()
                 .expect("eval lexical environment")

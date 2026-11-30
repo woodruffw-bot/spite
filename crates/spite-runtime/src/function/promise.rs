@@ -367,7 +367,7 @@ impl Realm {
         let job = PromiseJob {
             kind,
             realm,
-            module: self.active_module.clone(),
+            module: self.execution.code.module.clone(),
         };
         let moved = if self.promise_jobs.len() == self.promise_jobs.capacity() {
             self.promise_jobs.len()
@@ -621,14 +621,16 @@ impl Realm {
             }
         };
         let global = self
+            .execution
             .scopes
             .first()
             .expect("queued Promise has a Realm")
             .clone();
-        let caller_variable = self.variable_environment.replace(global);
-        let caller_strict = std::mem::replace(&mut self.strict, false);
-        let caller_scope_depth = self.scopes.len();
-        let caller_module = std::mem::replace(&mut self.active_module, job.module().cloned());
+        let caller_variable = self.execution.code.variable_environment.replace(global);
+        let caller_strict = std::mem::replace(&mut self.execution.code.strict, false);
+        let caller_scope_depth = self.execution.scopes.len();
+        let caller_module =
+            std::mem::replace(&mut self.execution.code.module, job.module().cloned());
         self.job_active = true;
         let result = (|| -> Result<(), Error> {
             match job.kind {
@@ -680,11 +682,11 @@ impl Realm {
             }
             Ok(())
         })();
-        self.active_module = caller_module;
+        self.execution.code.module = caller_module;
         self.job_active = false;
-        self.strict = caller_strict;
-        self.variable_environment = caller_variable;
-        debug_assert_eq!(self.scopes.len(), caller_scope_depth);
+        self.execution.code.strict = caller_strict;
+        self.execution.code.variable_environment = caller_variable;
+        debug_assert_eq!(self.execution.scopes.len(), caller_scope_depth);
         let result = self.leave_function_realm(transition, result);
         self.remaining_steps = caller_work;
         debug_assert_eq!((self.call_depth, self.evaluation_depth), (0, 0));

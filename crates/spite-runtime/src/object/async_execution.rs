@@ -1,8 +1,8 @@
 //! Traced source async-function state between Await jobs (27.7.5.3).
 
-use super::source_context::SourceExecutionContext;
 use super::{Budget, Error, Objects};
 use crate::environment::EnvironmentHandle;
+use crate::execution_context::ExecutionContext;
 use crate::function::{IteratorRecord, PromiseCapability};
 use crate::{Completion, Reference, Value};
 use spite_core::{JsSymbol, Span};
@@ -329,7 +329,7 @@ pub(crate) struct AsyncExecutionData {
     pub iteration_value: Option<Value>,
     #[cfg(feature = "annex_b")]
     pub legacy_iteration_target: Option<Span>,
-    pub context: Option<SourceExecutionContext>,
+    pub context: Option<ExecutionContext>,
     pub span: Span,
 }
 
@@ -409,7 +409,7 @@ impl AsyncExecutionData {
             .chain(
                 self.context
                     .iter()
-                    .filter_map(|context| context.module.as_ref())
+                    .filter_map(|context| context.code.module.as_ref())
                     .map(Some),
             )
             .chain(
@@ -484,7 +484,7 @@ impl AsyncExecutionData {
             .chain(
                 self.context
                     .iter()
-                    .flat_map(|context| context.scopes.iter().chain(&context.variable))
+                    .flat_map(ExecutionContext::environments)
                     .map(Some),
             )
     }

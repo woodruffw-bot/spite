@@ -85,7 +85,11 @@ impl Realm {
                     let Some(AsyncStatementFrame::With(environment)) = data.frames.pop() else {
                         unreachable!("with completion frame")
                     };
-                    let active = self.scopes.pop().expect("active with environment");
+                    let active = self
+                        .execution
+                        .scopes
+                        .pop()
+                        .expect("active with environment");
                     debug_assert_eq!(active, environment);
                     result =
                         result.map(|completion| completion.update_empty(Some(Value::Undefined)));
@@ -134,7 +138,7 @@ impl Realm {
                         unreachable!("iteration head frame");
                     };
                     if let Some(environment) = head.environment {
-                        let scope = self.scopes.pop().expect("iteration head scope");
+                        let scope = self.execution.scopes.pop().expect("iteration head scope");
                         debug_assert_eq!(scope, environment);
                     }
                 }
@@ -168,7 +172,7 @@ impl Realm {
                     if disposable {
                         result = self.dispose_environment_resources(&environment, result, span);
                     }
-                    let scope = self.scopes.pop().expect("active lexical scope");
+                    let scope = self.execution.scopes.pop().expect("active lexical scope");
                     debug_assert_eq!(scope, environment);
                 }
                 None => {

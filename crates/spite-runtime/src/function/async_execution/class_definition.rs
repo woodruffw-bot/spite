@@ -114,7 +114,11 @@ impl Realm {
             )?;
         } else {
             let name = class.name.as_ref().expect("class declaration name");
-            let environment = self.scopes.last().expect("declaration environment");
+            let environment = self
+                .execution
+                .scopes
+                .last()
+                .expect("declaration environment");
             self.objects
                 .environment_mut(environment)
                 .expect("declaration environment")

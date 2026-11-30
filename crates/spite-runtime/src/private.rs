@@ -54,7 +54,7 @@ impl Realm {
         name: &str,
         span: Span,
     ) -> Result<PrivateName, Error> {
-        let mut next = self.scopes.last().cloned();
+        let mut next = self.execution.scopes.last().cloned();
         while let Some(environment) = next {
             self.object_work(span, |_, budget| budget.charge(name.len() + 1))?;
             let record = self
@@ -71,7 +71,7 @@ impl Realm {
 
     pub(super) fn eval_private_names(&mut self, span: Span) -> Result<BTreeSet<String>, Error> {
         let mut names = BTreeSet::new();
-        let mut next = self.scopes.last().cloned();
+        let mut next = self.execution.scopes.last().cloned();
         while let Some(environment) = next {
             next = self.object_work(span, |objects, budget| {
                 budget.charge(1)?;

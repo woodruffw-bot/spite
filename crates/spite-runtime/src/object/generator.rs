@@ -1,8 +1,8 @@
 //! Source generator state and retained call environments (27.5.3).
 
-use super::source_context::SourceExecutionContext;
 use super::{Budget, Error, Objects};
 use crate::environment::EnvironmentHandle;
+use crate::execution_context::ExecutionContext;
 use spite_core::Span;
 use spite_heap::Handle;
 use spite_parser::ast::FunctionBody;
@@ -11,7 +11,7 @@ use spite_parser::ast::FunctionBody;
 pub(crate) struct GeneratorStart {
     pub body: FunctionBody,
     pub callee: Handle,
-    pub context: SourceExecutionContext,
+    pub context: ExecutionContext,
     pub root: EnvironmentHandle,
     pub span: Span,
 }
@@ -57,7 +57,7 @@ impl GeneratorData {
             .into_iter()
             .flat_map(|start| {
                 std::iter::once(Some(&start.callee))
-                    .chain(start.context.module.iter().map(Some))
+                    .chain(start.context.code.module.iter().map(Some))
                     .chain(start.environments().map(|environment| Some(&environment.0)))
             })
             .chain(self.execution().into_iter().flat_map(|data| data.trace()))
@@ -73,7 +73,7 @@ impl Objects {
     ) -> Result<Handle, Error> {
         budget.charge(1)?;
         self.inspect(&start.callee)?;
-        if let Some(module) = &start.context.module {
+        if let Some(module) = &start.context.code.module {
             self.module_realm(module)?;
         }
         for environment in start.environments() {

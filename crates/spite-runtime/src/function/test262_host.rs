@@ -1,7 +1,7 @@
 //! Explicit Test262 host capabilities; ordinary Realms receive no host object.
 
 use super::Builtin;
-use crate::object::source_context::SourceExecutionContext;
+use crate::execution_context::ExecutionContext;
 use crate::object::{DataDescriptor, DescriptorKind, PropertyDescriptor};
 use crate::{Error, ExceptionKind, Realm, Value};
 use spite_core::{DiagnosticKind, JsString, Span};
@@ -135,21 +135,19 @@ impl Realm {
         };
         let script = self.prepare_host_script(&source, span)?;
         self.object_work(span, |_, budget| budget.charge(1))?;
-        let global = self.scopes.first().expect("global environment").clone();
+        let global = self
+            .execution
+            .scopes
+            .first()
+            .expect("global environment")
+            .clone();
         let mut scopes = Vec::new();
         scopes.try_reserve_exact(1).map_err(|_| Error::Limit {
             span,
             message: "Script scope allocation failed".into(),
         })?;
         scopes.push(global.clone());
-        let context = SourceExecutionContext {
-            scopes,
-            variable: Some(global),
-            #[cfg(feature = "annex_b")]
-            block_function_aliases: Default::default(),
-            strict: false,
-            module: None,
-        };
+        let context = ExecutionContext::new(scopes, Some(global), false, None);
         // Re-entry belongs to the current execution sequence. In particular,
         // evaluate() must not reset the work allowance for each nested Script.
         let caller_job = std::mem::replace(&mut self.job_active, true);

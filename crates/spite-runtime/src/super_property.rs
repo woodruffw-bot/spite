@@ -35,7 +35,7 @@ impl Realm {
     }
 
     pub(crate) fn prepare_super_call(&mut self, span: Span) -> Result<SuperCallTarget, Error> {
-        let mut next = self.scopes.last().cloned();
+        let mut next = self.execution.scopes.last().cloned();
         let (environment, function, new_target) = loop {
             let environment = next.expect("validated derived constructor context");
             let (function_environment, function, target, outer) =
@@ -137,7 +137,7 @@ impl Realm {
         this_value: Value,
         span: Span,
     ) -> Result<Reference<'static>, Error> {
-        let mut next = self.scopes.last().cloned();
+        let mut next = self.execution.scopes.last().cloned();
         let mut base = Value::Undefined;
         while let Some(environment) = next {
             let (function, home, outer) = self.object_work(span, |objects, budget| {

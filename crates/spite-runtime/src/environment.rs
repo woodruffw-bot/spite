@@ -125,9 +125,9 @@ mod tests {
                 span,
             )
             .unwrap();
-        let captured = realm.scopes.last().unwrap().clone();
+        let captured = realm.execution.scopes.last().unwrap().clone();
         let reference = realm.resolve("x", span).unwrap();
-        realm.scopes.pop();
+        realm.execution.scopes.pop();
         realm
             .push_scope(
                 BTreeMap::from([("x".into(), binding(Value::Number(2.0)))]),
@@ -140,14 +140,14 @@ mod tests {
             .objects
             .create_environment(Some(captured), BTreeMap::new(), &mut Budget::new(100))
             .unwrap();
-        realm.scopes.push(nested);
+        realm.execution.scopes.push(nested);
         assert_eq!(realm.eval("x"), Ok(Value::Number(7.0)));
         assert_eq!(
             realm.collect(usize::MAX).unwrap().live,
             crate::test_support::REALM_ENTRIES + 3
         );
-        realm.scopes.pop();
-        realm.scopes.pop();
+        realm.execution.scopes.pop();
+        realm.execution.scopes.pop();
         assert_eq!(realm.eval("x"), Ok(Value::Number(0.0)));
         assert_eq!(realm.collect(usize::MAX).unwrap().reclaimed, 3);
     }
@@ -172,7 +172,7 @@ mod tests {
                     span,
                 )
                 .unwrap();
-            let environment = realm.scopes.last().unwrap().clone();
+            let environment = realm.execution.scopes.last().unwrap().clone();
             let reference = realm.resolve("x", span).unwrap();
             realm
                 .objects
@@ -180,7 +180,7 @@ mod tests {
                 .unwrap()
                 .bindings
                 .remove("x");
-            realm.strict = strict;
+            realm.execution.code.strict = strict;
             let result = realm.put(reference, Value::Number(7.0), span);
             let bindings = &realm.objects.environment(&environment).unwrap().bindings;
             if strict {
@@ -198,8 +198,8 @@ mod tests {
                 assert_eq!(binding.value, Some(Value::Number(7.0)));
                 assert!(binding.mutable && binding.deletable && !binding.strict);
             }
-            realm.scopes.pop();
-            realm.strict = false;
+            realm.execution.scopes.pop();
+            realm.execution.code.strict = false;
             assert_eq!(realm.eval("x"), Ok(Value::Number(1.0)));
             assert_eq!(
                 realm.eval("Object.hasOwn(globalThis,'x')"),
@@ -289,9 +289,9 @@ mod tests {
                 span,
             )
             .unwrap();
-        let old = realm.scopes.last().unwrap().clone();
+        let old = realm.execution.scopes.last().unwrap().clone();
         realm.create_per_iteration_environment(bindings).unwrap();
-        let current = realm.scopes.last().unwrap().clone();
+        let current = realm.execution.scopes.last().unwrap().clone();
         assert_ne!(old, current);
         assert_eq!(
             realm.objects.environment(&old).unwrap().outer,
@@ -309,7 +309,7 @@ mod tests {
             Ok(Value::Number(1.0))
         );
         assert_eq!(realm.eval("i + outer"), Ok(Value::Number(11.0)));
-        realm.scopes.pop();
+        realm.execution.scopes.pop();
         assert_eq!(realm.collect(usize::MAX).unwrap().reclaimed, 2);
     }
 
@@ -500,7 +500,7 @@ mod tests {
             realm.push_scope(scope, Span::new(0, 0)).unwrap();
             let result =
                 realm.can_reuse_for_environment(bindings, test.as_ref(), update.as_ref(), body);
-            realm.scopes.pop();
+            realm.execution.scopes.pop();
             result
         }
 

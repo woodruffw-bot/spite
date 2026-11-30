@@ -50,8 +50,8 @@ impl Realm {
         body: impl FnOnce(&mut Self) -> Result<T, Error>,
     ) -> Result<T, Error> {
         let previous = self.tail_scope.take();
-        if self.strict {
-            self.tail_scope = Some(self.scopes.len() - 1);
+        if self.execution.code.strict {
+            self.tail_scope = Some(self.execution.scopes.len() - 1);
         }
         let result = body(self);
         self.tail_scope = previous;
@@ -78,7 +78,7 @@ impl Realm {
         // Lexical disposal must follow the actual call, including its failure.
         // Caller resources belong to earlier activations and do not prevent a
         // callee from transferring its own execution context.
-        if self.scopes[start..].iter().any(|environment| {
+        if self.execution.scopes[start..].iter().any(|environment| {
             self.objects
                 .environment(environment)
                 .expect("active environment")

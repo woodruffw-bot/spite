@@ -30,7 +30,13 @@ impl Realm {
         let instantiate = declaration::needs_lexical_environment(statements.clone(), true);
         let environment = if instantiate {
             self.push_scope(BTreeMap::new(), statement.span)?;
-            Some(self.scopes.last().expect("switch environment").clone())
+            Some(
+                self.execution
+                    .scopes
+                    .last()
+                    .expect("switch environment")
+                    .clone(),
+            )
         } else {
             None
         };
@@ -186,7 +192,11 @@ impl Realm {
         };
         let result = result.map(|completion| completion.update_empty(Some(cursor.value)));
         if let Some(environment) = cursor.environment {
-            let active = self.scopes.pop().expect("active switch environment");
+            let active = self
+                .execution
+                .scopes
+                .pop()
+                .expect("active switch environment");
             debug_assert_eq!(active, environment);
         }
         result.map(Completion::consume_unlabelled_break)

@@ -11,7 +11,12 @@ impl Realm {
         &mut self,
         bindings: &[BindingElement],
     ) -> Result<(), Error> {
-        let environment = self.scopes.last().expect("using environment").clone();
+        let environment = self
+            .execution
+            .scopes
+            .last()
+            .expect("using environment")
+            .clone();
         for binding in bindings {
             self.tick(binding.pattern.span)?;
             let BindingPatternKind::Identifier(name) = &binding.pattern.kind else {

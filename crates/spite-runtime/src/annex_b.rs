@@ -37,7 +37,12 @@ impl Realm {
         if candidates.is_empty() {
             return Ok(());
         }
-        let global = self.scopes.first().expect("global environment").clone();
+        let global = self
+            .execution
+            .scopes
+            .first()
+            .expect("global environment")
+            .clone();
         let variable = eval_variable.unwrap_or(&global);
         let mut created: BTreeSet<_> = function_names
             .iter()
@@ -70,7 +75,7 @@ impl Realm {
             }
             sites.insert(span.start);
         }
-        self.block_function_aliases = BlockFunctionAliases::new(sites);
+        self.execution.code.block_function_aliases = BlockFunctionAliases::new(sites);
         Ok(())
     }
 
@@ -80,7 +85,12 @@ impl Realm {
         name: &str,
         span: Span,
     ) -> Result<bool, Error> {
-        let mut environment = self.scopes.last().expect("eval environment").clone();
+        let mut environment = self
+            .execution
+            .scopes
+            .last()
+            .expect("eval environment")
+            .clone();
         while &environment != variable {
             let (conflict, outer) = self.object_work(span, |objects, budget| {
                 budget.charge(1)?;
@@ -104,7 +114,7 @@ impl Realm {
         parameters: &[Parameter],
         environment: &EnvironmentHandle,
     ) -> Result<(), Error> {
-        if self.strict {
+        if self.execution.code.strict {
             return Ok(());
         }
         let candidates = body.annex_b_function_aliases();
@@ -129,7 +139,7 @@ impl Realm {
             }
             sites.insert(span.start);
         }
-        self.block_function_aliases = BlockFunctionAliases::new(sites);
+        self.execution.code.block_function_aliases = BlockFunctionAliases::new(sites);
         Ok(())
     }
 
@@ -165,17 +175,29 @@ impl Realm {
         let Some(name) = &function.name else {
             return Ok(());
         };
-        if !self.block_function_aliases.contains(name.span) {
+        if !self
+            .execution
+            .code
+            .block_function_aliases
+            .contains(name.span)
+        {
             return Ok(());
         }
-        let block = self.scopes.last().expect("block environment").clone();
+        let block = self
+            .execution
+            .scopes
+            .last()
+            .expect("block environment")
+            .clone();
         let mut source = Reference::Lexical(block, name.name.as_str().into());
         let value = self.get(&mut source, name.span)?;
         let variable = self
+            .execution
+            .code
             .variable_environment
             .as_ref()
             .expect("variable environment");
-        let target = if Some(variable) == self.scopes.first() {
+        let target = if Some(variable) == self.execution.scopes.first() {
             Reference::Global {
                 name: name.name.as_str().into(),
                 key: JsString::from(name.name.as_str()),

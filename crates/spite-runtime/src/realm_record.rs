@@ -2,7 +2,6 @@
 
 use crate::environment::EnvironmentHandle;
 use crate::function::Intrinsics;
-use crate::object::source_context::SourceExecutionContext;
 use crate::{Error, ObjectHandle, Realm, TimeZone};
 use spite_core::{JsString, Span};
 use spite_heap::Trace;
@@ -64,14 +63,7 @@ impl Realm {
             ..RealmRecord::default()
         };
         let parent = std::mem::replace(&mut self.record, child);
-        let caller = SourceExecutionContext {
-            scopes: std::mem::take(&mut self.scopes),
-            variable: self.variable_environment.take(),
-            #[cfg(feature = "annex_b")]
-            block_function_aliases: std::mem::take(&mut self.block_function_aliases),
-            strict: std::mem::replace(&mut self.strict, false),
-            module: self.active_module.take(),
-        };
+        let caller = std::mem::take(&mut self.execution);
         let tail_scope = self.tail_scope.take();
         let work = self.remaining_steps;
         let job = std::mem::replace(&mut self.job_active, true);
@@ -98,14 +90,7 @@ impl Realm {
             debug_assert!(target.inactive_realm.is_none());
             target.inactive_realm = Some(Box::new(child));
         }
-        self.scopes = caller.scopes;
-        self.variable_environment = caller.variable;
-        #[cfg(feature = "annex_b")]
-        {
-            self.block_function_aliases = caller.block_function_aliases;
-        }
-        self.strict = caller.strict;
-        self.active_module = caller.module;
+        self.execution = caller;
         self.tail_scope = tail_scope;
         self.remaining_steps = work;
         self.job_active = job;

@@ -66,7 +66,13 @@ impl Realm {
                 self.pattern_bindings(bindings.iter().map(|binding| &binding.pattern), mutable)?;
             self.push_scope(bindings, span)?;
             (
-                Some(self.scopes.last().expect("for header scope").clone()),
+                Some(
+                    self.execution
+                        .scopes
+                        .last()
+                        .expect("for header scope")
+                        .clone(),
+                ),
                 disposable,
             )
         } else {
@@ -180,7 +186,8 @@ impl Realm {
             // The environment is replaced in place. Keep its traced owner and
             // exit check synchronized with the scope actually being executed.
             cursor.environment = Some(
-                self.scopes
+                self.execution
+                    .scopes
                     .last()
                     .expect("per-iteration for environment")
                     .clone(),
@@ -200,7 +207,7 @@ impl Realm {
                 let span = active_statement(&data.body, Some(&cursor.location)).span;
                 result = self.dispose_environment_resources(&environment, result, span);
             }
-            let scope = self.scopes.pop().expect("for header scope");
+            let scope = self.execution.scopes.pop().expect("for header scope");
             debug_assert_eq!(scope, environment);
         }
         result

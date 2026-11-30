@@ -12,7 +12,7 @@ impl Realm {
         name: &'a str,
         span: Span,
     ) -> Result<Reference<'a>, Error> {
-        let mut next = self.scopes.last().cloned();
+        let mut next = self.execution.scopes.last().cloned();
         while let Some(handle) = next {
             self.tick(span)?;
             let scope = self
@@ -171,7 +171,7 @@ impl Realm {
                 Self::require_object_coercible(&base, span)?;
                 let key = self.reference_key(&mut key, span)?;
                 let written = self.set_property_value(&base, key, value, span)?;
-                if !written && self.strict {
+                if !written && self.execution.code.strict {
                     return Err(Self::exception(
                         ExceptionKind::TypeError,
                         span,
@@ -195,7 +195,7 @@ impl Realm {
                 };
                 let written =
                     self.set_property_with_receiver(&base, key, value, this_value, span)?;
-                if !written && self.strict {
+                if !written && self.execution.code.strict {
                     return Err(Self::exception(
                         ExceptionKind::TypeError,
                         span,
@@ -212,7 +212,7 @@ impl Realm {
                 let Some(binding) = bindings.get_mut(name.as_ref()) else {
                     // SetMutableBinding (9.1.1.1.5): an eval-created binding
                     // can be deleted after resolving the assignment's LHS.
-                    if self.strict {
+                    if self.execution.code.strict {
                         return Err(Self::exception(
                             ExceptionKind::ReferenceError,
                             span,
@@ -238,7 +238,7 @@ impl Realm {
                     ));
                 }
                 if !binding.mutable {
-                    if !binding.strict && !self.strict {
+                    if !binding.strict && !self.execution.code.strict {
                         return Ok(());
                     }
                     return Err(Self::exception(
@@ -249,7 +249,7 @@ impl Realm {
                 }
                 binding.value = Some(value);
             }
-            Reference::Unresolvable(name) if self.strict => {
+            Reference::Unresolvable(name) if self.execution.code.strict => {
                 return Err(Self::exception(
                     ExceptionKind::ReferenceError,
                     span,
@@ -280,7 +280,7 @@ impl Realm {
     ) -> Result<Value, Error> {
         // 9.1.1.2.6 rechecks HasProperty after resolving the reference.
         if !self.has_property(object, key, span)? {
-            if self.strict {
+            if self.execution.code.strict {
                 return Err(Self::exception(
                     ExceptionKind::ReferenceError,
                     span,
@@ -302,7 +302,7 @@ impl Realm {
     ) -> Result<(), Error> {
         // 9.1.1.2.5 checks the live binding before Set even for sloppy writes.
         let exists = self.has_property(object, &key, span)?;
-        if !exists && self.strict {
+        if !exists && self.execution.code.strict {
             return Err(Self::exception(
                 ExceptionKind::ReferenceError,
                 span,
@@ -310,7 +310,7 @@ impl Realm {
             ));
         }
         let written = self.set_property_value(&Value::Object(object.clone()), key, value, span)?;
-        if !written && self.strict {
+        if !written && self.execution.code.strict {
             return Err(Self::exception(
                 ExceptionKind::TypeError,
                 span,

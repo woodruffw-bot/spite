@@ -1192,17 +1192,17 @@ impl Realm {
             return Ok(intrinsics.object_prototype.clone());
         }
         // Establish the Realm identity before allocating any intrinsic function.
-        let bootstrap_scope = self.scopes.is_empty();
+        let bootstrap_scope = self.execution.scopes.is_empty();
         if bootstrap_scope {
             self.push_scope(std::collections::BTreeMap::new(), span)?;
         }
-        let realm = self.scopes[0].clone();
+        let realm = self.execution.scopes[0].clone();
         self.record.global_environment = Some(realm.clone());
         let result = self
             .object_work(span, |objects, _| objects.set_active_function_realm(&realm))
             .and_then(|()| self.create_object_intrinsics(span));
         if result.is_err() && bootstrap_scope {
-            self.scopes.clear();
+            self.execution.scopes.clear();
             self.record.global_environment = None;
             self.objects.clear_active_function_realm();
         }

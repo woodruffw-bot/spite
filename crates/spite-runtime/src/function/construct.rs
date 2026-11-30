@@ -710,7 +710,7 @@ mod tests {
         else {
             panic!()
         };
-        let expected = realm.scopes[0].clone();
+        let expected = realm.execution.scopes[0].clone();
         assert_eq!(
             realm
                 .function_realm_environment(&proxy, Span::new(0, 0))
@@ -827,14 +827,14 @@ mod tests {
         assert_eq!(realm.eval("new F"), Err(Error::Thrown(Value::Number(7.0))));
         assert_eq!(realm.call_depth, 0);
         assert_eq!(realm.evaluation_depth, 0);
-        assert_eq!(realm.scopes.len(), 1);
-        assert!(!realm.strict);
+        assert_eq!(realm.execution.scopes.len(), 1);
+        assert!(!realm.execution.code.strict);
         assert_eq!(realm.eval("sloppy=7;sloppy"), Ok(Value::Number(7.0)));
         realm.eval("function G(){new G;}").unwrap();
         assert!(matches!(realm.eval("new G"), Err(Error::Limit { .. })));
         assert_eq!(realm.call_depth, 0);
         assert_eq!(realm.evaluation_depth, 0);
-        assert_eq!(realm.scopes.len(), 1);
+        assert_eq!(realm.execution.scopes.len(), 1);
         assert_eq!(realm.eval("effect"), Ok(Value::Number(0.0)));
     }
 }

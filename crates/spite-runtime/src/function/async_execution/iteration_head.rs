@@ -116,7 +116,11 @@ impl Realm {
         let statement = active_statement(&data.body, Some(&head.location));
         let span = statement.span;
         if let Some(environment) = head.environment {
-            let scope = self.scopes.pop().expect("iteration RHS environment");
+            let scope = self
+                .execution
+                .scopes
+                .pop()
+                .expect("iteration RHS environment");
             debug_assert_eq!(scope, environment);
         }
         let frame = if matches!(statement.kind, StatementKind::ForIn { .. }) {

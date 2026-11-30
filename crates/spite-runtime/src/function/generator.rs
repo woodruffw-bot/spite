@@ -155,7 +155,7 @@ impl Realm {
     ) -> Result<Value, Error> {
         let asynchronous = invocation.code.kind == spite_parser::ast::FunctionKind::AsyncGenerator;
         let callee = invocation.callee.clone();
-        let base = self.scopes.len();
+        let base = self.execution.scopes.len();
         let (value, constructor) = self.with_ordinary_call(invocation, span, |realm, body| {
             // EvaluateGeneratorBody performs all declaration/parameter setup at
             // the call. Only the initialized body waits for the first next().

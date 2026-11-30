@@ -54,7 +54,7 @@ impl AsyncGeneratorData {
             .flat_map(Trace::trace)
             .chain(self.start.iter().flat_map(|start| {
                 std::iter::once(Some(&start.callee))
-                    .chain(start.context.module.iter().map(Some))
+                    .chain(start.context.code.module.iter().map(Some))
                     .chain(start.environments().map(|environment| Some(&environment.0)))
             }))
     }
@@ -69,7 +69,7 @@ impl Objects {
     ) -> Result<Handle, Error> {
         budget.charge(1)?;
         self.inspect(&start.callee)?;
-        if let Some(module) = &start.context.module {
+        if let Some(module) = &start.context.code.module {
             self.module_realm(module)?;
         }
         for environment in start.environments() {

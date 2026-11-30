@@ -73,7 +73,12 @@ impl Realm {
         mut resumed: Option<Value>,
     ) -> Result<Step, Error> {
         let BindingSource { elements, kind } = binding_source(&data.body, binding_location(data));
-        let environment = self.scopes.last().expect("body lexical scope").clone();
+        let environment = self
+            .execution
+            .scopes
+            .last()
+            .expect("body lexical scope")
+            .clone();
         for (element, binding) in elements.iter().enumerate().skip(first) {
             if let Some(value) = resumed.take() {
                 match kind {

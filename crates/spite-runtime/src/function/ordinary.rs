@@ -179,7 +179,12 @@ impl Realm {
             if separate_parameters {
                 self.push_scope(parameters, span)?;
             }
-            let environment = self.scopes.last().expect("parameter environment").clone();
+            let environment = self
+                .execution
+                .scopes
+                .last()
+                .expect("parameter environment")
+                .clone();
             if arguments_needed {
                 let value = if code.strict || non_simple {
                     self.unmapped_arguments(arguments.as_slice(), span)?
@@ -215,7 +220,7 @@ impl Realm {
     }
 
     pub(crate) fn this_value(&mut self, span: Span) -> Result<Value, Error> {
-        let mut next = self.scopes.last().cloned();
+        let mut next = self.execution.scopes.last().cloned();
         while let Some(environment) = next {
             let (function, outer) = self.object_work(span, |objects, _| {
                 let environment = objects.environment(&environment)?;
@@ -259,7 +264,7 @@ impl Realm {
     }
 
     pub(crate) fn new_target_value(&mut self, span: Span) -> Result<Value, Error> {
-        let mut next = self.scopes.last().cloned();
+        let mut next = self.execution.scopes.last().cloned();
         while let Some(environment) = next {
             let (function, target, outer) = self.object_work(span, |objects, _| {
                 let environment = objects.environment(&environment)?;
@@ -295,7 +300,12 @@ impl Realm {
             }
             spite_parser::ast::FunctionKind::Ordinary => intrinsics.function_prototype.clone(),
         };
-        let mut environment = self.scopes.last().expect("active environment").clone();
+        let mut environment = self
+            .execution
+            .scopes
+            .last()
+            .expect("active environment")
+            .clone();
         // 15.2.5: a named expression captures a private immutable self binding.
         let local_name = syntax.name.as_ref().filter(|_| expression);
         if let Some(name) = local_name {
@@ -317,7 +327,7 @@ impl Realm {
             syntax,
             environment.clone(),
             &function_prototype,
-            self.strict || syntax.body.is_strict(),
+            self.execution.code.strict || syntax.body.is_strict(),
             span,
         )?;
         if let Some(name) = local_name {
@@ -351,7 +361,7 @@ impl Realm {
             .clone();
         let code = ScriptFunction {
             kind: syntax.kind,
-            module: self.active_module.clone(),
+            module: self.execution.code.module.clone(),
             environment,
             parameters: syntax.parameters.clone(),
             body: ArrowBody::Block(syntax.body.clone()),
@@ -485,7 +495,7 @@ mod tests {
             ),
             Ok(value.clone())
         );
-        realm.strict = true;
+        realm.execution.code.strict = true;
         assert!(matches!(
             realm.put(
                 Reference::Lexical(environment.clone(), "local".into()),
@@ -540,7 +550,7 @@ mod tests {
             scope.bindings["f"].value,
             Some(Value::Object(handle.clone()))
         );
-        assert_eq!(realm.scopes.len(), 1);
+        assert_eq!(realm.execution.scopes.len(), 1);
         assert_eq!(realm.call_depth, 0);
         assert_eq!(realm.evaluation_depth, 0);
     }

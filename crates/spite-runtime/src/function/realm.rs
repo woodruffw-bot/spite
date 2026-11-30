@@ -2,8 +2,8 @@
 
 use super::Intrinsics;
 use crate::environment::EnvironmentHandle;
+use crate::execution_context::ExecutionContext;
 use crate::object::Error as ObjectError;
-use crate::object::source_context::SourceExecutionContext;
 use crate::{Error, ObjectHandle, Realm};
 use spite_core::Span;
 
@@ -12,7 +12,7 @@ use spite_core::Span;
 pub(crate) struct RealmTransition {
     previous: EnvironmentHandle,
     target: EnvironmentHandle,
-    context: SourceExecutionContext,
+    context: ExecutionContext,
     tail_scope: Option<usize>,
 }
 
@@ -125,16 +125,15 @@ impl Realm {
             .set_active_function_realm(target)
             .expect("validated target global environment");
         let tail_scope = self.tail_scope.take();
-        let context = SourceExecutionContext {
-            scopes: std::mem::replace(&mut self.scopes, scopes),
-            variable: self.variable_environment.replace(target.clone()),
-            #[cfg(feature = "annex_b")]
-            block_function_aliases: std::mem::take(&mut self.block_function_aliases),
-            strict: std::mem::replace(&mut self.strict, false),
-            // Builtin contexts have null ScriptOrModule; GetActiveScriptOrModule
-            // still sees the suspended caller. Source drivers install their own.
-            module: self.active_module.clone(),
-        };
+        // Builtin contexts have null ScriptOrModule; GetActiveScriptOrModule
+        // still sees the suspended caller. Source drivers install their own.
+        let execution = ExecutionContext::new(
+            scopes,
+            Some(target.clone()),
+            false,
+            self.execution.code.module.clone(),
+        );
+        let context = std::mem::replace(&mut self.execution, execution);
         Ok(Some(RealmTransition {
             previous: current,
             target: target.clone(),
@@ -180,14 +179,7 @@ impl Realm {
         self.objects
             .set_active_function_realm(&transition.previous)
             .expect("caller environment remains live");
-        self.scopes = transition.context.scopes;
-        self.variable_environment = transition.context.variable;
-        #[cfg(feature = "annex_b")]
-        {
-            self.block_function_aliases = transition.context.block_function_aliases;
-        }
-        self.strict = transition.context.strict;
-        self.active_module = transition.context.module;
+        self.execution = transition.context;
         self.tail_scope = transition.tail_scope;
         result
     }

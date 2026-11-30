@@ -155,7 +155,7 @@ fn escaped_functions_retain_metadata_records_and_symbols_after_a_refused_host_re
         .module_environment(module.root.handle())
         .unwrap()
         .unwrap();
-    realm.scopes.push(environment);
+    realm.execution.scopes.push(environment);
     realm.job_active = true;
     realm.remaining_steps = Some(0);
     assert!(matches!(
@@ -163,7 +163,7 @@ fn escaped_functions_retain_metadata_records_and_symbols_after_a_refused_host_re
         Err(Error::Limit { .. })
     ));
     realm.job_active = false;
-    realm.scopes.pop();
+    realm.execution.scopes.pop();
     expose(&mut realm, &module);
     realm.eval("ns.store();let get=ns.meta;ns=null").unwrap();
     drop(module);

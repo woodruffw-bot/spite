@@ -174,25 +174,23 @@ impl Realm {
             .objects
             .environment(&root)
             .map_err(Error::InvalidObject)?;
-        let context = crate::object::source_context::SourceExecutionContext {
-            // Linking fixed the Module environment's outer global. Evaluation
+        let context = crate::execution_context::ExecutionContext::new(
+            // Linking fixes the Module environment's outer global. Evaluation
             // may be entered from a different Realm or a Promise job.
-            scopes: vec![
+            vec![
                 environment
                     .outer
                     .clone()
                     .expect("Module global environment"),
                 root.clone(),
             ],
-            variable: Some(root.clone()),
-            #[cfg(feature = "annex_b")]
-            block_function_aliases: Default::default(),
-            strict: true,
-            module: match &environment.this {
+            Some(root.clone()),
+            true,
+            match &environment.this {
                 Some(crate::environment::ThisBinding::Module(record)) => Some(record.clone()),
                 _ => unreachable!("Module environment"),
             },
-        };
+        );
         self.with_source_execution_context(context, span, execute)
     }
 
@@ -681,7 +679,7 @@ impl Realm {
     fn abort_async_execution(&mut self, base: usize, error: Error) -> Error {
         // Registration prepaid resource release. Host aborts clear captures even
         // at budget zero and never invoke JavaScript cleanup.
-        for environment in &self.scopes[base..] {
+        for environment in &self.execution.scopes[base..] {
             self.objects
                 .take_environment_disposable_resources(environment)
                 .expect("active async scope");

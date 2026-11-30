@@ -76,7 +76,7 @@ impl Realm {
         let environment = self.prepare_iteration_head_scope(binding, span)?;
         let result = self.expression(iterable);
         if environment.is_some() {
-            self.scopes.pop();
+            self.execution.scopes.pop();
         }
         result
     }
@@ -96,7 +96,8 @@ impl Realm {
             let bindings = self.pattern_bindings([binding], mutable)?;
             self.push_scope(bindings, span)?;
             Ok(Some(
-                self.scopes
+                self.execution
+                    .scopes
                     .last()
                     .expect("iteration head environment")
                     .clone(),
@@ -127,7 +128,7 @@ impl Realm {
             } else {
                 result
             };
-            self.scopes.pop();
+            self.execution.scopes.pop();
             result
         } else {
             result
@@ -148,7 +149,11 @@ impl Realm {
             let bindings = self.pattern_bindings([pattern], mutable)?;
             self.push_scope(bindings, span)?;
             Ok(Some((
-                self.scopes.last().expect("iteration environment").clone(),
+                self.execution
+                    .scopes
+                    .last()
+                    .expect("iteration environment")
+                    .clone(),
                 disposable,
             )))
         } else {

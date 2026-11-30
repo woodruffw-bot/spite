@@ -17,7 +17,7 @@ impl Realm {
         // 14.11.2 restores the old environment on every completion, including
         // host failures that bypass JavaScript catch/finally.
         let result = self.statement(body);
-        self.scopes.pop();
+        self.execution.scopes.pop();
         result.map(|completion| completion.update_empty(Some(Value::Undefined)))
     }
 
@@ -30,11 +30,11 @@ impl Realm {
         let Value::Object(object) = self.box_primitive(value, expression_span)? else {
             unreachable!("ToObject returns an object");
         };
-        let outer = self.scopes.last().cloned();
+        let outer = self.execution.scopes.last().cloned();
         let environment = self.object_work(span, |objects, budget| {
             objects.create_with_environment(outer, object, budget)
         })?;
-        self.scopes.push(environment.clone());
+        self.execution.scopes.push(environment.clone());
         Ok(environment)
     }
 

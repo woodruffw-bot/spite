@@ -100,7 +100,13 @@ impl Realm {
         let instantiate = declaration::needs_lexical_environment(body.iter(), true);
         let environment = if instantiate {
             self.push_scope(BTreeMap::new(), span)?;
-            Some(self.scopes.last().expect("block environment").clone())
+            Some(
+                self.execution
+                    .scopes
+                    .last()
+                    .expect("block environment")
+                    .clone(),
+            )
         } else {
             None
         };
@@ -130,7 +136,11 @@ impl Realm {
         let completion = completion.map(|completion| completion.update_empty(normal));
         if let Some(environment) = block.environment {
             let result = self.dispose_environment_resources(&environment, completion, block.span);
-            let active = self.scopes.pop().expect("active block environment");
+            let active = self
+                .execution
+                .scopes
+                .pop()
+                .expect("active block environment");
             debug_assert_eq!(active, environment);
             result
         } else {

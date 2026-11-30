@@ -152,9 +152,14 @@ impl Realm {
             );
         }
         self.push_scope(bindings, span)?;
-        let environment = self.scopes.last().expect("class environment").clone();
-        let previous_strict = self.strict;
-        self.strict = true;
+        let environment = self
+            .execution
+            .scopes
+            .last()
+            .expect("class environment")
+            .clone();
+        let previous_strict = self.execution.code.strict;
+        self.execution.code.strict = true;
         Ok(ClassDefinitionContext {
             environment,
             previous_strict,
@@ -162,9 +167,9 @@ impl Realm {
     }
 
     pub(super) fn leave_class_definition(&mut self, context: &ClassDefinitionContext) {
-        while let Some(environment) = self.scopes.pop() {
+        while let Some(environment) = self.execution.scopes.pop() {
             if environment == context.environment {
-                self.strict = context.previous_strict;
+                self.execution.code.strict = context.previous_strict;
                 return;
             }
         }
@@ -262,13 +267,22 @@ impl Realm {
         // acquire the class body's shadowing private names.
         if !private_names.is_empty() {
             self.push_scope(BTreeMap::new(), span)?;
-            let environment = self.scopes.last().expect("class private environment");
+            let environment = self
+                .execution
+                .scopes
+                .last()
+                .expect("class private environment");
             self.objects
                 .environment_mut(environment)
                 .expect("class private environment")
                 .private_names = private_names;
         }
-        let environment = self.scopes.last().expect("class body environment").clone();
+        let environment = self
+            .execution
+            .scopes
+            .last()
+            .expect("class body environment")
+            .clone();
         let Value::Object(function) = self.allocate_ordinary_function(
             &syntax.constructor,
             environment.clone(),
@@ -368,7 +382,7 @@ impl Realm {
                 .push(super::class_static::StaticElement::Block {
                     code: super::ScriptFunction {
                         kind: spite_parser::ast::FunctionKind::Ordinary,
-                        module: self.active_module.clone(),
+                        module: self.execution.code.module.clone(),
                         environment: state.environment.clone(),
                         parameters: Rc::from([]),
                         body: spite_parser::ast::ArrowBody::Block(body.clone()),
@@ -407,7 +421,7 @@ impl Realm {
                     initializer: initializer.as_ref().map(|expression| {
                         super::class_field::FieldInitializer {
                             expression: expression.clone(),
-                            module: self.active_module.clone(),
+                            module: self.execution.code.module.clone(),
                             environment: state.environment.clone(),
                             home_object: home.clone(),
                         }
@@ -539,7 +553,7 @@ mod tests {
             (foreign, ObjectError::Heap(spite_heap::Error::ForeignHandle)),
             (stale, ObjectError::Heap(spite_heap::Error::StaleHandle)),
             (
-                realm.scopes.last().unwrap().0.clone(),
+                realm.execution.scopes.last().unwrap().0.clone(),
                 ObjectError::WrongKind,
             ),
         ] {
@@ -591,7 +605,7 @@ mod tests {
             (non_constructor, ObjectError::WrongKind),
         ] {
             let result = realm.objects.create_function_environment(
-                realm.scopes.last().unwrap().clone(),
+                realm.execution.scopes.last().unwrap().clone(),
                 BTreeMap::new(),
                 Value::Undefined,
                 crate::environment::FunctionContext {

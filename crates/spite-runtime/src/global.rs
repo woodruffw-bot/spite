@@ -15,7 +15,7 @@ impl Realm {
         // quotas and checked allocation still apply.
         self.remaining_steps = None;
         let span = Span::new(0, 0);
-        if self.scopes.is_empty() {
+        if self.execution.scopes.is_empty() {
             self.push_scope(BTreeMap::new(), span)?;
         }
         let prototype = self.ensure_object_intrinsics(span)?;
@@ -497,7 +497,7 @@ impl Realm {
     fn global_declarative_reference<'a>(&self, name: &'a str) -> Option<Reference<'a>> {
         // 9.1.1.4.5–7 select the live binding. A reentrant Script can introduce
         // a lexical declaration after resolution or Annex B var instantiation.
-        let environment = self.scopes.first().expect("global environment");
+        let environment = self.execution.scopes.first().expect("global environment");
         self.objects
             .environment(environment)
             .expect("global environment")
@@ -879,7 +879,7 @@ mod tests {
             ),
             Ok(Value::Undefined)
         );
-        realm.strict = true;
+        realm.execution.code.strict = true;
         assert!(matches!(
             realm.get(
                 &mut Reference::Global {
@@ -916,10 +916,10 @@ mod tests {
                 }
             );
             if result.is_ok() {
-                let creation_realm = realm.scopes[0].clone();
+                let creation_realm = realm.execution.scopes[0].clone();
                 assert_eq!(realm.eval("Number(7)"), Ok(Value::Number(7.0)));
                 assert_eq!(
-                    realm.scopes.as_slice(),
+                    realm.execution.scopes.as_slice(),
                     std::slice::from_ref(&creation_realm)
                 );
                 assert_eq!(
@@ -942,7 +942,7 @@ mod tests {
                     crate::test_support::REALM_ENTRIES
                 );
             } else {
-                assert!(realm.scopes.is_empty());
+                assert!(realm.execution.scopes.is_empty());
             }
         }
     }

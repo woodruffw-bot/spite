@@ -150,7 +150,7 @@ mod tests {
             (foreign, ObjectError::Heap(spite_heap::Error::ForeignHandle)),
             (stale, ObjectError::Heap(spite_heap::Error::StaleHandle)),
             (plain.clone(), ObjectError::NotCallable),
-            (realm.scopes[0].0.clone(), ObjectError::WrongKind),
+            (realm.execution.scopes[0].0.clone(), ObjectError::WrongKind),
         ] {
             let replacement: Rc<[PrivateMethod]> = vec![PrivateMethod {
                 name: methods[0].name.clone(),

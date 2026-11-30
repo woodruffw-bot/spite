@@ -40,12 +40,18 @@ impl Realm {
         };
         let arrow = ScriptFunction {
             kind,
-            module: self.active_module.clone(),
-            environment: self.scopes.last().expect("active environment").clone(),
+            module: self.execution.code.module.clone(),
+            environment: self
+                .execution
+                .scopes
+                .last()
+                .expect("active environment")
+                .clone(),
             parameters: parameters.clone(),
             body: body.clone(),
             source: source.clone(),
-            strict: self.strict || matches!(body, ArrowBody::Block(body) if body.is_strict()),
+            strict: self.execution.code.strict
+                || matches!(body, ArrowBody::Block(body) if body.is_strict()),
             may_observe_arguments: false,
         };
         let function =
@@ -149,7 +155,12 @@ impl Realm {
         parameters: &[Parameter],
         arguments: &mut std::vec::IntoIter<Value>,
     ) -> Result<(), Error> {
-        let environment = self.scopes.last().expect("parameter environment").clone();
+        let environment = self
+            .execution
+            .scopes
+            .last()
+            .expect("parameter environment")
+            .clone();
         let mut names = BTreeSet::new();
         let mut duplicates = false;
         // A single plain identifier cannot introduce duplicate bound names.
@@ -198,15 +209,25 @@ impl Realm {
         body: Option<&FunctionBody>,
         span: Span,
     ) -> Result<(), Error> {
-        let parameter_environment = self.scopes.last().expect("parameter environment").clone();
+        let parameter_environment = self
+            .execution
+            .scopes
+            .last()
+            .expect("parameter environment")
+            .clone();
         let separate = parameters.iter().any(Parameter::contains_expression);
         if separate {
             // ECMA-262 10.2.11: pattern expressions cannot see body vars, even
             // through closures created by defaults or computed property keys.
             self.push_scope(BTreeMap::new(), span)?;
         }
-        let environment = self.scopes.last().expect("var environment").clone();
-        self.variable_environment = Some(environment.clone());
+        let environment = self
+            .execution
+            .scopes
+            .last()
+            .expect("var environment")
+            .clone();
+        self.execution.code.variable_environment = Some(environment.clone());
         if let Some(body) = body {
             let functions = body.function_declarations();
             let function_names: std::collections::BTreeSet<_> = functions
@@ -302,8 +323,13 @@ impl Realm {
     ) -> Result<EnvironmentHandle, Error> {
         // ECMA-262 10.2.11: strict bodies reuse the var environment. The
         // separate sloppy environment only affects lookup if it has bindings.
-        let var_environment = self.scopes.last().expect("var environment").clone();
-        if !self.strict
+        let var_environment = self
+            .execution
+            .scopes
+            .last()
+            .expect("var environment")
+            .clone();
+        if !self.execution.code.strict
             && crate::declaration::needs_lexical_environment(body.statements().iter(), false)
         {
             self.push_scope(BTreeMap::new(), span)?;
@@ -327,6 +353,7 @@ impl Realm {
             Some(&var_environment),
         )?;
         Ok(self
+            .execution
             .scopes
             .last()
             .expect("function body environment")
@@ -461,6 +488,6 @@ mod tests {
         assert_eq!(realm.eval("log"), Ok(Value::String(JsString::from(""))));
         assert_eq!(realm.call_depth, 0);
         assert_eq!(realm.evaluation_depth, 0);
-        assert_eq!(realm.scopes.len(), 1);
+        assert_eq!(realm.execution.scopes.len(), 1);
     }
 }

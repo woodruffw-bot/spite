@@ -41,7 +41,6 @@ mod module;
 pub(crate) use module::ModuleExecutionStatus;
 pub(crate) use module::ModuleLinkState;
 mod module_namespace;
-pub(crate) mod source_context;
 pub(crate) use disposable_stack::{DisposableResource, DisposableStackKind, DisposalHint};
 mod iterator;
 mod map;

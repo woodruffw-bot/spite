@@ -1,7 +1,7 @@
 //! Realm storage, host entry points and Script evaluation.
 
-use crate::environment::EnvironmentHandle;
-use crate::{CompletionKind, Error, Limits, ModuleImportRequest, ObjectHandle, RootedValue, Value};
+use crate::execution_context::{CodeContext, ExecutionContext};
+use crate::{CompletionKind, Error, Limits, ModuleImportRequest, RootedValue, Value};
 use crate::{function, object, realm_record};
 use spite_parser::ast::Script;
 use std::collections::VecDeque;
@@ -22,24 +22,18 @@ use std::collections::VecDeque;
 pub struct Realm {
     pub(crate) record: realm_record::RealmRecord,
     pub(crate) test262_agents: Option<function::AgentContext>,
-    pub(crate) scopes: Vec<EnvironmentHandle>,
-    // Lexical scopes may nest without changing the current VariableEnvironment.
-    pub(crate) variable_environment: Option<EnvironmentHandle>,
-    #[cfg(feature = "annex_b")]
-    pub(crate) block_function_aliases: crate::annex_b::BlockFunctionAliases,
+    pub(crate) execution: ExecutionContext,
     pub(crate) limits: Limits,
     pub(crate) remaining_steps: Option<usize>,
     pub(crate) call_depth: usize,
     pub(crate) tail_scope: Option<usize>,
     pub(crate) evaluation_depth: usize,
-    pub(crate) strict: bool,
     pub(crate) objects: object::Objects,
     // 9.11: retained until the embedding explicitly ends its synchronous sequence.
     pub(crate) kept_alive: Vec<RootedValue>,
     // One host job is one execution sequence and one work allowance.
     pub(crate) job_active: bool,
     pub(crate) promise_jobs: VecDeque<function::PromiseJob>,
-    pub(crate) active_module: Option<ObjectHandle>,
     pub(crate) module_async_order: usize,
     pub(crate) module_import_requests: Option<VecDeque<ModuleImportRequest>>,
     pub(crate) gc_requests: VecDeque<function::GcRequest>,
@@ -60,21 +54,16 @@ impl Realm {
         Self {
             record: realm_record::RealmRecord::default(),
             test262_agents: None,
-            scopes: Vec::new(),
-            variable_environment: None,
-            #[cfg(feature = "annex_b")]
-            block_function_aliases: Default::default(),
+            execution: ExecutionContext::default(),
             limits,
             remaining_steps: limits.max_steps,
             call_depth: 0,
             tail_scope: None,
             evaluation_depth: 0,
-            strict: false,
             objects: object::Objects::with_limits(limits.max_heap_entries, limits.max_properties),
             kept_alive: Vec::new(),
             job_active: false,
             promise_jobs: VecDeque::new(),
-            active_module: None,
             module_async_order: 0,
             module_import_requests: None,
             gc_requests: VecDeque::new(),
@@ -138,16 +127,15 @@ impl Realm {
     /// Evaluates a Script already validated by the parser.
     pub fn evaluate(&mut self, script: &Script) -> Result<Value, Error> {
         self.initialize_realm()?;
-        let caller_variable =
-            std::mem::replace(&mut self.variable_environment, self.scopes.first().cloned());
-        let caller_module = self.active_module.take();
-        #[cfg(feature = "annex_b")]
-        let caller_aliases = std::mem::take(&mut self.block_function_aliases);
-        let caller_strict = self.strict;
+        let code = CodeContext::new(
+            self.execution.scopes.first().cloned(),
+            script.is_strict(),
+            None,
+        );
+        let mut caller = std::mem::replace(&mut self.execution.code, code);
         if !self.job_active {
             self.remaining_steps = self.limits.max_steps;
         }
-        self.strict = script.is_strict();
         let result = (|| {
             self.instantiate_global(script)?;
             let completion = self.statements(script.statements())?;
@@ -155,15 +143,11 @@ impl Realm {
             debug_assert_eq!(completion.kind, CompletionKind::Normal);
             Ok(completion.value.unwrap_or(Value::Undefined))
         })();
-        if self.job_active {
-            self.variable_environment = caller_variable;
-            self.strict = caller_strict;
+        if !self.job_active {
+            caller.variable_environment = self.execution.code.variable_environment.take();
+            caller.strict = self.execution.code.strict;
         }
-        self.active_module = caller_module;
-        #[cfg(feature = "annex_b")]
-        {
-            self.block_function_aliases = caller_aliases;
-        }
+        self.execution.code = caller;
         result
     }
 }

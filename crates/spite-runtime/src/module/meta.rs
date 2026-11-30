@@ -17,7 +17,7 @@ impl Realm {
         span: Span,
     ) -> Result<Option<ObjectHandle>, Error> {
         self.object_work(span, |_, budget| budget.charge(1))?;
-        Ok(self.active_module.clone())
+        Ok(self.execution.code.module.clone())
     }
 }
 

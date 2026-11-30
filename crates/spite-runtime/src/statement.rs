@@ -76,7 +76,11 @@ impl Realm {
             StatementKind::Class(class) => {
                 let value = self.class_definition(class, None)?;
                 let name = class.name.as_ref().expect("class declaration name");
-                let environment = self.scopes.last().expect("declaration environment");
+                let environment = self
+                    .execution
+                    .scopes
+                    .last()
+                    .expect("declaration environment");
                 self.objects
                     .environment_mut(environment)
                     .expect("declaration environment")
@@ -134,13 +138,18 @@ impl Realm {
             }
             StatementKind::Block(body) => {
                 self.push_scope(BTreeMap::new(), statement.span)?;
-                let environment = self.scopes.last().expect("block environment").clone();
+                let environment = self
+                    .execution
+                    .scopes
+                    .last()
+                    .expect("block environment")
+                    .clone();
                 let result = self
                     .instantiate(body.iter(), false, true)
                     .and_then(|()| self.statements(body));
                 let result =
                     self.dispose_environment_resources(&environment, result, statement.span);
-                self.scopes.pop();
+                self.execution.scopes.pop();
                 result
             }
             StatementKind::With { object, body } => {
@@ -200,7 +209,7 @@ impl Realm {
                 let result = self
                     .instantiate(statements, false, true)
                     .and_then(|()| self.case_block(clauses, &input));
-                self.scopes.pop();
+                self.execution.scopes.pop();
                 result.map(Completion::consume_unlabelled_break)
             }
             // ECMA-262 14.7.3.2: the result is the last non-empty body value,
@@ -245,8 +254,12 @@ impl Realm {
                             false,
                         )?;
                         self.push_scope(scope, statement.span)?;
-                        let environment =
-                            self.scopes.last().expect("using loop environment").clone();
+                        let environment = self
+                            .execution
+                            .scopes
+                            .last()
+                            .expect("using loop environment")
+                            .clone();
                         let result = self.initialize_using_bindings(bindings).and_then(|()| {
                             self.for_body(test.as_ref(), update.as_ref(), body, &[], labels)
                         });
@@ -255,7 +268,7 @@ impl Realm {
                             result,
                             statement.span,
                         );
-                        self.scopes.pop();
+                        self.execution.scopes.pop();
                         result
                     }
                     Some(ForInitializer::Var(bindings)) => {
@@ -278,7 +291,7 @@ impl Realm {
                                 labels,
                             )
                         });
-                        self.scopes.pop();
+                        self.execution.scopes.pop();
                         result
                     }
                     _ => {
@@ -419,7 +432,7 @@ impl Realm {
         {
             return false;
         }
-        let Some(current) = self.scopes.last() else {
+        let Some(current) = self.execution.scopes.last() else {
             return false;
         };
         let Ok(environment) = self.objects.environment(current) else {
@@ -593,7 +606,11 @@ impl Realm {
             .flat_map(|binding| binding.pattern.bound_names())
         {
             self.tick(span)?;
-            let handle = self.scopes.last().expect("loop environment exists");
+            let handle = self
+                .execution
+                .scopes
+                .last()
+                .expect("loop environment exists");
             let scope = &self
                 .objects
                 .environment(handle)
@@ -616,7 +633,11 @@ impl Realm {
         if next.is_empty() {
             return Ok(());
         }
-        let current = self.scopes.last().expect("loop environment exists");
+        let current = self
+            .execution
+            .scopes
+            .last()
+            .expect("loop environment exists");
         let outer = self
             .objects
             .environment(current)
@@ -626,7 +647,11 @@ impl Realm {
         let next = self.object_work(bindings[0].pattern.span, |objects, budget| {
             objects.create_environment(outer, next, budget)
         })?;
-        *self.scopes.last_mut().expect("loop environment exists") = next;
+        *self
+            .execution
+            .scopes
+            .last_mut()
+            .expect("loop environment exists") = next;
         Ok(())
     }
 
@@ -642,7 +667,7 @@ impl Realm {
         let result = self
             .initialize_pattern(parameter, value, &environment)
             .and_then(|()| self.statement(&handler.body));
-        self.scopes.pop();
+        self.execution.scopes.pop();
         result
     }
 
@@ -677,7 +702,12 @@ impl Realm {
             );
         }
         self.push_scope(bindings, handler.span)?;
-        let environment = self.scopes.last().expect("catch environment").clone();
+        let environment = self
+            .execution
+            .scopes
+            .last()
+            .expect("catch environment")
+            .clone();
         #[cfg(feature = "annex_b")]
         {
             self.objects

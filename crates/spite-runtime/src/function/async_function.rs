@@ -73,7 +73,7 @@ impl Realm {
         // Async function/concise-body evaluation creates a fresh Promise before
         // declaration instantiation. Public Promise bindings/methods are unused.
         let capability = self.intrinsic_promise_capability(span)?;
-        let base = self.scopes.len();
+        let base = self.execution.scopes.len();
         match execute(self, &capability, base) {
             Ok(AsyncBodyOutcome::Yielded(_)) => unreachable!("async body cannot yield"),
             Ok(AsyncBodyOutcome::Suspended) => (),
