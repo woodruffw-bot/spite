@@ -45,6 +45,7 @@ mod super_property;
 #[path = "../tests/common/realm_entries.rs"]
 mod test_support;
 mod time_zone;
+mod try_statement;
 #[cfg(test)]
 mod typed_array_tests;
 mod unary;

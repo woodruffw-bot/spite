@@ -160,39 +160,7 @@ impl Realm {
                 body,
                 handler,
                 finalizer,
-            } => {
-                // Calls in the protected body must still reach its handler or
-                // finalizer. A catch without finally and the finalizer itself
-                // can contain tail positions (15.10.2).
-                let tail_scope = self.agent.tail_scope.take();
-                let body_result = self.statement(body);
-                self.agent.tail_scope = if finalizer.is_none() {
-                    tail_scope
-                } else {
-                    None
-                };
-                let mut result = match body_result {
-                    Err(error) if error.is_language_exception() => match handler {
-                        Some(handler) => self.catch_clause(handler, error),
-                        None => Err(error),
-                    },
-                    other => other,
-                };
-                self.agent.tail_scope = tail_scope;
-                // Host failures cannot enter or be suppressed by language control.
-                if result.as_ref().is_err_and(|e| !e.is_language_exception()) {
-                    return result;
-                }
-                // ECMA-262 14.15.3: a normal finalizer preserves the protected
-                // completion, ignoring its own value. An abrupt one replaces it.
-                if let Some(finalizer) = finalizer {
-                    let finalizer_result = self.statement(finalizer)?;
-                    if finalizer_result.kind != CompletionKind::Normal {
-                        result = Ok(finalizer_result);
-                    }
-                }
-                result.map(|c| c.update_empty(Some(Value::Undefined)))
-            }
+            } => self.try_statement(body, handler.as_deref(), finalizer.as_deref()),
             StatementKind::Switch {
                 discriminant,
                 clauses,

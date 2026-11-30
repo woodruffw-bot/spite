@@ -4,6 +4,7 @@ use super::{Budget, Error, Objects};
 use crate::environment::EnvironmentHandle;
 use crate::execution_context::ExecutionContext;
 use crate::function::{IteratorRecord, PromiseCapability};
+use crate::try_statement::TryFrame;
 use crate::{Completion, Reference, Value};
 use spite_core::{JsSymbol, Span};
 use spite_heap::{Handle, Trace};
@@ -71,15 +72,7 @@ pub(crate) struct AsyncBlockCursor {
 #[derive(Debug)]
 pub(crate) struct AsyncTryCursor {
     pub location: StatementLocation,
-    pub phase: AsyncTryPhase,
-    pub pending: Option<Result<Completion, crate::Error>>,
-}
-
-#[derive(Clone, Copy, Debug)]
-pub(crate) enum AsyncTryPhase {
-    Body,
-    Catch,
-    Finally,
+    pub frame: TryFrame,
 }
 
 #[derive(Debug)]
@@ -209,11 +202,7 @@ impl AsyncStatementFrame {
             Self::With(_) => None,
             Self::CatchBinding { value, .. } => Some(value),
             Self::If => None,
-            Self::Try(cursor) => match cursor.pending.as_ref() {
-                Some(Ok(completion)) => completion.value.as_ref(),
-                Some(Err(crate::Error::Thrown(value))) => Some(value),
-                _ => None,
-            },
+            Self::Try(cursor) => cursor.frame.retained_value(),
             Self::Scope { .. } => None,
             Self::Loop(cursor) => Some(&cursor.value),
             Self::For(cursor) => Some(&cursor.value),
