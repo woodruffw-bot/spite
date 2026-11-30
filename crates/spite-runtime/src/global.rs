@@ -1,7 +1,7 @@
 //! Ordinary global object and the object half of the global environment (9.1.1.4).
 
 use crate::object::{DataDescriptor, Property};
-use crate::{Error, ExceptionKind, ObjectHandle, Realm, Value};
+use crate::{Error, ExceptionKind, ObjectHandle, Realm, Reference, Value};
 use spite_core::{JsString, Span};
 use std::collections::BTreeMap;
 
@@ -473,27 +473,25 @@ impl Realm {
         name: &str,
         key: JsString,
         value: Value,
-        resolved: bool,
         span: Span,
     ) -> Result<(), Error> {
-        let object = self.global_object();
-        // An RHS can delete an already-resolved property (9.1.1.2.5).
-        if resolved && self.strict && !self.has_property(&object, &key, span)? {
-            return Err(Self::exception(
-                ExceptionKind::ReferenceError,
+        // 9.1.1.4.5 selects the live binding. A reentrant Script can introduce
+        // a lexical declaration after resolution or Annex B var instantiation.
+        let environment = self.scopes.first().expect("global environment");
+        if self
+            .objects
+            .environment(environment)
+            .expect("global environment")
+            .bindings
+            .contains_key(name)
+        {
+            return self.put(
+                Reference::Lexical(environment.clone(), name.into()),
+                value,
                 span,
-                format!("{name} is not defined"),
-            ));
+            );
         }
-        let written = self.set_property_value(&Value::Object(object), key, value, span)?;
-        if !written && self.strict {
-            return Err(Self::exception(
-                ExceptionKind::TypeError,
-                span,
-                format!("{name} is not writable"),
-            ));
-        }
-        Ok(())
+        self.set_object_binding(&self.global_object(), name, key, value, span)
     }
 
     pub(super) fn missing_global_property(

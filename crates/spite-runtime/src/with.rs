@@ -81,33 +81,4 @@ impl Realm {
         }
         self.get_property(object, &key, span)
     }
-
-    pub(super) fn with_set_binding(
-        &mut self,
-        object: &ObjectHandle,
-        name: &str,
-        value: Value,
-        span: Span,
-    ) -> Result<(), Error> {
-        // 9.1.1.2.5: a strict write to a disappeared binding is ReferenceError;
-        // an existing binding that rejects Set is TypeError.
-        let key = JsString::from(name);
-        let exists = self.has_property(object, &key, span)?;
-        if !exists && self.strict {
-            return Err(Self::exception(
-                ExceptionKind::ReferenceError,
-                span,
-                format!("{name} is not defined"),
-            ));
-        }
-        let written = self.set_property_value(&Value::Object(object.clone()), key, value, span)?;
-        if !written && self.strict {
-            return Err(Self::exception(
-                ExceptionKind::TypeError,
-                span,
-                "property is not writable",
-            ));
-        }
-        Ok(())
-    }
 }

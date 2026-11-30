@@ -2,7 +2,7 @@
 
 use crate::environment::BindingState;
 use crate::reference::Reference;
-use crate::{Error, ExceptionKind, Realm, Value};
+use crate::{Error, ExceptionKind, ObjectHandle, Realm, Value};
 use spite_core::{JsString, Span};
 use spite_parser::ast::{Expr, ExprKind, PropertyName};
 
@@ -177,7 +177,8 @@ impl Realm {
                 }
             }
             Reference::ObjectBinding { object, name } => {
-                self.with_set_binding(&object, &name, value, span)?;
+                let key = JsString::from(name.as_ref());
+                self.set_object_binding(&object, &name, key, value, span)?;
             }
             Reference::SuperProperty {
                 base,
@@ -252,9 +253,10 @@ impl Realm {
                     format!("{name} is not defined"),
                 ));
             }
-            Reference::Global { name, key } => self.put_global(&name, key, value, true, span)?,
+            Reference::Global { name, key } => self.put_global(&name, key, value, span)?,
             Reference::Unresolvable(name) => {
-                self.put_global(&name, JsString::from(name.as_ref()), value, false, span)?;
+                let global = Value::Object(self.global_object());
+                self.set_property_value(&global, JsString::from(name.as_ref()), value, span)?;
             }
             Reference::UnsupportedGlobal(name) => {
                 return Err(Self::unsupported(
@@ -266,6 +268,31 @@ impl Realm {
         Ok(())
     }
 
-    // ECMA-262 14.15.2: the parameter environment encloses the block environment
-    // and is restored before any pending finally or outer handler executes.
+    pub(crate) fn set_object_binding(
+        &mut self,
+        object: &ObjectHandle,
+        name: &str,
+        key: JsString,
+        value: Value,
+        span: Span,
+    ) -> Result<(), Error> {
+        // 9.1.1.2.5 checks the live binding before Set even for sloppy writes.
+        let exists = self.has_property(object, &key, span)?;
+        if !exists && self.strict {
+            return Err(Self::exception(
+                ExceptionKind::ReferenceError,
+                span,
+                format!("{name} is not defined"),
+            ));
+        }
+        let written = self.set_property_value(&Value::Object(object.clone()), key, value, span)?;
+        if !written && self.strict {
+            return Err(Self::exception(
+                ExceptionKind::TypeError,
+                span,
+                "property is not writable",
+            ));
+        }
+        Ok(())
+    }
 }

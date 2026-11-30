@@ -447,6 +447,61 @@ fn eval_var_and_function_declarations_cross_catch_parameters_with_annex_b() {
 }
 
 #[test]
+#[cfg(feature = "annex_b")]
+fn eval_block_function_write_checks_the_live_global_property() {
+    assert_true(
+        r#"
+            let seen, trace = '';
+            const marker = {};
+            const original = Object.getPrototypeOf(globalThis);
+            const prototype = new Proxy(Object.create(original), {
+                has(object, key) {
+                    if (key === 'annexAlias') { trace += 'has'; throw marker; }
+                    return Reflect.has(object, key);
+                },
+                set(object, key, value, receiver) {
+                    if (key === 'annexAlias') trace += 'set';
+                    return Reflect.set(object, key, value, receiver);
+                }
+            });
+            try {
+                eval(`
+                    delete globalThis.annexAlias;
+                    Object.setPrototypeOf(globalThis, prototype);
+                    { function annexAlias() {} }
+                `);
+            } catch (error) {
+                seen = error;
+            } finally {
+                Object.setPrototypeOf(globalThis, original);
+            }
+            trace === 'has' && seen === marker && !Object.hasOwn(globalThis, 'annexAlias')
+        "#,
+    );
+}
+
+#[test]
+#[cfg(feature = "annex_b")]
+fn legacy_global_writes_use_lexical_bindings_added_by_reentrant_scripts() {
+    let mut realm = Realm::default();
+    realm.install_test262_host().unwrap();
+    common::assert_true_in(
+        &mut realm,
+        r#"
+            eval(`
+                $262.evalScript('let annexAlias = 7');
+                { function annexAlias() { return 42; } }
+            `);
+            eval(`
+                for (var initialized = ($262.evalScript('let initialized = 8'), 9) in null) {}
+            `);
+            annexAlias() === 42 && globalThis.annexAlias === undefined &&
+                initialized === 9 && globalThis.initialized === undefined
+        "#,
+    );
+}
+
+#[test]
 fn with_environments_are_skipped_for_conflicts_and_initializers_resolve_live() {
     assert_true(
         r#"
