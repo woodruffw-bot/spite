@@ -2,7 +2,6 @@
 
 use super::typed_array_methods::Method;
 use crate::binary_data::ElementType;
-use crate::object::{ArrayBufferError, Budget, Objects};
 use crate::{Error, ExceptionKind, ObjectHandle, Realm, Value};
 use spite_core::{JsString, Span};
 
@@ -200,7 +199,7 @@ impl Realm {
         let source_start = Self::typed_array_mutation_byte_index(view, start, span)?;
         let target_start = Self::typed_array_mutation_byte_index(view, target, span)?;
         let bytes = Self::typed_array_mutation_bytes(view.element, count, span)?;
-        self.typed_array_mutation_buffer_work(span, |objects, budget| {
+        self.buffer_storage_work(span, |objects, budget| {
             objects.move_array_buffer_bytes(&view.buffer, source_start, target_start, bytes, budget)
         })
     }
@@ -353,7 +352,7 @@ impl Realm {
                 .array_buffer
                 .prototype
                 .clone();
-            let snapshot = self.typed_array_backing_work(span, |objects, budget| {
+            let snapshot = self.array_buffer_work(span, |objects, budget| {
                 objects.clone_array_buffer(
                     &prototype,
                     &source.buffer,
@@ -368,7 +367,7 @@ impl Realm {
         };
         let target_start = Self::typed_array_mutation_byte_index(target, offset, span)?;
         if source.element == target.element {
-            return self.typed_array_mutation_buffer_work(span, |objects, budget| {
+            return self.buffer_storage_work(span, |objects, budget| {
                 objects.copy_array_buffer_bytes(
                     &source_buffer,
                     source_start,
@@ -382,7 +381,7 @@ impl Realm {
         let mut source_index = source_start;
         for index in 0..source_length {
             self.tick(span)?;
-            let bytes = self.typed_array_mutation_buffer_work(span, |objects, budget| {
+            let bytes = self.buffer_storage_work(span, |objects, budget| {
                 objects.read_array_buffer_bytes(
                     &source_buffer,
                     source_index,
@@ -410,33 +409,5 @@ impl Realm {
                 .ok_or_else(|| Self::typed_array_set_range_error(span))?;
         }
         Ok(())
-    }
-
-    fn typed_array_mutation_buffer_work<T>(
-        &mut self,
-        span: Span,
-        work: impl FnOnce(&mut Objects, &mut Budget) -> Result<T, ArrayBufferError>,
-    ) -> Result<T, Error> {
-        let result = self.object_work(span, |objects, budget| match work(objects, budget) {
-            Err(ArrayBufferError::Storage(error)) => Err(error),
-            // Move/distinct-copy staging and bounded I/O do not normatively
-            // allocate a new Data Block. Native allocation failure stays host.
-            Err(ArrayBufferError::Capacity) => {
-                Err(crate::object::Error::Heap(spite_heap::Error::Capacity))
-            }
-            result => Ok(result),
-        })?;
-        result.map_err(|error| {
-            let kind = match error {
-                ArrayBufferError::OutOfBounds => ExceptionKind::RangeError,
-                ArrayBufferError::Detached
-                | ArrayBufferError::NotResizable
-                | ArrayBufferError::SameBuffer => ExceptionKind::TypeError,
-                ArrayBufferError::Storage(_) | ArrayBufferError::Capacity => {
-                    unreachable!("host errors returned above")
-                }
-            };
-            Self::exception(kind, span, error.to_string())
-        })
     }
 }

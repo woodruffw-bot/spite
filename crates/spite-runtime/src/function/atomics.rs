@@ -159,12 +159,12 @@ impl Realm {
             let bytes = self.integer_work(span, |budget| {
                 witness.element.encode(value.clone(), little_endian, budget)
             })?;
-            self.buffer_value_work(span, |objects, budget| {
+            self.buffer_storage_work(span, |objects, budget| {
                 objects.write_array_buffer_bytes(&buffer, byte_index, &bytes[..size], budget)
             })?;
             return Ok(value);
         }
-        let bytes = self.buffer_value_work(span, |objects, budget| {
+        let bytes = self.buffer_storage_work(span, |objects, budget| {
             objects.read_array_buffer_bytes(&buffer, byte_index, size, budget)
         })?;
         // Decode the return value before writing, so an opted-in BigInt or
@@ -222,7 +222,7 @@ impl Realm {
         };
         // No JavaScript or concurrent agent can run between this ordinary
         // buffer read and write. Shared data blocks need a separate backend.
-        self.buffer_value_work(span, |objects, budget| {
+        self.buffer_storage_work(span, |objects, budget| {
             objects.write_array_buffer_bytes(&buffer, byte_index, &updated[..size], budget)
         })?;
         Ok(old)
@@ -285,7 +285,7 @@ impl Realm {
                 .clone();
             Ok((backing, index))
         })?;
-        let access = self.buffer_value_work(span, |_, budget| {
+        let access = self.buffer_storage_work(span, |_, budget| {
             backing.prepare_atomic(byte_index, size, budget)
         })?;
         if matches!(method, Member::AtomicsWait) {
@@ -405,7 +405,7 @@ impl Realm {
         // Storage preparation can allocate or lock the sparse directory. It
         // returns an owning Arc and releases that lock before the atomic step
         // described by Atomics.isLockFree (25.4.11). No JS runs in either step.
-        let access = self.buffer_value_work(span, |objects, budget| {
+        let access = self.buffer_storage_work(span, |objects, budget| {
             objects
                 .inspect(buffer)?
                 .shared_array_buffer_data()

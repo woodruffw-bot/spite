@@ -391,7 +391,7 @@ impl Realm {
                 .byte_offset
                 .checked_add(index)
                 .ok_or_else(|| Self::uint8_base64_capacity(span))?;
-            let bytes = self.uint8_buffer_work(span, |objects, budget| {
+            let bytes = self.buffer_storage_work(span, |objects, budget| {
                 objects.read_array_buffer_bytes(&layout.buffer, offset, count, budget)
             })?;
             let symbols = [

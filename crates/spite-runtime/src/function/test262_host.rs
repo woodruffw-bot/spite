@@ -238,7 +238,7 @@ impl Realm {
                 "ArrayBuffer detach key mismatch",
             ));
         }
-        self.buffer_value_work(span, |objects, budget| {
+        self.buffer_storage_work(span, |objects, budget| {
             objects.detach_array_buffer(&buffer, budget)
         })?;
         Ok(Value::Undefined)

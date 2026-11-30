@@ -28,6 +28,7 @@ pub mod object;
 mod optional_chain;
 mod private;
 mod realm;
+mod realm_buffer;
 mod realm_finalization;
 mod realm_object;
 mod realm_proxy;

@@ -38,7 +38,7 @@ impl Realm {
             message: "waiter identity capacity exceeded".into(),
         })?;
         let owner = waits.owner.clone();
-        if !self.buffer_value_work(span, |_, budget| {
+        if !self.buffer_storage_work(span, |_, budget| {
             backing.register_waiter(index, access, expected, &owner, id, budget)
         })? {
             return Ok(Value::String("not-equal".into()));
@@ -55,7 +55,7 @@ impl Realm {
         // SuspendThisAgent reenters the original critical section before JS
         // resumes, including after a notification. Timeout and notify compete
         // here; synchronous zero timeouts also register and participate.
-        let mut batch = self.buffer_value_work(span, |_, budget| {
+        let mut batch = self.buffer_storage_work(span, |_, budget| {
             backing.take_timed_waiter(id, &owner, budget)
         })?;
         let timed_out = !batch.take_targets().is_empty();

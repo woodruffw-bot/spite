@@ -1,7 +1,6 @@
 //! TypedArray construction and shared construction factories (23.2.2, 23.2.5.1).
 
 use crate::binary_data::ElementType;
-use crate::object::{ArrayBufferError, Budget, Objects};
 use crate::{Error, ExceptionKind, ObjectHandle, Realm, Value};
 use spite_core::{JsString, Span, WellKnownSymbol};
 
@@ -159,7 +158,7 @@ impl Realm {
             .array_buffer
             .prototype
             .clone();
-        let buffer = self.typed_array_backing_work(span, |objects, budget| {
+        let buffer = self.array_buffer_work(span, |objects, budget| {
             objects.create_array_buffer(&buffer_prototype, byte_length, None, budget)
         })?;
         // The fresh object is unobservable until returned. Install only complete
@@ -287,7 +286,7 @@ impl Realm {
                 .array_buffer
                 .prototype
                 .clone();
-            let buffer = self.typed_array_backing_work(span, |objects, budget| {
+            let buffer = self.array_buffer_work(span, |objects, budget| {
                 objects.clone_array_buffer(
                     &buffer_prototype,
                     &source_buffer,
@@ -318,29 +317,6 @@ impl Realm {
             })?;
         }
         Ok(result)
-    }
-
-    pub(super) fn typed_array_backing_work<T>(
-        &mut self,
-        span: Span,
-        work: impl FnOnce(&mut Objects, &mut Budget) -> Result<T, ArrayBufferError>,
-    ) -> Result<T, Error> {
-        let result = self.object_work(span, |objects, budget| match work(objects, budget) {
-            Err(ArrayBufferError::Storage(error)) => Err(error),
-            result => Ok(result),
-        })?;
-        result.map_err(|error| {
-            let kind = match error {
-                ArrayBufferError::Capacity | ArrayBufferError::OutOfBounds => {
-                    ExceptionKind::RangeError
-                }
-                ArrayBufferError::Detached
-                | ArrayBufferError::NotResizable
-                | ArrayBufferError::SameBuffer => ExceptionKind::TypeError,
-                ArrayBufferError::Storage(_) => unreachable!("host errors returned above"),
-            };
-            Self::exception(kind, span, error.to_string())
-        })
     }
 
     fn typed_array_iterator_list(

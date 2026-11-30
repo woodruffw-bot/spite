@@ -1,7 +1,7 @@
 //! Uint8Array hexadecimal conversion (23.3.1.2, 23.3.2.2/.4, 23.3.3).
 
 use crate::binary_data::ElementType;
-use crate::object::{self, ArrayBufferError, Budget, DataDescriptor, Objects};
+use crate::object::{self, ArrayBufferError, Budget, DataDescriptor};
 use crate::{Error, ExceptionKind, ObjectHandle, Realm, Value};
 use spite_core::{JsString, Span};
 
@@ -225,7 +225,7 @@ impl Realm {
         bytes: &[u8],
         span: Span,
     ) -> Result<(), Error> {
-        self.uint8_buffer_work(span, |objects, budget| {
+        self.buffer_storage_work(span, |objects, budget| {
             for (index, byte) in bytes.iter().enumerate() {
                 let index = u64::try_from(index).map_err(|_| ArrayBufferError::OutOfBounds)?;
                 let offset = layout
@@ -296,7 +296,7 @@ impl Realm {
                 .byte_offset
                 .checked_add(index)
                 .ok_or_else(|| Self::uint8_hex_capacity(span))?;
-            let bytes = self.uint8_buffer_work(span, |objects, budget| {
+            let bytes = self.buffer_storage_work(span, |objects, budget| {
                 objects.read_array_buffer_bytes(&layout.buffer, offset, count, budget)
             })?;
             for byte in &bytes[..count] {
@@ -317,37 +317,6 @@ impl Realm {
         // JsString's existing Vec-to-Arc API performs the final shared-storage
         // conversion; it does not expose a fallible allocation boundary.
         Ok(Value::String(JsString::from_code_units(units)))
-    }
-
-    pub(super) fn uint8_buffer_work<T>(
-        &mut self,
-        span: Span,
-        work: impl FnOnce(&mut Objects, &mut Budget) -> Result<T, ArrayBufferError>,
-    ) -> Result<T, Error> {
-        let result = self.object_work(span, |objects, budget| match work(objects, budget) {
-            Err(ArrayBufferError::Storage(error)) => Err(error),
-            // Lazy sparse-page allocation is host storage, not the normative
-            // fresh backing allocation used by AllocateTypedArray above.
-            Err(ArrayBufferError::Capacity) => {
-                Err(object::Error::Heap(spite_heap::Error::Capacity))
-            }
-            result => Ok(result),
-        })?;
-        result.map_err(|error| {
-            Self::exception(
-                match error {
-                    ArrayBufferError::OutOfBounds => ExceptionKind::RangeError,
-                    ArrayBufferError::Detached
-                    | ArrayBufferError::NotResizable
-                    | ArrayBufferError::SameBuffer => ExceptionKind::TypeError,
-                    ArrayBufferError::Capacity | ArrayBufferError::Storage(_) => {
-                        unreachable!("host errors returned above")
-                    }
-                },
-                span,
-                error.to_string(),
-            )
-        })
     }
 
     fn uint8_hex_syntax(error: HexError, span: Span) -> Error {

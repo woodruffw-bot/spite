@@ -97,7 +97,7 @@ impl Realm {
             message: "asynchronous waiter identity capacity exceeded".into(),
         })?;
         let owner = waits.owner.clone();
-        let registered = self.buffer_value_work(span, |_, budget| {
+        let registered = self.buffer_storage_work(span, |_, budget| {
             backing.register_waiter(index, access, expected, &owner, id, budget)
         })?;
         if !registered {
@@ -126,7 +126,7 @@ impl Realm {
     ) -> Result<usize, Error> {
         let owner = self.atomic_waits.as_ref().map(|waits| waits.owner.clone());
         let mut batch =
-            self.buffer_value_work(span, |_, budget| backing.take_waiters(index, count, budget))?;
+            self.buffer_storage_work(span, |_, budget| backing.take_waiters(index, count, budget))?;
         let targets = batch.take_targets();
         let count = targets.len();
         for (target, id) in targets {
@@ -230,7 +230,7 @@ impl Realm {
                     self.fulfill_atomic_wait(id, "ok", span)?;
                 }
                 WaitJob::TimedOut(id, backing) => {
-                    let mut batch = self.buffer_value_work(span, |_, budget| {
+                    let mut batch = self.buffer_storage_work(span, |_, budget| {
                         backing.take_timed_waiter(id, &owner, budget)
                     })?;
                     if batch.take_targets().is_empty() {

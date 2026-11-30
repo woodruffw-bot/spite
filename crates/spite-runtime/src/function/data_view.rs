@@ -2,9 +2,7 @@
 
 use super::Builtin;
 use crate::binary_data::ElementType;
-use crate::object::{
-    ArrayBufferError, Budget, DataDescriptor, DescriptorKind, Objects, PropertyDescriptor,
-};
+use crate::object::{DataDescriptor, DescriptorKind, PropertyDescriptor};
 use crate::{Error, ExceptionKind, ObjectHandle, Realm, Value};
 use spite_core::{JsString, Span, WellKnownSymbol};
 
@@ -352,35 +350,6 @@ impl Realm {
         })
     }
 
-    pub(super) fn buffer_value_work<T>(
-        &mut self,
-        span: Span,
-        work: impl FnOnce(&mut Objects, &mut Budget) -> Result<T, ArrayBufferError>,
-    ) -> Result<T, Error> {
-        let result = self.object_work(span, |objects, budget| match work(objects, budget) {
-            Err(ArrayBufferError::Storage(error)) => Err(error),
-            // GetValueFromBuffer/SetValueInBuffer do not allocate a new Data
-            // Block in the specification. A lazy backing-page allocation
-            // failure is a host failure, not a JavaScript RangeError.
-            Err(ArrayBufferError::Capacity) => {
-                Err(crate::object::Error::Heap(spite_heap::Error::Capacity))
-            }
-            result => Ok(result),
-        })?;
-        result.map_err(|error| {
-            let kind = match error {
-                ArrayBufferError::OutOfBounds => ExceptionKind::RangeError,
-                ArrayBufferError::Detached
-                | ArrayBufferError::NotResizable
-                | ArrayBufferError::SameBuffer => ExceptionKind::TypeError,
-                ArrayBufferError::Storage(_) | ArrayBufferError::Capacity => {
-                    unreachable!("host errors returned above")
-                }
-            };
-            Self::exception(kind, span, error.to_string())
-        })
-    }
-
     pub(super) fn array_buffer_is_view(
         &mut self,
         argument: Value,
@@ -461,14 +430,14 @@ impl Realm {
             .checked_add(index)
             .ok_or_else(|| Self::data_view_range(span))?;
         if matches!(member, Member::Get(_)) {
-            let bytes = self.buffer_value_work(span, |objects, budget| {
+            let bytes = self.buffer_storage_work(span, |objects, budget| {
                 objects.read_array_buffer_bytes(&witness.buffer, buffer_index, size, budget)
             })?;
             self.integer_work(span, |budget| element.decode(bytes, little_endian, budget))
         } else {
             let bytes =
                 self.integer_work(span, |budget| element.encode(value, little_endian, budget))?;
-            self.buffer_value_work(span, |objects, budget| {
+            self.buffer_storage_work(span, |objects, budget| {
                 objects.write_array_buffer_bytes(
                     &witness.buffer,
                     buffer_index,

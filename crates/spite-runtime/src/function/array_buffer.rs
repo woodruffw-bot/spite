@@ -1,9 +1,7 @@
 //! Ordinary ArrayBuffer construction, resizing, species copies, and transfer (25.1).
 
 use super::Builtin;
-use crate::object::{
-    ArrayBufferError, Budget, DataDescriptor, DescriptorKind, Objects, PropertyDescriptor,
-};
+use crate::object::{DataDescriptor, DescriptorKind, PropertyDescriptor};
 use crate::{Error, ExceptionKind, ObjectHandle, Realm, Value};
 use spite_core::{JsString, PropertyKey, Span, WellKnownSymbol};
 
@@ -255,31 +253,6 @@ impl Realm {
             objects.create_array_buffer(&prototype, byte_length, max_byte_length, budget)
         })
         .map(Value::Object)
-    }
-
-    pub(super) fn array_buffer_work<T>(
-        &mut self,
-        span: Span,
-        work: impl FnOnce(&mut Objects, &mut Budget) -> Result<T, ArrayBufferError>,
-    ) -> Result<T, Error> {
-        // Preserve host heap/work failures as host failures. Backing-store
-        // allocation and invalid buffer states have specification exceptions.
-        let result = self.object_work(span, |objects, budget| match work(objects, budget) {
-            Err(ArrayBufferError::Storage(error)) => Err(error),
-            result => Ok(result),
-        })?;
-        result.map_err(|error| {
-            let kind = match error {
-                ArrayBufferError::Capacity | ArrayBufferError::OutOfBounds => {
-                    ExceptionKind::RangeError
-                }
-                ArrayBufferError::Detached
-                | ArrayBufferError::NotResizable
-                | ArrayBufferError::SameBuffer => ExceptionKind::TypeError,
-                ArrayBufferError::Storage(_) => unreachable!("host errors returned above"),
-            };
-            Self::exception(kind, span, error.to_string())
-        })
     }
 
     fn array_buffer_state(

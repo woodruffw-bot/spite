@@ -2,7 +2,6 @@
 
 use super::typed_array_methods::{Method, TypedArrayWitness};
 use crate::binary_data::ElementType;
-use crate::object::{ArrayBufferError, Budget, Objects};
 use crate::{Error, ExceptionKind, ObjectHandle, Realm, Value};
 use spite_core::{JsString, Span};
 
@@ -148,7 +147,7 @@ impl Realm {
                 .checked_mul(source.element.size() as u64)
                 .ok_or_else(|| Self::typed_array_copy_range_error(span))?;
             if source.buffer != target.buffer {
-                self.typed_array_copy_buffer_work(span, |objects, budget| {
+                self.buffer_storage_work(span, |objects, budget| {
                     objects.copy_array_buffer_bytes(
                         &source.buffer,
                         source_start,
@@ -172,7 +171,7 @@ impl Realm {
                         .byte_offset
                         .checked_add(offset)
                         .ok_or_else(|| Self::typed_array_copy_range_error(span))?;
-                    self.typed_array_copy_buffer_work(span, |objects, budget| {
+                    self.buffer_storage_work(span, |objects, budget| {
                         let byte = objects.read_array_buffer_bytes(
                             &source.buffer,
                             source_index,
@@ -321,33 +320,5 @@ impl Realm {
         // Auto-growth may validate actual >= captured length: in that case the
         // result still has the captured length and no replacement is copied.
         Ok(result)
-    }
-
-    fn typed_array_copy_buffer_work<T>(
-        &mut self,
-        span: Span,
-        work: impl FnOnce(&mut Objects, &mut Budget) -> Result<T, ArrayBufferError>,
-    ) -> Result<T, Error> {
-        let result = self.object_work(span, |objects, budget| match work(objects, budget) {
-            Err(ArrayBufferError::Storage(error)) => Err(error),
-            // Raw-copy staging and bounded byte I/O do not normatively allocate
-            // a new Data Block. Native allocation failure stays a host failure.
-            Err(ArrayBufferError::Capacity) => {
-                Err(crate::object::Error::Heap(spite_heap::Error::Capacity))
-            }
-            result => Ok(result),
-        })?;
-        result.map_err(|error| {
-            let kind = match error {
-                ArrayBufferError::OutOfBounds => ExceptionKind::RangeError,
-                ArrayBufferError::Detached
-                | ArrayBufferError::NotResizable
-                | ArrayBufferError::SameBuffer => ExceptionKind::TypeError,
-                ArrayBufferError::Storage(_) | ArrayBufferError::Capacity => {
-                    unreachable!("host errors returned above")
-                }
-            };
-            Self::exception(kind, span, error.to_string())
-        })
     }
 }
