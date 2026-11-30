@@ -181,7 +181,19 @@ fn accessor_pairs_merge_and_data_redefinitions_replace_them_in_source_order() {
     );
     assert_true("let o={set x(v){this.v=v;},get x(){return this.v;}};o.x=8;o.x===8");
     assert_true(
-        "let o={get x(){throw 7;},set x(v){throw 8;},x:3};let d=Object.getOwnPropertyDescriptor(o,'x');o.x===3 && d.value===3 && d.writable && !Object.hasOwn(d,'get')",
+        r#"
+            let o = {
+                get x() {
+                    throw 7;
+                },
+                set x(v) {
+                    throw 8;
+                },
+                x: 3
+            };
+            let d = Object.getOwnPropertyDescriptor(o, 'x');
+            o.x === 3 && d.value === 3 && d.writable && !Object.hasOwn(d, 'get');
+        "#,
     );
     assert_true(
         "let o={x:3,get x(){return 7;}};let d=Object.getOwnPropertyDescriptor(o,'x');o.x===7 && d.set===undefined && !Object.hasOwn(d,'value')",
@@ -355,7 +367,17 @@ fn method_arguments_and_new_target_have_ordinary_non_arrow_scope() {
 #[test]
 fn function_to_string_preserves_exact_method_definition_source() {
     assert_true(
-        "let o={ m /*name*/ (x) { return x; },get ['x'] /*body*/ () {return 1;},set x(v){}};let d=Object.getOwnPropertyDescriptor(o,'x');o.m.toString()==='m /*name*/ (x) { return x; }' && d.get.toString()===\"get ['x'] /*body*/ () {return 1;}\" && d.set.toString()==='set x(v){}'",
+        r#"
+            let o = {
+                m /*name*/ (x) { return x; },
+                get ['x'] /*body*/ () {return 1;},
+                set x(v){}
+            };
+            let d = Object.getOwnPropertyDescriptor(o, 'x');
+            o.m.toString() === 'm /*name*/ (x) { return x; }'
+                && d.get.toString() === "get ['x'] /*body*/ () {return 1;}"
+                && d.set.toString() === 'set x(v){}';
+        "#,
     );
 }
 

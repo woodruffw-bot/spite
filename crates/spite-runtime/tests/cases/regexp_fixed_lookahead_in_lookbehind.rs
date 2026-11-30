@@ -152,7 +152,11 @@ fn shared_consumers_sticky_global_empty_advancement_and_callback_ranges() {
         "#,
     );
     assert_true(
-        r"'qab'.search(/(?<=a(?=b))b/)===2&&'ab ab'.split(/(?<=a(?=b))b/).join('|')==='a| a|'&&'qab'.replace(/(?<=(?=ab)(?<x>a))b/,'<$<x>>')==='qa<a>'",
+        r#"
+            'qab'.search(/(?<=a(?=b))b/) === 2
+                && 'ab ab'.split(/(?<=a(?=b))b/).join('|') === 'a| a|'
+                && 'qab'.replace(/(?<=(?=ab)(?<x>a))b/, '<$<x>>') === 'qa<a>';
+        "#,
     );
 }
 

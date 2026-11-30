@@ -167,7 +167,27 @@ fn snapshot_and_array_creation_bypass_replaced_globals_and_inherited_setters() {
 #[test]
 fn snapshot_objects_retain_values_and_symbol_reasons_until_results_are_released() {
     let mut realm = Realm::default();
-    realm.eval("let state=(()=>{let value={},symbol=Symbol(),cap=Promise.withResolvers();return{all:Promise.allSettled([Promise.resolve(value),Promise.reject(symbol),cap.promise]),finish:cap.resolve,object:new WeakRef(value),symbol:new WeakRef(symbol)}})()").unwrap();
+    realm
+        .eval(
+            r#"
+                let state = (() => {
+                    let value = {},
+                        symbol = Symbol(),
+                        cap = Promise.withResolvers();
+                    return {
+                        all: Promise.allSettled([
+                            Promise.resolve(value),
+                            Promise.reject(symbol),
+                            cap.promise
+                        ]),
+                        finish: cap.resolve,
+                        object: new WeakRef(value),
+                        symbol: new WeakRef(symbol)
+                    };
+                })();
+            "#,
+        )
+        .unwrap();
     drain_promise_jobs(&mut realm);
     realm.clear_kept_objects().unwrap();
     realm.collect(usize::MAX).unwrap();

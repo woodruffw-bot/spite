@@ -555,7 +555,40 @@ fn typed_array_copies_allocate_intrinsic_buffers_without_source_constructor_hook
             _ => "Float64Array",
         };
         assert_true(&format!(
-            "let enabled=false;class B extends ArrayBuffer{{constructor(n){{super(n);if(enabled)throw 1;}}static get [Symbol.species](){{throw 2;}}}}let b=new B({}),source=new {name}(b,{width},1);source[0]={one};Object.defineProperty(b,'constructor',{{get(){{throw 3;}}}});enabled=true;let same=new {name}(source),other=new {other}(source);same[0]==={one} && other[0]==={one} && same.byteOffset===0 && other.byteOffset===0 && same.buffer!==b && other.buffer!==b && same.buffer!==other.buffer && Object.getPrototypeOf(same.buffer)===ArrayBuffer.prototype && Object.getPrototypeOf(other.buffer)===ArrayBuffer.prototype && same.buffer.constructor===ArrayBuffer && other.buffer.constructor===ArrayBuffer",
+            r#"
+                let enabled = false;
+                class B extends ArrayBuffer {{
+                    constructor(n) {{
+                        super(n);
+                        if (enabled) throw 1;
+                    }}
+                    static get [Symbol.species]() {{
+                        throw 2;
+                    }}
+                }}
+                let b = new B({}),
+                    source = new {name}(b, {width}, 1);
+                source[0] = {one};
+                Object.defineProperty(b, 'constructor', {{
+                    get() {{
+                        throw 3;
+                    }}
+                }});
+                enabled = true;
+                let same = new {name}(source),
+                    other = new {other}(source);
+                same[0] === {one}
+                    && other[0] === {one}
+                    && same.byteOffset === 0
+                    && other.byteOffset === 0
+                    && same.buffer !== b
+                    && other.buffer !== b
+                    && same.buffer !== other.buffer
+                    && Object.getPrototypeOf(same.buffer) === ArrayBuffer.prototype
+                    && Object.getPrototypeOf(other.buffer) === ArrayBuffer.prototype
+                    && same.buffer.constructor === ArrayBuffer
+                    && other.buffer.constructor === ArrayBuffer;
+            "#,
             3 * width,
         ));
     }
@@ -885,7 +918,17 @@ fn factories_validate_constructor_and_mapper_before_source_hooks() {
         );
     }
     assert_true(
-        "let a=Uint8Array.from('12'),b=BigInt64Array.from('12'),c=Uint8Array.from(7);a.length===2 && a[0]===1 && a[1]===2 && b[0]===1n && b[1]===2n && c.length===0",
+        r#"
+            let a = Uint8Array.from('12'),
+                b = BigInt64Array.from('12'),
+                c = Uint8Array.from(7);
+            a.length === 2
+                && a[0] === 1
+                && a[1] === 2
+                && b[0] === 1n
+                && b[1] === 2n
+                && c.length === 0;
+        "#,
     );
 }
 
@@ -1189,7 +1232,68 @@ fn factory_mapping_and_value_conversion_can_detach_or_resize_custom_results() {
 fn intrinsic_and_live_state_matrix() {
     let Value::String(output) = Realm::default()
         .eval(
-            r"let rows=[];for(let C of [Int8Array,Uint8Array,Uint8ClampedArray,Int16Array,Uint16Array,Int32Array,Uint32Array,BigInt64Array,BigUint64Array,Float16Array,Float32Array,Float64Array]){let a=new C(2);rows.push(C.name+' '+[C.length,C.BYTES_PER_ELEMENT,a.length,a.byteLength,Object.prototype.toString.call(a)].join(','));}let buffer=new ArrayBuffer(6,{maxByteLength:10}),fixed=new Uint16Array(buffer,2,2),auto=new Uint16Array(buffer,2);function state(name,a){rows.push(name+' '+[a.length,a.byteLength,a.byteOffset,a.buffer===buffer,Object.prototype.toString.call(a)].join(','));}state('fixed',fixed);state('auto',auto);buffer.resize(5);state('fixed-outside',fixed);state('auto-small',auto);buffer.resize(2);state('auto-empty',auto);buffer.resize(1);state('auto-outside',auto);buffer.resize(8);state('fixed-regrown',fixed);state('auto-regrown',auto);buffer.transfer();state('fixed-detached',fixed);state('auto-detached',auto);rows.join('\n')",
+            r#"
+                let rows = [];
+                for (let C of [
+                    Int8Array,
+                    Uint8Array,
+                    Uint8ClampedArray,
+                    Int16Array,
+                    Uint16Array,
+                    Int32Array,
+                    Uint32Array,
+                    BigInt64Array,
+                    BigUint64Array,
+                    Float16Array,
+                    Float32Array,
+                    Float64Array
+                ]) {
+                    let a = new C(2);
+                    rows.push(
+                        C.name
+                            + ' '
+                            + [
+                                C.length,
+                                C.BYTES_PER_ELEMENT,
+                                a.length,
+                                a.byteLength,
+                                Object.prototype.toString.call(a)
+                            ].join(',')
+                    );
+                }
+                let buffer = new ArrayBuffer(6, { maxByteLength: 10 }),
+                    fixed = new Uint16Array(buffer, 2, 2),
+                    auto = new Uint16Array(buffer, 2);
+                function state(name, a) {
+                    rows.push(
+                        name
+                            + ' '
+                            + [
+                                a.length,
+                                a.byteLength,
+                                a.byteOffset,
+                                a.buffer === buffer,
+                                Object.prototype.toString.call(a)
+                            ].join(',')
+                    );
+                }
+                state('fixed', fixed);
+                state('auto', auto);
+                buffer.resize(5);
+                state('fixed-outside', fixed);
+                state('auto-small', auto);
+                buffer.resize(2);
+                state('auto-empty', auto);
+                buffer.resize(1);
+                state('auto-outside', auto);
+                buffer.resize(8);
+                state('fixed-regrown', fixed);
+                state('auto-regrown', auto);
+                buffer.transfer();
+                state('fixed-detached', fixed);
+                state('auto-detached', auto);
+                rows.join('\n');
+            "#,
         )
         .unwrap()
     else {
@@ -1272,7 +1376,20 @@ fn intrinsic_graph_and_bytes_per_element_descriptors_are_complete() {
 #[test]
 fn iterator_alias_and_original_array_to_string_identity_are_preserved() {
     assert_true(
-        "let p=Object.getPrototypeOf(Uint8Array.prototype),original=Array.prototype.toString;Array.prototype.toString=function(){throw 7;};let a=new Uint8Array([1,2]);a.join=()=>7;p.toString===original && p[Symbol.iterator]===p.values && p.values.name==='values' && p.values.length===0 && a.toString()===7",
+        r#"
+            let p = Object.getPrototypeOf(Uint8Array.prototype),
+                original = Array.prototype.toString;
+            Array.prototype.toString = function () {
+                throw 7;
+            };
+            let a = new Uint8Array([1, 2]);
+            a.join = () => 7;
+            p.toString === original
+                && p[Symbol.iterator] === p.values
+                && p.values.name === 'values'
+                && p.values.length === 0
+                && a.toString() === 7;
+        "#,
     );
     assert_true(
         r#"
@@ -1608,7 +1725,18 @@ fn uint8_encoding_wrappers_execute_and_report_language_syntax_errors() {
         "new Uint8Array(1).setFromHex('!')",
     ] {
         assert_true(&format!(
-            "let caught=false,finished=false;try{{{expression};}}catch(e){{caught=e instanceof SyntaxError;}}finally{{finished=true;}}caught && finished"
+            r#"
+                let caught = false,
+                    finished = false;
+                try {{
+                    {expression};
+                }} catch (e) {{
+                    caught = e instanceof SyntaxError;
+                }} finally {{
+                    finished = true;
+                }}
+                caught && finished;
+            "#
         ));
     }
 }

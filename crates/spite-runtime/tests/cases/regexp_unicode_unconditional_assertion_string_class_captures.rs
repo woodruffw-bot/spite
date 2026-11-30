@@ -291,7 +291,19 @@ fn unconditional_assertion_string_class_required_captures_consumers_and_scope() 
     let mut realm = Realm::default();
     realm.eval(r"var r=/(?<head>\b)(?<part>[\q{|a|ab}])(?<tail>\b)/dvg,clone=new RegExp(r),m=r.exec('ab')").unwrap();
     realm.collect(usize::MAX).unwrap();
-    assert_eq!(realm.eval("m.groups.head===''&&m.groups.part==='ab'&&m.groups.tail===''&&m.indices.groups.part===m.indices[2]&&clone.exec('ab').groups.part==='ab'&&clone.source===r.source"),Ok(Value::Boolean(true)));
+    assert_eq!(
+        realm.eval(
+            r#"
+                m.groups.head === ''
+                    && m.groups.part === 'ab'
+                    && m.groups.tail === ''
+                    && m.indices.groups.part === m.indices[2]
+                    && clone.exec('ab').groups.part === 'ab'
+                    && clone.source === r.source;
+            "#,
+        ),
+        Ok(Value::Boolean(true))
+    );
     let pattern = JsString::from(r"(?<head>\B)(?<part>[\q{|a|ab}])(?<tail>\B)");
     assert_true(&format!(
         r#"

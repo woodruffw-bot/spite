@@ -306,7 +306,27 @@ fn reentrant_callbacks_do_not_complete_aggregates_after_iteration_aborts() {
 #[test]
 fn pending_aggregate_values_and_symbols_survive_collection_and_release_after_completion() {
     let mut realm = Realm::default();
-    realm.eval("let state=(()=>{let value={},symbol=Symbol(),cap=Promise.withResolvers();return{all:Promise.all([Promise.resolve(value),Promise.resolve(symbol),cap.promise]),finish:cap.resolve,object:new WeakRef(value),symbol:new WeakRef(symbol)}})()").unwrap();
+    realm
+        .eval(
+            r#"
+                let state = (() => {
+                    let value = {},
+                        symbol = Symbol(),
+                        cap = Promise.withResolvers();
+                    return {
+                        all: Promise.all([
+                            Promise.resolve(value),
+                            Promise.resolve(symbol),
+                            cap.promise
+                        ]),
+                        finish: cap.resolve,
+                        object: new WeakRef(value),
+                        symbol: new WeakRef(symbol)
+                    };
+                })();
+            "#,
+        )
+        .unwrap();
     drain_promise_jobs(&mut realm);
     realm.clear_kept_objects().unwrap();
     realm.collect(usize::MAX).unwrap();

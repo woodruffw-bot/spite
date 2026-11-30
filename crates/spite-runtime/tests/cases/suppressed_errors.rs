@@ -149,7 +149,20 @@ fn calls_bound_construction_and_subclasses_preserve_the_error_brand() {
         "#,
     );
     assert_true(
-        "class S extends SuppressedError{}let e=new S(1,2,'sub');Object.getPrototypeOf(e)===S.prototype&&e instanceof S&&Error.isError(e)&&e.error===1&&e.suppressed===2&&e.toString()==='SuppressedError: sub'&&!Error.isError(SuppressedError.prototype)&&Object.prototype.toString.call(SuppressedError.prototype)==='[object Object]'&&Object.prototype.toString.call(e)==='[object Error]'",
+        r#"
+            class S extends SuppressedError {}
+            let e = new S(1, 2, 'sub');
+            Object.getPrototypeOf(e) === S.prototype
+                && e instanceof S
+                && Error.isError(e)
+                && e.error === 1
+                && e.suppressed === 2
+                && e.toString() === 'SuppressedError: sub'
+                && !Error.isError(SuppressedError.prototype)
+                && Object.prototype.toString.call(SuppressedError.prototype)
+                    === '[object Object]'
+                && Object.prototype.toString.call(e) === '[object Error]';
+        "#,
     );
 }
 

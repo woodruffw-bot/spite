@@ -33,7 +33,22 @@ fn checked_v_set_pair_word_state_context_and_consumers() {
     for (source, input, nonmember) in [(r"\b[a--b]c", "ac", "bc"), (r"\bc[a--b]", "ca", "cb")] {
         let code = JsString::from(format!("marker=1; /{source}/v.test('{input}');").as_str());
         assert_true(&format!(
-            "let marker=0,result,caught=false;try{{result=eval({code:?})}}catch{{caught=true}}finally{{marker=3}}!caught&&marker===3&&result&&!/{source}/v.test('{nonmember}')"
+            r#"
+                let marker = 0,
+                    result,
+                    caught = false;
+                try {{
+                    result = eval({code:?});
+                }} catch {{
+                    caught = true;
+                }} finally {{
+                    marker = 3;
+                }}
+                !caught
+                    && marker === 3
+                    && result
+                    && !/{source}/v.test('{nonmember}');
+            "#
         ));
     }
     // Any is fold-invariant, but WordCharacters still depends on actual i.

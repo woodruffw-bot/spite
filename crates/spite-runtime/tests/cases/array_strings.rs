@@ -188,10 +188,28 @@ fn to_string_invokes_the_current_join_with_boxed_receiver_and_no_arguments() {
         "let a=[1];a.join=function(){'use strict';return this===a && arguments.length===0;};a.toString()===true",
     );
     assert_true(
-        "let n=0,o={};Object.defineProperty(o,'join',{get:()=>{n++;return function(){return this===o?7:0;};}});Array.prototype.toString.call(o)===7 && n===1",
+        r#"
+            let n = 0,
+                o = {};
+            Object.defineProperty(o, 'join', {
+                get: () => {
+                    n++;
+                    return function () {
+                        return this === o ? 7 : 0;
+                    };
+                }
+            });
+            Array.prototype.toString.call(o) === 7 && n === 1;
+        "#,
     );
     assert_true(
-        "String.prototype.join=function(){'use strict';return typeof this==='object' && this.valueOf()==='x';};Array.prototype.toString.call('x')===true",
+        r#"
+            String.prototype.join = function () {
+                'use strict';
+                return typeof this === 'object' && this.valueOf() === 'x';
+            };
+            Array.prototype.toString.call('x') === true;
+        "#,
     );
     assert_eq!(
         Realm::default()

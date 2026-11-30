@@ -48,7 +48,16 @@ fn numeric_construction_creates_invalid_dates_for_nonfinite_calendar_or_time_res
         assert_true(&format!("Number.isNaN(new Date({args}).getTime())"));
     }
     assert_true(
-        "let d=new Date(NaN,0),caught=false;try{d.toISOString();}catch(e){caught=e instanceof RangeError;}caught && d.toString()==='Invalid Date'",
+        r#"
+            let d = new Date(NaN, 0),
+                caught = false;
+            try {
+                d.toISOString();
+            } catch (e) {
+                caught = e instanceof RangeError;
+            }
+            caught && d.toString() === 'Invalid Date';
+        "#,
     );
 }
 

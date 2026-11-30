@@ -785,7 +785,27 @@ fn composed_helpers_retain_captures_and_complete_after_nested_close_errors() {
 #[test]
 fn metadata_and_shared_helper_brand_are_standard() {
     assert_true(
-        "let f=Iterator.prototype.flatMap,d=Object.getOwnPropertyDescriptor(Iterator.prototype,'flatMap'),h=[7].values().flatMap(x=>[x]),p=Object.getPrototypeOf(h),c=Iterator.concat();f.name==='flatMap' && f.length===1 && Object.getPrototypeOf(f)===Function.prototype && !Object.hasOwn(f,'prototype') && d.value===f && d.writable && !d.enumerable && d.configurable && h instanceof Iterator && Object.getPrototypeOf(p)===Iterator.prototype && Object.prototype.toString.call(h)==='[object Iterator Helper]' && h.next===c.next && h.return===c.return && h[Symbol.iterator]()===h",
+        r#"
+            let f = Iterator.prototype.flatMap,
+                d = Object.getOwnPropertyDescriptor(Iterator.prototype, 'flatMap'),
+                h = [7].values().flatMap(x => [x]),
+                p = Object.getPrototypeOf(h),
+                c = Iterator.concat();
+            f.name === 'flatMap'
+                && f.length === 1
+                && Object.getPrototypeOf(f) === Function.prototype
+                && !Object.hasOwn(f, 'prototype')
+                && d.value === f
+                && d.writable
+                && !d.enumerable
+                && d.configurable
+                && h instanceof Iterator
+                && Object.getPrototypeOf(p) === Iterator.prototype
+                && Object.prototype.toString.call(h) === '[object Iterator Helper]'
+                && h.next === c.next
+                && h.return === c.return
+                && h[Symbol.iterator]() === h;
+        "#,
     );
     assert!(matches!(
         Realm::default().eval("new Iterator.prototype.flatMap(()=>[])"),

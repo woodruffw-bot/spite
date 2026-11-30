@@ -15,17 +15,39 @@ fn escaped_punctuation_and_whitespace_match_as_original_literal_characters() {
     );
     assert_true(r"/(?:\!)(?:\ )/.exec('x! ')[0]==='! ' && /\$\-\/\\/.exec('x$-/\\')[0]==='$-/\\'");
     assert_true(
-        r"'a b'.split(/\ /).join(',')==='a,b' && 'a!b!'.replaceAll(/\!/g,'-')==='a-b-' && [...'!!'.matchAll(/\!/g)].map(m=>m.index).join(',')==='0,1'",
+        r#"
+            'a b'.split(/\ /).join(',') === 'a,b'
+                && 'a!b!'.replaceAll(/\!/g, '-') === 'a-b-'
+                && [...'!!'.matchAll(/\!/g)].map(m => m.index).join(',') === '0,1';
+        "#,
     );
 }
 
 #[test]
 fn constructor_escapes_preserve_line_terminators_and_surrogate_code_units() {
     assert_true(
-        r"[9,10,13,160,8232,8233,9731,55296,56320].every(code=>{let s=String.fromCharCode(code),r=new RegExp('\\'+s,'d'),m=r.exec('x'+s);return m[0]===s && m.index===1 && m.indices[0][0]===1 && m.indices[0][1]===2;})",
+        r#"
+            [9, 10, 13, 160, 8232, 8233, 9731, 55296, 56320].every(code => {
+                let s = String.fromCharCode(code),
+                    r = new RegExp('\\' + s, 'd'),
+                    m = r.exec('x' + s);
+                return (
+                    m[0] === s
+                    && m.index === 1
+                    && m.indices[0][0] === 1
+                    && m.indices[0][1] === 2
+                );
+            });
+        "#,
     );
     assert_true(
-        r"let r=new RegExp('\\'+String.fromCharCode(56320),'d'),m=r.exec(String.fromCharCode(55296,56320));m.index===1 && m[0]===String.fromCharCode(56320) && m.indices[0][1]===2",
+        r#"
+            let r = new RegExp('\\' + String.fromCharCode(56320), 'd'),
+                m = r.exec(String.fromCharCode(55296, 56320));
+            m.index === 1
+                && m[0] === String.fromCharCode(56320)
+                && m.indices[0][1] === 2;
+        "#,
     );
 }
 

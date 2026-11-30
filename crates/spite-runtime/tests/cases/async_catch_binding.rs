@@ -325,7 +325,33 @@ fn host_abort_in_parameters_skips_close_disposal_finally_body_and_rejection_hand
                 "#,
             )
             .unwrap();
-        realm.eval("let resource={[dispose](){disposed++}};state.weak=new WeakRef(resource[dispose]);function spin(){while(true){}};let source={[Symbol.iterator](){return this},next(){return{done:false,value:undefined}},return(){closed++;return{done:true}}}").unwrap();
+        realm
+            .eval(
+                r#"
+                    let resource = {
+                        [dispose]() {
+                            disposed++;
+                        }
+                    };
+                    state.weak = new WeakRef(resource[dispose]);
+                    function spin() {
+                        while (true) {}
+                    };
+                    let source = {
+                        [Symbol.iterator]() {
+                            return this;
+                        },
+                        next() {
+                            return { done: false, value: undefined };
+                        },
+                        return() {
+                            closed++;
+                            return { done: true };
+                        }
+                    };
+                "#,
+            )
+            .unwrap();
         let tail = if limited {
             "spin()"
         } else {

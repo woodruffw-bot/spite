@@ -430,7 +430,25 @@ fn empty_and_nullish_resources_have_the_specified_job_order() {
         } else {
             ".then(()=>0)"
         };
-        realm.eval(&format!("let stack=new AsyncDisposableStack,sequence=[];{registration};Promise.all([Promise.resolve(){prefix}.then(()=>{{sequence.push('job 1')}}),stack.disposeAsync().then(()=>{{sequence.push('dispose')}}),Promise.resolve(){prefix}.then(()=>{{sequence.push('job 2')}})])")).unwrap();
+        realm
+            .eval(&format!(
+                r#"
+                    let stack = new AsyncDisposableStack, sequence = [];
+                    {registration};
+                    Promise.all([
+                        Promise.resolve(){prefix}.then(() => {{
+                            sequence.push('job 1');
+                        }}),
+                        stack.disposeAsync().then(() => {{
+                            sequence.push('dispose');
+                        }}),
+                        Promise.resolve(){prefix}.then(() => {{
+                            sequence.push('job 2');
+                        }})
+                    ]);
+                "#,
+            ))
+            .unwrap();
         drain_promise_jobs(&mut realm);
         assert_true_in(&mut realm, "sequence.join(',')==='job 1,dispose,job 2'");
     }

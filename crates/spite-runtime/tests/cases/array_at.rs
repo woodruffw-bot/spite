@@ -37,7 +37,11 @@ fn relative_indices_truncate_and_preserve_absence() {
 #[test]
 fn generic_receivers_use_utf16_and_the_entire_to_length_range() {
     assert_true(
-        "Array.prototype.at.call('💩x',-2)==='\\uDCA9' && Array.prototype.at.call(true,0)===undefined && Array.prototype.at.call(7,0)===undefined",
+        r#"
+            Array.prototype.at.call('💩x', -2) === '\uDCA9'
+                && Array.prototype.at.call(true, 0) === undefined
+                && Array.prototype.at.call(7, 0) === undefined;
+        "#,
     );
     assert_true("Array.prototype.at.call({0:'a',1:'b',length:'2.9'},-1)==='b'");
     assert_true(

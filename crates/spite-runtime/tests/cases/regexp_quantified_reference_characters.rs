@@ -137,7 +137,11 @@ fn quantified_prefix_consumers_empty_captures_and_sticky_retries_keep_semantics(
         "#,
     );
     assert_true(
-        r"'qaaaaaZ'.replace(/(?<x>a+)\k<x>/,'<$<x>>')==='q<aa>aZ'&&'qaaaaaZ'.search(/(a+)\1/)===1&&'qaaaaaZ'.split(/(a+)\1/).join(',')==='q,aa,aZ'",
+        r#"
+            'qaaaaaZ'.replace(/(?<x>a+)\k<x>/, '<$<x>>') === 'q<aa>aZ'
+                && 'qaaaaaZ'.search(/(a+)\1/) === 1
+                && 'qaaaaaZ'.split(/(a+)\1/).join(',') === 'q,aa,aZ';
+        "#,
     );
     assert_true(
         r#"

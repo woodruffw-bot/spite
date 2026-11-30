@@ -157,7 +157,13 @@ fn length_source_and_property_attributes_include_rest_semantics() {
         "#,
     );
     assert_true(
-        "let f = (a, /*rest*/ ...r) => r;f.toString()==='(a, /*rest*/ ...r) => r' && f.name==='f' && !Object.getOwnPropertyDescriptor(f,'length').writable && Object.getOwnPropertyDescriptor(f,'length').configurable",
+        r#"
+            let f = (a, /*rest*/ ...r) => r;
+            f.toString() === '(a, /*rest*/ ...r) => r'
+                && f.name === 'f'
+                && !Object.getOwnPropertyDescriptor(f, 'length').writable
+                && Object.getOwnPropertyDescriptor(f, 'length').configurable;
+        "#,
     );
     assert_true(
         r#"
@@ -258,7 +264,29 @@ fn opted_in_rest_property_limits_stop_before_body_without_language_cleanup() {
         max_properties: Some(100),
         ..Limits::default()
     });
-    realm.eval("let flag=0,calls=0,source={[Symbol.iterator](){let n=0;return {next(){return {done:n===150,value:n++};},return(){calls++;return {};}}}};let f=(...r)=>(flag=3)").unwrap();
+    realm
+        .eval(
+            r#"
+                let flag = 0,
+                    calls = 0,
+                    source = {
+                        [Symbol.iterator]() {
+                            let n = 0;
+                            return {
+                                next() {
+                                    return { done: n === 150, value: n++ };
+                                },
+                                return() {
+                                    calls++;
+                                    return {};
+                                }
+                            };
+                        }
+                    };
+                let f = (...r) => (flag = 3);
+            "#,
+        )
+        .unwrap();
     assert!(matches!(
         realm.eval("try{f(...source);}catch{flag=1;}finally{flag=2;}"),
         Err(Error::Limit { .. })

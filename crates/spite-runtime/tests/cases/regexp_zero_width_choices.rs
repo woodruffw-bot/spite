@@ -176,7 +176,11 @@ fn pure_zero_choices_consumers_empty_advancement_sticky_and_callbacks_preserve_s
         "#,
     );
     assert_true(
-        r"'qa a'.replace(/(?:(?<x>)|(?<x>)){2}a/g,'<$<x>>')==='q<> <>'&&'qa'.search(/(?:()|()){2}a/)===1&&'qa a'.split(/(?:()|()){2}a/).join('|')==='q||| |||'",
+        r#"
+            'qa a'.replace(/(?:(?<x>)|(?<x>)){2}a/g, '<$<x>>') === 'q<> <>'
+                && 'qa'.search(/(?:()|()){2}a/) === 1
+                && 'qa a'.split(/(?:()|()){2}a/).join('|') === 'q||| |||';
+        "#,
     );
 }
 

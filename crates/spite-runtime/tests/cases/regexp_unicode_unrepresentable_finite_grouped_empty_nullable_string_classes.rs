@@ -11,14 +11,55 @@ fn grouped_overflowing_finite_ranges_preserve_exact_optional_budgets_and_mandato
     let limit = 8u128;
     for class in [r"[\q{a|b}]", r"[\q{a|b|ab}&&\p{Any}]"] {
         assert_true(&format!(
-            "let a=/(?<each>(?:(?:))|{class}){{{limit},{}}}/dv.exec('aaaa'),b=/(?<each>(?:(?:))|{class}){{{limit},{}}}/dv.exec('aaaa'),c=/(?<each>(?:(?:))|{class}){{{limit},{}}}?/dv.exec('aaaa'),d=/(?<each>{class}|(?:(?:))){{{limit},{}}}?/dv.exec('aaaa');a[0]==='a' && a.groups.each==='a' && a.indices[1][0]===0 && b[0]==='aaa' && b.groups.each==='a' && b.indices[1][0]===2 && c[0]==='' && c.groups.each==='' && d[0]==='aaaa' && d.groups.each==='' && d.indices[1][0]===4",
+            r#"
+                let a = /(?<each>(?:(?:))|{class}){{{limit},{}}}/dv.exec(
+                        'aaaa'
+                    ),
+                    b = /(?<each>(?:(?:))|{class}){{{limit},{}}}/dv.exec(
+                        'aaaa'
+                    ),
+                    c = /(?<each>(?:(?:))|{class}){{{limit},{}}}?/dv.exec(
+                        'aaaa'
+                    ),
+                    d = /(?<each>{class}|(?:(?:))){{{limit},{}}}?/dv.exec(
+                        'aaaa'
+                    );
+                a[0] === 'a'
+                    && a.groups.each === 'a'
+                    && a.indices[1][0] === 0
+                    && b[0] === 'aaa'
+                    && b.groups.each === 'a'
+                    && b.indices[1][0] === 2
+                    && c[0] === ''
+                    && c.groups.each === ''
+                    && d[0] === 'aaaa'
+                    && d.groups.each === ''
+                    && d.indices[1][0] === 4;
+            "#,
             limit + 1,
             limit + 3,
             limit + 1,
             limit + 1
         ));
         assert_true(&format!(
-            "let a=/(?<each>{class}|(?:(?:))){{{limit},{}}}?/dv.exec('abX'),b=/(?<each>(?:(?:))|{class}){{{limit},{}}}/dv.exec('abX'),c=/(?<each>(?:(?:))|{class}){{{limit},{}}}/dv.exec('abX');a[0]==='ab' && a.groups.each==='' && a.indices[1][0]===2 && b[0]==='ab' && b.groups.each==='b' && c[0]==='ab' && c.groups.each==='b'",
+            r#"
+                let a = /(?<each>{class}|(?:(?:))){{{limit},{}}}?/dv.exec(
+                        'abX'
+                    ),
+                    b = /(?<each>(?:(?:))|{class}){{{limit},{}}}/dv.exec(
+                        'abX'
+                    ),
+                    c = /(?<each>(?:(?:))|{class}){{{limit},{}}}/dv.exec(
+                        'abX'
+                    );
+                a[0] === 'ab'
+                    && a.groups.each === ''
+                    && a.indices[1][0] === 2
+                    && b[0] === 'ab'
+                    && b.groups.each === 'b'
+                    && c[0] === 'ab'
+                    && c.groups.each === 'b';
+            "#,
             limit + 1,
             limit * 100,
             limit + usize::MAX as u128
@@ -72,7 +113,34 @@ fn grouped_unequal_overflowed_bounds_keep_original_supplementary_capture_ranges_
     let limit = 8u128;
     for class in [r"[\q{😀}]", r"[\q{😀|😀x}&&\p{Any}]"] {
         assert_true(&format!(
-            "let r=/(?<whole>(?<each>({class}|(?:(?:)))){{{limit},{}}})/dvgy,s=/(?<each>((?:(?:))|{class})){{{limit},{}}}/dvgy;r.lastIndex=2;s.lastIndex=2;let a=r.exec('A😀😀x'),b=s.exec('A😀😀x'),c=/(?<each>(?:(?:))|{class}){{{limit},{}}}$/dv.exec('😀😀');a.index===1 && a[0]==='😀😀' && a.groups.each==='' && a.indices[2][0]===5 && a.indices[3][1]===5 && b.index===1 && b[0]==='😀' && b.groups.each==='😀' && b.indices[1][0]===1 && b.indices[2][1]===3 && r.lastIndex===5 && s.lastIndex===3 && c.index===0 && c[0]==='😀😀' && c.indices[1][0]===2 && c.indices[1][1]===4",
+            r#"
+                let r =
+                        /(?<whole>(?<each>({class}|(?:(?:)))){{{limit},{}}})/dvgy,
+                    s = /(?<each>((?:(?:))|{class})){{{limit},{}}}/dvgy;
+                r.lastIndex = 2;
+                s.lastIndex = 2;
+                let a = r.exec('A😀😀x'),
+                    b = s.exec('A😀😀x'),
+                    c = /(?<each>(?:(?:))|{class}){{{limit},{}}}$/dv.exec(
+                        '😀😀'
+                    );
+                a.index === 1
+                    && a[0] === '😀😀'
+                    && a.groups.each === ''
+                    && a.indices[2][0] === 5
+                    && a.indices[3][1] === 5
+                    && b.index === 1
+                    && b[0] === '😀'
+                    && b.groups.each === '😀'
+                    && b.indices[1][0] === 1
+                    && b.indices[2][1] === 3
+                    && r.lastIndex === 5
+                    && s.lastIndex === 3
+                    && c.index === 0
+                    && c[0] === '😀😀'
+                    && c.indices[1][0] === 2
+                    && c.indices[1][1] === 4;
+            "#,
             limit + 1,
             limit + 1,
             limit + 1
@@ -80,17 +148,53 @@ fn grouped_unequal_overflowed_bounds_keep_original_supplementary_capture_ranges_
     }
     for class in [r"[\q{\u{10428}}]", r"[\q{\u{10428}|ab}&&\p{Any}]"] {
         assert_true(&format!(
-            "let a=/(?<each>{class}|(?:(?:))){{{limit},{}}}?/div.exec('𐐀𐐨'),b=/(?<each>(?:(?:))|{class}){{{limit},{}}}/div.exec('𐐀𐐨');a[0]==='𐐀𐐨' && a.groups.each==='' && a.indices[1][0]===4 && b[0]==='𐐀' && b.groups.each==='𐐀' && b.indices[1][0]===0 && b.indices[1][1]===2",
+            r#"
+                let a = /(?<each>{class}|(?:(?:))){{{limit},{}}}?/div.exec(
+                        '𐐀𐐨'
+                    ),
+                    b = /(?<each>(?:(?:))|{class}){{{limit},{}}}/div.exec(
+                        '𐐀𐐨'
+                    );
+                a[0] === '𐐀𐐨'
+                    && a.groups.each === ''
+                    && a.indices[1][0] === 4
+                    && b[0] === '𐐀'
+                    && b.groups.each === '𐐀'
+                    && b.indices[1][0] === 0
+                    && b.indices[1][1] === 2;
+            "#,
             limit + 1,
             limit + 1
         ));
     }
     assert_true(&format!(
-        r"let source='(?<whole>(?<\\u{{1D49C}}>(?:(?:))|[\\q{{a|b}}]){{00{limit},000{}}}?)',r=new RegExp(source,'dv'),m=r.exec('aaa');r.source===source && r.flags==='dv' && m[0]==='' && m.groups.whole==='' && m.groups['𝒜']==='' && m.indices.groups['𝒜'][0]===0",
+        r#"
+            let source =
+                    '(?<whole>(?<\\u{{1D49C}}>(?:(?:))|[\\q{{a|b}}]){{00{limit},000{}}}?)',
+                r = new RegExp(source, 'dv'),
+                m = r.exec('aaa');
+            r.source === source
+                && r.flags === 'dv'
+                && m[0] === ''
+                && m.groups.whole === ''
+                && m.groups['𝒜'] === ''
+                && m.indices.groups['𝒜'][0] === 0;
+        "#,
         limit + 1
     ));
     assert_true(&format!(
-        r"let r=/(?<each>(?:(?:))|[\q{{a|b}}]){{{limit},{}}}/dvy;r.lastIndex=1;Object.defineProperty(r,'lastIndex',{{writable:false}});let caught=false;try{{r.exec('😀')}}catch(e){{caught=e instanceof TypeError}}caught && r.lastIndex===1",
+        r#"
+            let r = /(?<each>(?:(?:))|[\q{{a|b}}]){{{limit},{}}}/dvy;
+            r.lastIndex = 1;
+            Object.defineProperty(r, 'lastIndex', {{ writable: false }});
+            let caught = false;
+            try {{
+                r.exec('😀');
+            }} catch (e) {{
+                caught = e instanceof TypeError;
+            }}
+            caught && r.lastIndex === 1;
+        "#,
         limit + 1
     ));
 }
@@ -174,7 +278,19 @@ fn complete_grouped_unequal_overflowing_proofs_finish_finalizers_and_prove_every
         ("8".repeat(3), format!("{}9", "8".repeat(2)), "a", "a", 0),
     ] {
         assert_true(&format!(
-            r"let marker=0,value;try{{value=/((?:(?:))|[\q{{a|b}}]){{{lower},{upper}}}/dv.exec('ab')}}finally{{marker=3}}marker===3 && value[0]==='{whole}' && value[1]==='{each}' && value.indices[1][0]==={at}"
+            r#"
+                let marker = 0,
+                    value;
+                try {{
+                    value = /((?:(?:))|[\q{{a|b}}]){{{lower},{upper}}}/dv.exec('ab');
+                }} finally {{
+                    marker = 3;
+                }}
+                marker === 3
+                    && value[0] === '{whole}'
+                    && value[1] === '{each}'
+                    && value.indices[1][0] === {at};
+            "#
         ));
     }
     let limit = 8u128;

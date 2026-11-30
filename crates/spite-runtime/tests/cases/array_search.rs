@@ -105,7 +105,11 @@ fn starting_indices_distinguish_absence_nan_infinities_and_relative_offsets() {
 #[test]
 fn generic_receivers_use_utf16_indices_and_the_full_safe_integer_length_range() {
     assert_true(
-        "Array.prototype.includes.call('💩x','\\uDCA9') && Array.prototype.indexOf.call('💩x','x')===2 && Array.prototype.lastIndexOf.call('aba','a')===2",
+        r#"
+            Array.prototype.includes.call('💩x', '\uDCA9')
+                && Array.prototype.indexOf.call('💩x', 'x') === 2
+                && Array.prototype.lastIndexOf.call('aba', 'a') === 2;
+        "#,
     );
     assert_true(
         r#"
@@ -131,7 +135,11 @@ fn generic_receivers_use_utf16_indices_and_the_full_safe_integer_length_range() 
         "#,
     );
     assert_true(
-        "!Array.prototype.includes.call(false,undefined) && Array.prototype.indexOf.call(7,undefined)===-1 && Array.prototype.lastIndexOf.call(7,undefined)===-1",
+        r#"
+            !Array.prototype.includes.call(false, undefined)
+                && Array.prototype.indexOf.call(7, undefined) === -1
+                && Array.prototype.lastIndexOf.call(7, undefined) === -1;
+        "#,
     );
     for length in ["NaN", "-1", "-Infinity", "0.9"] {
         assert_true(&format!(

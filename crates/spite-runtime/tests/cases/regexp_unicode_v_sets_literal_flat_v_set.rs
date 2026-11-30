@@ -82,7 +82,12 @@ fn literal_flat_v_set_state_context_and_consumers() {
         "#,
     );
     assert_true(
-        r#"'aab! aab!'.replace(/(?<whole>(a[b]))/vg,'<$1:$<whole>>')==='a<ab:ab>! a<ab:ab>!'&&'aab!'.split(/(a[b])/v).join('|')==='a|ab|!'&&'aab!'.match(/a[b]/v)[0]==='ab'"#,
+        r#"
+            'aab! aab!'.replace(/(?<whole>(a[b]))/vg, '<$1:$<whole>>')
+                === 'a<ab:ab>! a<ab:ab>!'
+                && 'aab!'.split(/(a[b])/v).join('|') === 'a|ab|!'
+                && 'aab!'.match(/a[b]/v)[0] === 'ab';
+        "#,
     );
     assert_true(
         r#"

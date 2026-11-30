@@ -195,7 +195,11 @@ fn checked_class_then_single_character_v_string_state_context_and_consumers() {
         "#,
     );
     assert_true(
-        r#"/[[a]][\q{\b|\x62|\u{00000062}}]/v.test('a\b')&&/[[a]][\q{\b|\x62|\u{00000062}}]/v.test('ab')&&!/[[a]][\q{\b|\x62|\u{00000062}}]/v.test('a')"#,
+        r#"
+            /[[a]][\q{\b|\x62|\u{00000062}}]/v.test('a\b')
+                && /[[a]][\q{\b|\x62|\u{00000062}}]/v.test('ab')
+                && !/[[a]][\q{\b|\x62|\u{00000062}}]/v.test('a');
+        "#,
     );
     assert_true(
         r#"

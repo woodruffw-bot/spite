@@ -294,7 +294,11 @@ fn generic_receivers_use_tolength_lengths_and_propagate_getter_failures() {
         "#,
     );
     assert_true(
-        "Array.prototype.reverse.call(false).valueOf()===false && Array.prototype.reverse.call(7).valueOf()===7 && Array.prototype.reverse.call('x').valueOf()==='x'",
+        r#"
+            Array.prototype.reverse.call(false).valueOf() === false
+                && Array.prototype.reverse.call(7).valueOf() === 7
+                && Array.prototype.reverse.call('x').valueOf() === 'x';
+        "#,
     );
     for receiver in ["null", "undefined", "'ab'", "'aa'", "{length:1n}"] {
         assert!(matches!(

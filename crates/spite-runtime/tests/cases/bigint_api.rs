@@ -201,7 +201,28 @@ fn wrapper_brands_survive_prototype_changes_and_do_not_coerce_impostors() {
         ));
     }
     assert_true(
-        "let calls=0,o={[Symbol.toPrimitive](){calls++;return 7n;}},r={valueOf(){calls++;return 10;}};let caught=false;try{BigInt.prototype.toString.call(o,r);}catch(e){caught=e instanceof TypeError;}caught && calls===0",
+        r#"
+            let calls = 0,
+                o = {
+                    [Symbol.toPrimitive]() {
+                        calls++;
+                        return 7n;
+                    }
+                },
+                r = {
+                    valueOf() {
+                        calls++;
+                        return 10;
+                    }
+                };
+            let caught = false;
+            try {
+                BigInt.prototype.toString.call(o, r);
+            } catch (e) {
+                caught = e instanceof TypeError;
+            }
+            caught && calls === 0;
+        "#,
     );
 }
 
@@ -312,7 +333,18 @@ fn observable_tags_and_ordinary_coercions_use_the_exposed_prototype() {
         "#,
     );
     assert_true(
-        "let calls=0;Object.defineProperty(BigInt.prototype,Symbol.toStringTag,{get(){'use strict';calls++;if(typeof this!=='object' || this.valueOf()!==7n)throw 8;return 'Tag';}});Object.prototype.toString.call(7n)==='[object Tag]' && calls===1",
+        r#"
+            let calls = 0;
+            Object.defineProperty(BigInt.prototype, Symbol.toStringTag, {
+                get() {
+                    'use strict';
+                    calls++;
+                    if (typeof this !== 'object' || this.valueOf() !== 7n) throw 8;
+                    return 'Tag';
+                }
+            });
+            Object.prototype.toString.call(7n) === '[object Tag]' && calls === 1;
+        "#,
     );
     assert_true(
         "Object(7n)+1n===8n && String(Object(7n))==='7' && Number(Object(7n))===7 && Object(7n)==7n",

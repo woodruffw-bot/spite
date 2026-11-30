@@ -228,7 +228,14 @@ fn mapping_preserves_all_return_types_and_filtering_retains_original_values_with
         "#,
     );
     assert_true(
-        "let n=0,h=Iterator.prototype.filter.call({next:()=>({done:n===7,value:n++})},(value,index)=>[undefined,null,false,0,NaN,0n,''][index]);h.next().done",
+        r#"
+            let n = 0,
+                h = Iterator.prototype.filter.call(
+                    { next: () => ({ done: n === 7, value: n++ }) },
+                    (value, index) => [undefined, null, false, 0, NaN, 0n, ''][index]
+                );
+            h.next().done;
+        "#,
     );
     assert_true(
         "let h=[undefined].values().filter(()=>true),r=h.next();!r.done && r.value===undefined && h.next().done",
@@ -659,7 +666,30 @@ fn captures_survive_collection_and_are_released_on_completion_and_intrinsics_sta
 fn metadata_and_shared_helper_brand_are_standard() {
     for method in ["map", "filter"] {
         assert_true(&format!(
-            "let f=Iterator.prototype.{method},d=Object.getOwnPropertyDescriptor(Iterator.prototype,'{method}'),h=[7].values().{method}(()=>true),p=Object.getPrototypeOf(h),c=Iterator.concat([8]);f.name==='{method}' && f.length===1 && Object.getPrototypeOf(f)===Function.prototype && !Object.hasOwn(f,'prototype') && d.value===f && d.writable && !d.enumerable && d.configurable && h instanceof Iterator && Object.getPrototypeOf(p)===Iterator.prototype && Object.prototype.toString.call(h)==='[object Iterator Helper]' && h.next===c.next && h.return===c.return && h[Symbol.iterator]()===h"
+            r#"
+                let f = Iterator.prototype.{method},
+                    d = Object.getOwnPropertyDescriptor(
+                        Iterator.prototype,
+                        '{method}'
+                    ),
+                    h = [7].values().{method}(() => true),
+                    p = Object.getPrototypeOf(h),
+                    c = Iterator.concat([8]);
+                f.name === '{method}'
+                    && f.length === 1
+                    && Object.getPrototypeOf(f) === Function.prototype
+                    && !Object.hasOwn(f, 'prototype')
+                    && d.value === f
+                    && d.writable
+                    && !d.enumerable
+                    && d.configurable
+                    && h instanceof Iterator
+                    && Object.getPrototypeOf(p) === Iterator.prototype
+                    && Object.prototype.toString.call(h) === '[object Iterator Helper]'
+                    && h.next === c.next
+                    && h.return === c.return
+                    && h[Symbol.iterator]() === h;
+            "#
         ));
         assert!(matches!(
             Realm::default().eval(&format!("new Iterator.prototype.{method}(()=>true)")),
@@ -669,7 +699,18 @@ fn metadata_and_shared_helper_brand_are_standard() {
             })
         ));
         assert_true(&format!(
-            "let h=[7].values().{method}(()=>true),wrong=Object.create(h),caught=false;try{{h.next.call(wrong);}}catch(e){{caught=e instanceof TypeError;}}Object.setPrototypeOf(h,null);caught && Iterator.concat().next.call(h).done===false"
+            r#"
+                let h = [7].values().{method}(() => true),
+                    wrong = Object.create(h),
+                    caught = false;
+                try {{
+                    h.next.call(wrong);
+                }} catch (e) {{
+                    caught = e instanceof TypeError;
+                }}
+                Object.setPrototypeOf(h, null);
+                caught && Iterator.concat().next.call(h).done === false;
+            "#
         ));
     }
 }

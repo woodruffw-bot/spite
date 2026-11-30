@@ -340,7 +340,63 @@ fn descriptor_metadata_and_state_matrix() {
     let mut realm = Realm::default();
     let Value::String(output) = realm
         .eval(
-            "let rows=[];for(let name of ['byteLength','detached','maxByteLength','resizable']){let d=Object.getOwnPropertyDescriptor(ArrayBuffer.prototype,name);rows.push(name+' '+[d.get.name,d.get.length,d.set===undefined,d.enumerable,d.configurable,Object.hasOwn(d.get,'prototype')].join(','));}for(let name of ['resize','slice','transfer','transferToFixedLength']){let d=Object.getOwnPropertyDescriptor(ArrayBuffer.prototype,name);rows.push(name+' '+[d.value.name,d.value.length,d.writable,d.enumerable,d.configurable,Object.hasOwn(d.value,'prototype')].join(','));}function state(name,b){rows.push(name+' '+[b.byteLength,b.maxByteLength,b.resizable,b.detached].join(','));}let fixed=new ArrayBuffer(3),resizable=new ArrayBuffer(3,{maxByteLength:7});state('fixed',fixed);state('resizable',resizable);resizable.resize(0);state('resized',resizable);let moved=resizable.transfer(2);state('detached-resizable',resizable);state('moved',moved);let frozen=moved.transferToFixedLength(4);state('detached-moved',moved);state('fixed-result',frozen);fixed.transfer();state('detached-fixed',fixed);rows.join('\\n')",
+            r#"
+                let rows = [];
+                for (let name of ['byteLength', 'detached', 'maxByteLength', 'resizable']) {
+                    let d = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, name);
+                    rows.push(
+                        name
+                            + ' '
+                            + [
+                                d.get.name,
+                                d.get.length,
+                                d.set === undefined,
+                                d.enumerable,
+                                d.configurable,
+                                Object.hasOwn(d.get, 'prototype')
+                            ].join(',')
+                    );
+                }
+                for (let name of ['resize', 'slice', 'transfer', 'transferToFixedLength']) {
+                    let d = Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, name);
+                    rows.push(
+                        name
+                            + ' '
+                            + [
+                                d.value.name,
+                                d.value.length,
+                                d.writable,
+                                d.enumerable,
+                                d.configurable,
+                                Object.hasOwn(d.value, 'prototype')
+                            ].join(',')
+                    );
+                }
+                function state(name, b) {
+                    rows.push(
+                        name
+                            + ' '
+                            + [b.byteLength, b.maxByteLength, b.resizable, b.detached].join(
+                                ','
+                            )
+                    );
+                }
+                let fixed = new ArrayBuffer(3),
+                    resizable = new ArrayBuffer(3, { maxByteLength: 7 });
+                state('fixed', fixed);
+                state('resizable', resizable);
+                resizable.resize(0);
+                state('resized', resizable);
+                let moved = resizable.transfer(2);
+                state('detached-resizable', resizable);
+                state('moved', moved);
+                let frozen = moved.transferToFixedLength(4);
+                state('detached-moved', moved);
+                state('fixed-result', frozen);
+                fixed.transfer();
+                state('detached-fixed', fixed);
+                rows.join('\n');
+            "#,
         )
         .unwrap()
     else {

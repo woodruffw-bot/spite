@@ -75,7 +75,18 @@ fn spread_is_exhausted_before_the_next_source_element_evaluates() {
         "#,
     );
     assert_true(
-        "let source=[1,2],i=0;Object.defineProperty(source,'0',{get(){if(i++===0)source.push(3);return 1;}});let a=[...source];a.join(',')==='1,2,3'",
+        r#"
+            let source = [1, 2],
+                i = 0;
+            Object.defineProperty(source, '0', {
+                get() {
+                    if (i++ === 0) source.push(3);
+                    return 1;
+                }
+            });
+            let a = [...source];
+            a.join(',') === '1,2,3';
+        "#,
     );
     assert_true(
         "let source=[1,2,3];Object.defineProperty(source,'0',{get(){source.length=1;return 1;}});let a=[...source];a.join(',')==='1'",

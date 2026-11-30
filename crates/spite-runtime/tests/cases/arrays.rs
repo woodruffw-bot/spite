@@ -153,7 +153,11 @@ fn array_brand_survives_prototype_changes_and_rejects_impostors() {
     }
     assert_true("let o={valueOf:()=>{throw 1;},toString:()=>{throw 2;}};!Array.isArray(o)");
     assert_true(
-        "Object.prototype.toString.call(Array.prototype)==='[object Array]' && Object.prototype.toString.call(Object.create(Array.prototype))==='[object Object]'",
+        r#"
+            Object.prototype.toString.call(Array.prototype) === '[object Array]'
+                && Object.prototype.toString.call(Object.create(Array.prototype))
+                    === '[object Object]';
+        "#,
     );
 }
 

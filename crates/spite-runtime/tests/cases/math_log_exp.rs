@@ -72,7 +72,11 @@ fn log2_is_exact_for_every_representable_binary_power() {
         "#,
     );
     assert_true(
-        "Math.abs(Math.log2(3)-1.584962500721156)<1e-15 && Math.abs(Math.log2(0.3)+1.7369655941662063)<1e-15 && Math.log2(Number.MAX_VALUE)===1024",
+        r#"
+            Math.abs(Math.log2(3) - 1.584962500721156) < 1e-15
+                && Math.abs(Math.log2(0.3) + 1.7369655941662063) < 1e-15
+                && Math.log2(Number.MAX_VALUE) === 1024;
+        "#,
     );
 }
 

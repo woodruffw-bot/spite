@@ -7,7 +7,20 @@ use crate::common::assert_true;
 #[test]
 fn every_evaluation_creates_a_fresh_branded_object_with_zero_lastindex() {
     assert_true(
-        "function f(){return /a/g;}let a=f(),b=f();a.lastIndex=7;a!==b && b.lastIndex===0 && a.source==='a' && a.flags==='g' && Object.prototype.toString.call(a)==='[object RegExp]' && Object.getPrototypeOf(a)===RegExp.prototype",
+        r#"
+            function f() {
+                return /a/g;
+            }
+            let a = f(),
+                b = f();
+            a.lastIndex = 7;
+            a !== b
+                && b.lastIndex === 0
+                && a.source === 'a'
+                && a.flags === 'g'
+                && Object.prototype.toString.call(a) === '[object RegExp]'
+                && Object.getPrototypeOf(a) === RegExp.prototype;
+        "#,
     );
     assert_true(
         r#"

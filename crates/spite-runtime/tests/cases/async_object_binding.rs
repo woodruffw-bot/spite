@@ -78,7 +78,21 @@ fn var_targets_resolve_after_keys_but_before_getters_and_survive_suspension() {
         } else {
             "'a'"
         };
-        realm.eval(&format!("async function f(x){{with(holder){{var {{[{key}]:x=await 7}}=source}}return [x,arguments[0]].join(',')}}f(3).then(value=>{{result=value}})")).unwrap();
+        realm
+            .eval(&format!(
+                r#"
+                    async function f(x) {{
+                        with (holder) {{
+                            var {{ [{key}]: x = await 7 }} = source;
+                        }}
+                        return [x, arguments[0]].join(',');
+                    }}
+                    f(3).then(value => {{
+                        result = value;
+                    }});
+                "#,
+            ))
+            .unwrap();
         drain_promise_jobs(&mut realm);
         assert_true_in(
             &mut realm,
@@ -411,7 +425,25 @@ fn host_failure_in_keys_or_defaults_skips_parent_close_disposal_and_handlers() {
             } else {
                 format!("{{x=(await gate,{tail})}}")
             };
-            realm.eval(&format!("async function f(){{using r=resource;try{{let [{pattern}]=source}}catch{{caught=true}}finally{{finalized++}}}}f().catch(()=>{{caught=true}})")).unwrap();
+            realm
+                .eval(&format!(
+                    r#"
+                        async function f() {{
+                            using r = resource;
+                            try {{
+                                let [{pattern}] = source;
+                            }} catch {{
+                                caught = true;
+                            }} finally {{
+                                finalized++;
+                            }}
+                        }}
+                        f().catch(() => {{
+                            caught = true;
+                        }});
+                    "#,
+                ))
+                .unwrap();
             realm
                 .eval("delete resource[Symbol.dispose];proceed()")
                 .unwrap();

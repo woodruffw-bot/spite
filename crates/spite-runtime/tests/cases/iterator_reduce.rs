@@ -73,7 +73,21 @@ fn initial_value_presence_controls_first_value_and_callback_index() {
             "'0,1,2'"
         };
         assert_true(&format!(
-            "let seen=[],n=0,argc,receiver;let result=Iterator.prototype.reduce.call({{next:()=>({{done:n===3,value:n++}})}},function(memo,value,index){{'use strict';receiver=this;argc=arguments.length;seen.push(index);return value;}}{initial});result===2 && seen[0]==={first} && seen.join(',')==={values} && receiver===undefined && argc===3"
+            r#"
+                let seen = [], n = 0, argc, receiver;
+                let result = Iterator.prototype.reduce.call(
+                    {{ next: () => ({{ done: n === 3, value: n++ }}) }},
+                    function (memo, value, index) {{
+                        'use strict';
+                        receiver = this;
+                        argc = arguments.length;
+                        seen.push(index);
+                        return value;
+                    }}{initial}
+                );
+                result === 2 && seen[0] === {first} && seen.join(',') === {values} &&
+                    receiver === undefined && argc === 3
+            "#,
         ));
     }
     assert_true(

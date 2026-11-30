@@ -178,7 +178,11 @@ fn counted_lookbehind_boundary_consumers_global_sticky_empty_and_callbacks_keep_
         "#,
     );
     assert_true(
-        r"'a a'.replace(/(?<=(?<x>\b){2})a/g,'<$<x>>')==='<> <>'&&' a'.search(/(?<=(\b){2})a/)===1&&'a a'.split(/(?<=(\b){2})a/).join('|')==='|| ||'",
+        r#"
+            'a a'.replace(/(?<=(?<x>\b){2})a/g, '<$<x>>') === '<> <>'
+                && ' a'.search(/(?<=(\b){2})a/) === 1
+                && 'a a'.split(/(?<=(\b){2})a/).join('|') === '|| ||';
+        "#,
     );
 }
 

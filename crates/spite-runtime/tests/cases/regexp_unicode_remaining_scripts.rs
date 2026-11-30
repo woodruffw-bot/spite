@@ -509,7 +509,23 @@ fn remaining_scripts_repeated_high_aliases_and_clones_survive_collection() {
     assert_eq!(Limits::default().max_steps, None);
     assert_eq!(Limits::default().max_heap_entries, None);
     let mut realm = Realm::default();
-    realm.eval(r"let p='^'+'('.repeat(128)+'['+'\\p{sc=Cypriot}\\p{Script=Cprt}\\p{sc=Zanb}\\p{Cs}'.repeat(256)+']'+')'.repeat(128)+'$',r=new RegExp(p,'dmvg'),c=new RegExp(r),text='A'.repeat(10000)+'\n\u{10800}'").unwrap();
+    realm
+        .eval(
+            r#"
+                let p =
+                        '^'
+                        + '('.repeat(128)
+                        + '['
+                        + '\\p{sc=Cypriot}\\p{Script=Cprt}\\p{sc=Zanb}\\p{Cs}'.repeat(256)
+                        + ']'
+                        + ')'.repeat(128)
+                        + '$',
+                    r = new RegExp(p, 'dmvg'),
+                    c = new RegExp(r),
+                    text = 'A'.repeat(10000) + '\n\u{10800}';
+            "#,
+        )
+        .unwrap();
     realm.collect(usize::MAX).unwrap();
     assert_eq!(
         realm.eval(r#"

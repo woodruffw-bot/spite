@@ -15,19 +15,67 @@ fn exact_counts_keep_mandatory_source_priority_and_final_empty_captures() {
             ("{3,3}?", "abb", 2),
         ] {
             assert_true(&format!(
-                "let a=/(?<each>{class}|){q}/dv.exec('abbbX'),b=/(?<each>|{class}){q}/dv.exec('abbbX');a[0]==='{whole}' && a.groups.each==='b' && a.indices[1][0]==={capture_start} && b[0]==='' && b.groups.each==='' && b.indices[1][0]===0 && b.indices[1][1]===0"
+                r#"
+                    let a = /(?<each>{class}|){q}/dv.exec('abbbX'),
+                        b = /(?<each>|{class}){q}/dv.exec('abbbX');
+                    a[0] === '{whole}'
+                        && a.groups.each === 'b'
+                        && a.indices[1][0] === {capture_start}
+                        && b[0] === ''
+                        && b.groups.each === ''
+                        && b.indices[1][0] === 0
+                        && b.indices[1][1] === 0;
+                "#
             ));
         }
         assert_true(&format!(
-            "let a=/(?<whole>(?<each>(?<deep>{class}|)){{3}})/dv.exec('abX'),b=/(?<each>|{class}){{3}}/dv.exec('abX');a[0]==='ab' && a.groups.whole==='ab' && a.groups.each==='' && a.groups.deep==='' && a.indices[2][0]===2 && a.indices[3][1]===2 && b[0]==='' && b.groups.each===''"
+            r#"
+                let a = /(?<whole>(?<each>(?<deep>{class}|)){{3}})/dv.exec('abX'),
+                    b = /(?<each>|{class}){{3}}/dv.exec('abX');
+                a[0] === 'ab'
+                    && a.groups.whole === 'ab'
+                    && a.groups.each === ''
+                    && a.groups.deep === ''
+                    && a.indices[2][0] === 2
+                    && a.indices[3][1] === 2
+                    && b[0] === ''
+                    && b.groups.each === '';
+            "#
         ));
         assert_true(&format!(
-            "let a=/(?<whole>^\\b(?<each>{class}|){{3}}\\b$)/dimv.exec('!\\r\\nAB\\u2028!'),b=/(?<whole>^\\b(?<each>|{class}){{03,003}}?\\b$)/dimv.exec('!\\r\\nAB\\u2028!');a.index===3 && a.groups.whole==='AB' && a.groups.each==='' && a.indices[2][0]===5 && b.index===3 && b.groups.whole==='AB' && b.groups.each==='B' && b.indices[2][0]===4 && b.indices[2][1]===5"
+            r#"
+                let a = /(?<whole>^\b(?<each>{class}|){{3}}\b$)/dimv.exec(
+                        '!\r\nAB\u2028!'
+                    ),
+                    b = /(?<whole>^\b(?<each>|{class}){{03,003}}?\b$)/dimv.exec(
+                        '!\r\nAB\u2028!'
+                    );
+                a.index === 3
+                    && a.groups.whole === 'AB'
+                    && a.groups.each === ''
+                    && a.indices[2][0] === 5
+                    && b.index === 3
+                    && b.groups.whole === 'AB'
+                    && b.groups.each === 'B'
+                    && b.indices[2][0] === 4
+                    && b.indices[2][1] === 5;
+            "#
         ));
     }
     for class in [r"[\q{s|k}]", r"[\q{s|k|sk}&&\p{Any}]"] {
         assert_true(&format!(
-            "let a=/^\\b(?<each>{class}|){{03}}?\\b$/div.exec('ſK'),b=/^\\b(?<each>|{class}){{3}}\\b$/div.exec('ſK');a[0]==='ſK' && a.groups.each==='' && a.indices[1][0]===2 && a.indices[1][1]===2 && b[0]==='ſK' && b.groups.each==='K' && b.indices[1][0]===1 && b.indices[1][1]===2"
+            r#"
+                let a = /^\b(?<each>{class}|){{03}}?\b$/div.exec('ſK'),
+                    b = /^\b(?<each>|{class}){{3}}\b$/div.exec('ſK');
+                a[0] === 'ſK'
+                    && a.groups.each === ''
+                    && a.indices[1][0] === 2
+                    && a.indices[1][1] === 2
+                    && b[0] === 'ſK'
+                    && b.groups.each === 'K'
+                    && b.indices[1][0] === 1
+                    && b.indices[1][1] === 2;
+            "#
         ));
     }
 }

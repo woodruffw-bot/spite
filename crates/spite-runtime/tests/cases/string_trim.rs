@@ -61,7 +61,11 @@ fn generic_conversion_runs_once_and_ignores_extra_arguments() {
             "#
         ));
         assert_true(&format!(
-            "new String(' a ').{name}()==='{expected}' && String.prototype.{name}.call(123n)==='123' && String.prototype.{name}.call(true)==='true'"
+            r#"
+                new String(' a ').{name}() === '{expected}'
+                    && String.prototype.{name}.call(123n) === '123'
+                    && String.prototype.{name}.call(true) === 'true';
+            "#
         ));
         assert_true(&format!(
             "String.prototype.{name}.call({{toString:()=>({{}}),valueOf:()=>123}})==='123'"

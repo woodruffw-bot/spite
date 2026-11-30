@@ -186,7 +186,11 @@ fn nested_zero_count_consumers_keep_sticky_global_empty_advancement_and_callback
         "#,
     );
     assert_true(
-        r"'qa a'.replace(/((?<x>){2}){2}a/g,'<$<x>>')==='q<> <>'&&'qa'.search(/((){2}){2}a/)===1&&'qa a'.split(/((){2}){2}a/).join('|')==='q||| |||'",
+        r#"
+            'qa a'.replace(/((?<x>){2}){2}a/g, '<$<x>>') === 'q<> <>'
+                && 'qa'.search(/((){2}){2}a/) === 1
+                && 'qa a'.split(/((){2}){2}a/).join('|') === 'q||| |||';
+        "#,
     );
 }
 

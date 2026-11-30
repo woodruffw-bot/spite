@@ -172,7 +172,29 @@ fn rejected_nested_expression_classes_unwind_before_enclosing_declaration_contex
 #[test]
 fn expression_class_captures_survive_collection_and_host_abort_releases_them() {
     let mut realm = Realm::default();
-    realm.eval("let weak,flag=0;async function f(){let key=Symbol();weak=new WeakRef(key);try{let C=class{[key]=1;[(key=null,await 0,import('unavailable'))](){}}}catch{flag=1}finally{flag=2}}let pending=f()").unwrap();
+    realm
+        .eval(
+            r#"
+                let weak,
+                    flag = 0;
+                async function f() {
+                    let key = Symbol();
+                    weak = new WeakRef(key);
+                    try {
+                        let C = class {
+                            [key] = 1;
+                            [((key = null), await 0, import('unavailable'))]() {}
+                        };
+                    } catch {
+                        flag = 1;
+                    } finally {
+                        flag = 2;
+                    }
+                }
+                let pending = f();
+            "#,
+        )
+        .unwrap();
     realm.clear_kept_objects().unwrap();
     realm.collect(usize::MAX).unwrap();
     assert_true_in(&mut realm, "weak.deref()!==undefined&&flag===0");

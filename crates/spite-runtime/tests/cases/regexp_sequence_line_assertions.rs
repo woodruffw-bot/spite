@@ -28,7 +28,17 @@ fn internal_line_assertions_use_complete_input_positions_and_empty_capture_range
 #[test]
 fn multiline_handles_each_line_terminator_and_every_crlf_position() {
     assert_true(
-        r"let a=/(\r)(^)(\n)(^)(a)/dm.exec('x\r\na');a.index===1&&a[1]==='\r'&&a[2]===''&&a[3]==='\n'&&a[4]===''&&a[5]==='a'&&a.indices[2][0]===2&&a.indices[4][0]===3",
+        r#"
+            let a = /(\r)(^)(\n)(^)(a)/dm.exec('x\r\na');
+            a.index === 1
+                && a[1] === '\r'
+                && a[2] === ''
+                && a[3] === '\n'
+                && a[4] === ''
+                && a[5] === 'a'
+                && a.indices[2][0] === 2
+                && a.indices[4][0] === 3;
+        "#,
     );
     assert_true(
         r"let a=/(a)($)(\r)($)(\n)/dm.exec('a\r\n');a[2]===''&&a[4]===''&&a.indices[2][0]===1&&a.indices[4][0]===2",
@@ -119,7 +129,11 @@ fn zero_width_assertion_groups_nested_outer_anchors_and_alternatives_keep_slots(
 #[test]
 fn generic_consumers_callbacks_and_intrinsic_arrays_preserve_empty_assertion_captures() {
     assert_true(
-        r"'a\nb a\nb'.replace(/(a)($)(\n)(^)(b)/gm,'$5$1')==='ba ba'&&'a\nbxa\nb'.split(/(a)($)(\n)(^)(b)/m).join(',')===',a,,\n,,b,x,a,,\n,,b,'",
+        r#"
+            'a\nb a\nb'.replace(/(a)($)(\n)(^)(b)/gm, '$5$1') === 'ba ba'
+                && 'a\nbxa\nb'.split(/(a)($)(\n)(^)(b)/m).join(',')
+                    === ',a,,\n,,b,x,a,,\n,,b,';
+        "#,
     );
     assert_true(
         r#"

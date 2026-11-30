@@ -627,7 +627,37 @@ fn delegation_records_keep_iterators_and_cached_next_alive_then_release_them() {
 fn host_abort_from_delegate_bypasses_outer_and_iterator_cleanup() {
     let mut realm = Realm::default();
     realm.reserve_unsupported_global("unsupportedHost");
-    realm.eval("let caught=0,finalized=0,closed=0;let inner={[Symbol.asyncIterator](){return this},next(){unsupportedHost},return(){closed++;return {done:true}}};async function*g(){try{yield*inner}catch{caught++}finally{finalized++}}let iterator=g()").unwrap();
+    realm
+        .eval(
+            r#"
+                let caught = 0,
+                    finalized = 0,
+                    closed = 0;
+                let inner = {
+                    [Symbol.asyncIterator]() {
+                        return this;
+                    },
+                    next() {
+                        unsupportedHost;
+                    },
+                    return() {
+                        closed++;
+                        return { done: true };
+                    }
+                };
+                async function* g() {
+                    try {
+                        yield* inner;
+                    } catch {
+                        caught++;
+                    } finally {
+                        finalized++;
+                    }
+                }
+                let iterator = g();
+            "#,
+        )
+        .unwrap();
     assert!(matches!(
         realm.eval("iterator.next()"),
         Err(Error::Unsupported { .. })

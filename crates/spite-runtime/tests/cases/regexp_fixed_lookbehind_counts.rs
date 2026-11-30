@@ -159,7 +159,11 @@ fn fixed_count_lookbehind_consumers_global_sticky_and_empty_advancement_preserve
         "#,
     );
     assert_true(
-        r"'aabqaab'.replace(/(?<=a{2})(?<x>b)/g,'<$<x>>')==='aa<b>qaa<b>'&&'aabqaab'.search(/(?<=a{2})b/)===2&&'aabqaab'.split(/(?<=a{2})b/).join('|')==='aa|qaa|'",
+        r#"
+            'aabqaab'.replace(/(?<=a{2})(?<x>b)/g, '<$<x>>') === 'aa<b>qaa<b>'
+                && 'aabqaab'.search(/(?<=a{2})b/) === 2
+                && 'aabqaab'.split(/(?<=a{2})b/).join('|') === 'aa|qaa|';
+        "#,
     );
 }
 

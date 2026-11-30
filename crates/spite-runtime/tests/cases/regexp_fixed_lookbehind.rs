@@ -160,7 +160,11 @@ fn fixed_lookbehind_consumers_global_sticky_empty_advancement_and_callback_argum
         "#,
     );
     assert_true(
-        r"'abqab'.replace(/(?<=a)(?<x>b)/g,'<$<x>>')==='a<b>qa<b>'&&'abqab'.search(/(?<=a)b/)===1&&'abqab'.split(/(?<=a)b/).join('|')==='a|qa|'",
+        r#"
+            'abqab'.replace(/(?<=a)(?<x>b)/g, '<$<x>>') === 'a<b>qa<b>'
+                && 'abqab'.search(/(?<=a)b/) === 1
+                && 'abqab'.split(/(?<=a)b/).join('|') === 'a|qa|';
+        "#,
     );
 }
 

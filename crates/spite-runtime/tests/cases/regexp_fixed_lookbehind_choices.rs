@@ -178,7 +178,11 @@ fn fixed_lookbehind_choice_consumers_global_sticky_empty_and_callbacks_preserve_
         "#,
     );
     assert_true(
-        r"'acqbc'.replace(/(?<=(?<x>a)|(?<x>b))c/g,'<$<x>>')==='a<a>qb<b>'&&'acqbc'.search(/(?<=(a|b))c/)===1&&'acqbc'.split(/(?<=(a|b))c/).join('|')==='a|a|qb|b|'",
+        r#"
+            'acqbc'.replace(/(?<=(?<x>a)|(?<x>b))c/g, '<$<x>>') === 'a<a>qb<b>'
+                && 'acqbc'.search(/(?<=(a|b))c/) === 1
+                && 'acqbc'.split(/(?<=(a|b))c/).join('|') === 'a|a|qb|b|';
+        "#,
     );
 }
 

@@ -169,7 +169,27 @@ fn aggregate_error_and_error_array_allocation_bypass_public_constructors_and_ite
 #[test]
 fn pending_reason_lists_and_completed_errors_trace_object_and_symbol_values() {
     let mut realm = Realm::default();
-    realm.eval("let state=(()=>{let value={},symbol=Symbol(),cap=Promise.withResolvers();return{any:Promise.any([Promise.reject(value),Promise.reject(symbol),cap.promise]),finish:cap.reject,object:new WeakRef(value),symbol:new WeakRef(symbol)}})()").unwrap();
+    realm
+        .eval(
+            r#"
+                let state = (() => {
+                    let value = {},
+                        symbol = Symbol(),
+                        cap = Promise.withResolvers();
+                    return {
+                        any: Promise.any([
+                            Promise.reject(value),
+                            Promise.reject(symbol),
+                            cap.promise
+                        ]),
+                        finish: cap.reject,
+                        object: new WeakRef(value),
+                        symbol: new WeakRef(symbol)
+                    };
+                })();
+            "#,
+        )
+        .unwrap();
     drain_promise_jobs(&mut realm);
     realm.clear_kept_objects().unwrap();
     realm.collect(usize::MAX).unwrap();

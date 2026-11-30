@@ -170,7 +170,11 @@ fn zero_count_choice_consumers_keep_last_index_empty_advancement_and_callback_sl
         "#,
     );
     assert_true(
-        r"'qb b'.replace(/(?<=(?:(?<x>a)|(?<x>bb)){0})b/g,'<$<x>>')==='q<> <>'&&'qb'.search(/(?<=(a|aa){0})b/)===1&&'qb b'.split(/(?<=(a|aa){0})b/).join('|')==='q|| ||'",
+        r#"
+            'qb b'.replace(/(?<=(?:(?<x>a)|(?<x>bb)){0})b/g, '<$<x>>') === 'q<> <>'
+                && 'qb'.search(/(?<=(a|aa){0})b/) === 1
+                && 'qb b'.split(/(?<=(a|aa){0})b/).join('|') === 'q|| ||';
+        "#,
     );
 }
 

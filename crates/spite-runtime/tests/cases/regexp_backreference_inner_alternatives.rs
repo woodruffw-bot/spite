@@ -121,7 +121,11 @@ fn consumers_sticky_positions_and_empty_choices_keep_order_and_original_sources(
         "#,
     );
     assert_true(
-        r"'qabab'.replace(/(?:(?<x>a)|(?<x>ab))\k<x>/,'<$<x>>')==='q<ab>'&&'qabab'.search(/(a|ab)\1/)===1&&'qababz'.split(/(?:(a)|(ab))\1\2/).join(',')==='q,,ab,z'",
+        r#"
+            'qabab'.replace(/(?:(?<x>a)|(?<x>ab))\k<x>/, '<$<x>>') === 'q<ab>'
+                && 'qabab'.search(/(a|ab)\1/) === 1
+                && 'qababz'.split(/(?:(a)|(ab))\1\2/).join(',') === 'q,,ab,z';
+        "#,
     );
     assert_true(
         r#"

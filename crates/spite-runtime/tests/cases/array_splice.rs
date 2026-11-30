@@ -288,7 +288,15 @@ fn species_gets_delete_count_and_finishes_its_length_before_source_moves() {
         "#,
     );
     assert_true(
-        "let a=[0,1,2,3];function C(){return a;}a.constructor={[Symbol.species]:C};let b=a.splice(1,2);b===a && a.length===2 && a[0]===1 && !(1 in a)",
+        r#"
+            let a = [0, 1, 2, 3];
+            function C() {
+                return a;
+            }
+            a.constructor = { [Symbol.species]: C };
+            let b = a.splice(1, 2);
+            b === a && a.length === 2 && a[0] === 1 && !(1 in a);
+        "#,
     );
     assert_true(
         r#"
@@ -518,7 +526,19 @@ fn safe_integer_limits_use_full_width_indices_and_precede_indexed_reads() {
 #[test]
 fn strings_reject_strict_mutation_and_empty_calls_still_set_source_length() {
     assert_true(
-        "let writes=0,o={get length(){return 0;},set length(x){writes++;if(x!==0)throw 7;}};Array.prototype.splice.call(o).length===0 && writes===1",
+        r#"
+            let writes = 0,
+                o = {
+                    get length() {
+                        return 0;
+                    },
+                    set length(x) {
+                        writes++;
+                        if (x !== 0) throw 7;
+                    }
+                };
+            Array.prototype.splice.call(o).length === 0 && writes === 1;
+        "#,
     );
     assert_true(
         "let caught=false;try{Array.prototype.splice.call('abc',1,1);}catch(e){caught=e instanceof TypeError;}caught",

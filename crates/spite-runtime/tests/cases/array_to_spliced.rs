@@ -245,7 +245,11 @@ fn generic_receivers_use_utf16_and_full_safe_integer_source_indices() {
         "Array.prototype.toSpliced.call(false).length===0 && Array.prototype.toSpliced.call(7,0,0,1)[0]===1",
     );
     assert_true(
-        "let o={9007199254740989:7,9007199254740990:8,length:Infinity};let a=Array.prototype.toSpliced.call(o,0,9007199254740989);a.length===2 && a.join()==='7,8'",
+        r#"
+            let o = { 9007199254740989: 7, 9007199254740990: 8, length: Infinity };
+            let a = Array.prototype.toSpliced.call(o, 0, 9007199254740989);
+            a.length === 2 && a.join() === '7,8';
+        "#,
     );
     assert_true("Array.prototype.toSpliced.call({length:4294967296},0,Infinity,7).join()==='7'");
 }

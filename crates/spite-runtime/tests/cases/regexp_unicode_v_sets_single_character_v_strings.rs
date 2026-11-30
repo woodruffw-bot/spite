@@ -58,7 +58,11 @@ fn single_character_v_strings_state_context_and_consumers() {
         r#"/[\q{😀|x}]/v.exec('😀')[0]==='😀'&&/[\q{\uD83D\uDE00|x}]/v.exec('😀')[0]==='😀'&&/[\q{\u{1f600}|x}]/v.exec('😀')[0]==='😀'"#,
     );
     assert_true(
-        r#"/[\q{\uD800|\uDC00}]/v.exec('A\uD800B').index===1&&/[\q{\u{D800}}]/v.exec('\uD800')[0]==='\uD800'&&!/[\q{\uD800|\uDC00}]/v.test('😀')"#,
+        r#"
+            /[\q{\uD800|\uDC00}]/v.exec('A\uD800B').index === 1
+                && /[\q{\u{D800}}]/v.exec('\uD800')[0] === '\uD800'
+                && !/[\q{\uD800|\uDC00}]/v.test('😀');
+        "#,
     );
     assert_true(
         r#"

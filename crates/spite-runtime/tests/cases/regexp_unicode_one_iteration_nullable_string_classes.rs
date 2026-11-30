@@ -10,11 +10,29 @@ fn exactly_one_mandatory_iteration_keeps_source_branch_priority_independent_of_g
     for class in [r"[\q{a|b}]", r"[\q{a|ab}&&a]"] {
         for q in ["{1}", "{1}?", "{1,1}", "{001,01}?"] {
             assert_true(&format!(
-                "let a=/(?<each>{class}|){q}/dv.exec('abbb!'),b=/(?<each>|{class}){q}/dv.exec('abbb!');a[0]==='a' && a.groups.each==='a' && a.indices[1][0]===0 && a.indices[1][1]===1 && b[0]==='' && b.groups.each==='' && b.indices[1][0]===0 && b.indices[1][1]===0"
+                r#"
+                    let a = /(?<each>{class}|){q}/dv.exec('abbb!'),
+                        b = /(?<each>|{class}){q}/dv.exec('abbb!');
+                    a[0] === 'a'
+                        && a.groups.each === 'a'
+                        && a.indices[1][0] === 0
+                        && a.indices[1][1] === 1
+                        && b[0] === ''
+                        && b.groups.each === ''
+                        && b.indices[1][0] === 0
+                        && b.indices[1][1] === 0;
+                "#
             ));
         }
         assert_true(&format!(
-            "let a=/(?<each>|{class}){{1}}/v.exec('aaa'),b=/(?<each>|{class}){{1,}}/v.exec('aaa');a[0]==='' && a.groups.each==='' && b[0]==='aaa' && b.groups.each==='a'"
+            r#"
+                let a = /(?<each>|{class}){{1}}/v.exec('aaa'),
+                    b = /(?<each>|{class}){{1,}}/v.exec('aaa');
+                a[0] === ''
+                    && a.groups.each === ''
+                    && b[0] === 'aaa'
+                    && b.groups.each === 'a';
+            "#
         ));
     }
 }

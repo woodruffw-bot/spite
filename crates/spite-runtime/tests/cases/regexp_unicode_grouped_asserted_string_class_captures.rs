@@ -736,7 +736,25 @@ fn grouped_asserted_string_class_consumers_preserve_defined_prefixes_and_conditi
     let mut realm = Realm::default();
     realm.eval(r"var r=/(?<enclosing>(?<part>[\q{|a|ab}])\B|(?<empty>^))/dvg,clone=new RegExp(r),m=r.exec('ab!')").unwrap();
     realm.collect(usize::MAX).unwrap();
-    assert_eq!(realm.eval("var n=clone.exec('a');m.groups.enclosing==='a'&&m.groups.part==='a'&&m.groups.empty===undefined&&m.indices.groups.enclosing===m.indices[1]&&m.indices.groups.part===m.indices[2]&&n.groups.enclosing===''&&n.groups.part===undefined&&n.groups.empty===''&&n.indices.groups.empty===n.indices[3]&&clone.source===r.source&&r.lastIndex===1"),Ok(Value::Boolean(true)));
+    assert_eq!(
+        realm.eval(
+            r#"
+                var n = clone.exec('a');
+                m.groups.enclosing === 'a'
+                    && m.groups.part === 'a'
+                    && m.groups.empty === undefined
+                    && m.indices.groups.enclosing === m.indices[1]
+                    && m.indices.groups.part === m.indices[2]
+                    && n.groups.enclosing === ''
+                    && n.groups.part === undefined
+                    && n.groups.empty === ''
+                    && n.indices.groups.empty === n.indices[3]
+                    && clone.source === r.source
+                    && r.lastIndex === 1;
+            "#,
+        ),
+        Ok(Value::Boolean(true))
+    );
     let pattern = JsString::from(r"(?<enclosing>(?<part>[\q{|a|ab}])\B|(?<empty>$))");
     assert_true(&format!(
         r#"

@@ -278,7 +278,26 @@ fn host_failures_during_conversion_bypass_rejection_handlers_and_disposal() {
         } else {
             "Function('unsupportedHost')()"
         };
-        realm.eval(&format!("let disposed=0,caught=0,finalized=0;let resource={{[Symbol.dispose](){{disposed++}}}},weak=new WeakRef(resource[Symbol.dispose]);let source={{toString(){{{tail}}}}}")).unwrap();
+        realm
+            .eval(&format!(
+                r#"
+                    let disposed = 0,
+                        caught = 0,
+                        finalized = 0;
+                    let resource = {{
+                            [Symbol.dispose]() {{
+                                disposed++;
+                            }}
+                        }},
+                        weak = new WeakRef(resource[Symbol.dispose]);
+                    let source = {{
+                        toString() {{
+                            {tail};
+                        }}
+                    }};
+                "#,
+            ))
+            .unwrap();
         let error = realm
             .eval(
                 r#"

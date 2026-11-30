@@ -7,7 +7,39 @@ use crate::common::assert_true;
 #[test]
 fn method_values_are_shared_strict_nonconstructible_and_keep_exact_metadata() {
     assert_true(
-        "class C{#m /*comment*/ (v=7){return [this,v,arguments.length,new.target];}get(){return this.#m;}run(){return this.#m(8);}}let a=new C,b=new C,f=a.get(),r=a.run(),caught=false;try{new f;}catch(e){caught=e instanceof TypeError;}caught && f===b.get() && f.name==='#m' && f.length===0 && f.toString()==='#m /*comment*/ (v=7){return [this,v,arguments.length,new.target];}' && !Object.hasOwn(f,'prototype') && f() [0]===undefined && r[0]===a && r[1]===8 && r[2]===1 && r[3]===undefined",
+        r#"
+            class C {
+                #m /*comment*/ (v=7){return [this,v,arguments.length,new.target];}
+                get() {
+                    return this.#m;
+                }
+                run() {
+                    return this.#m(8);
+                }
+            }
+            let a = new C(),
+                b = new C(),
+                f = a.get(),
+                r = a.run(),
+                caught = false;
+            try {
+                new f();
+            } catch (e) {
+                caught = e instanceof TypeError;
+            }
+            caught
+                && f === b.get()
+                && f.name === '#m'
+                && f.length === 0
+                && f.toString()
+                    === '#m /*comment*/ (v=7){return [this,v,arguments.length,new.target];}'
+                && !Object.hasOwn(f, 'prototype')
+                && f()[0] === undefined
+                && r[0] === a
+                && r[1] === 8
+                && r[2] === 1
+                && r[3] === undefined;
+        "#,
     );
     assert_true(
         r#"

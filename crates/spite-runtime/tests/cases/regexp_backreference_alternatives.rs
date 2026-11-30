@@ -121,7 +121,11 @@ fn consumers_and_stateful_exec_keep_source_order_and_empty_branch_advancement() 
         "#,
     );
     assert_true(
-        r"'bb'.replace(/(?<x>a)\k<x>|(?<y>b)\k<y>/,'<$<x>,$<y>>')==='<,b>'&&'qbb'.search(/(a)\1|(b)\2/)===1&&'qbbz'.split(/(a)\1|(b)\2/).join(',')==='q,,b,z'",
+        r#"
+            'bb'.replace(/(?<x>a)\k<x>|(?<y>b)\k<y>/, '<$<x>,$<y>>') === '<,b>'
+                && 'qbb'.search(/(a)\1|(b)\2/) === 1
+                && 'qbbz'.split(/(a)\1|(b)\2/).join(',') === 'q,,b,z';
+        "#,
     );
     assert_true(
         r#"

@@ -132,7 +132,11 @@ fn property_predicates_use_own_descriptors_and_convert_keys_before_receivers() {
         "#,
     );
     assert_true(
-        "Object.prototype.hasOwnProperty('constructor') && !Object.prototype.propertyIsEnumerable('constructor') && !({}).hasOwnProperty('constructor')",
+        r#"
+            Object.prototype.hasOwnProperty('constructor')
+                && !Object.prototype.propertyIsEnumerable('constructor')
+                && !{}.hasOwnProperty('constructor');
+        "#,
     );
     assert_true(
         "!true.hasOwnProperty('valueOf') && !Object.prototype.propertyIsEnumerable.call(1,'valueOf')",
@@ -206,7 +210,11 @@ fn prototype_predicate_checks_argument_before_receiver_and_walks_ancestors() {
         "#,
     );
     assert_true(
-        "Object.prototype.isPrototypeOf(new TypeError) && Error.prototype.isPrototypeOf(new TypeError) && !TypeError.prototype.isPrototypeOf(new Error)",
+        r#"
+            Object.prototype.isPrototypeOf(new TypeError())
+                && Error.prototype.isPrototypeOf(new TypeError())
+                && !TypeError.prototype.isPrototypeOf(new Error());
+        "#,
     );
 }
 

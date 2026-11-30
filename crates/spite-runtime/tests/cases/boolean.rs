@@ -56,7 +56,13 @@ fn construction_creates_fresh_boolean_objects_and_bound_calls_preserve_rules() {
         "#,
     );
     assert_true(
-        "let a=new Boolean(true); a.valueOf()===true && a.toString()==='true' && Boolean.prototype.valueOf()===false && Boolean.prototype.toString()==='false'",
+        r#"
+            let a = new Boolean(true);
+            a.valueOf() === true
+                && a.toString() === 'true'
+                && Boolean.prototype.valueOf() === false
+                && Boolean.prototype.toString() === 'false';
+        "#,
     );
     assert_true(
         r#"
@@ -75,7 +81,11 @@ fn construction_creates_fresh_boolean_objects_and_bound_calls_preserve_rules() {
         "#,
     );
     assert_true(
-        "let o={__proto__:Boolean.prototype}; ({}).toString.call(o)==='[object Object]' && ({}).toString.call(new Boolean)==='[object Boolean]'",
+        r#"
+            let o = { __proto__: Boolean.prototype };
+            ({}).toString.call(o) === '[object Object]'
+                && {}.toString.call(new Boolean()) === '[object Boolean]';
+        "#,
     );
 }
 
@@ -290,7 +300,11 @@ fn constructor_metadata_and_descriptors_are_standard() {
         }
     }
     assert_true(
-        "Boolean.toString()==='function Boolean() { [native code] }' && Boolean.prototype.valueOf.toString()==='function valueOf() { [native code] }'",
+        r#"
+            Boolean.toString() === 'function Boolean() { [native code] }'
+                && Boolean.prototype.valueOf.toString()
+                    === 'function valueOf() { [native code] }';
+        "#,
     );
     assert_true(
         "let p=Boolean.prototype; Boolean.prototype={}; Boolean.prototype===p && !delete Boolean.prototype",

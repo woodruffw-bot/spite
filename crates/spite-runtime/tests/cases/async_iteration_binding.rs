@@ -199,7 +199,42 @@ fn binding_close_precedes_body_finalizers_and_labelled_outer_close() {
 fn default_rejection_closes_binding_iterators_before_sync_or_async_outer_iterators() {
     for asynchronous in [false, true] {
         let mut realm = Realm::default();
-        realm.eval("let reason={},events=[],result;let inner={[Symbol.iterator](){return this},next(){return{done:false,value:undefined}},return(){events.push('inner');return{done:true}}};let outer={[Symbol.iterator](){return this},[Symbol.asyncIterator](){return this},next(){return{done:false,value:inner}},return(){events.push('outer');return{done:true}}}").unwrap();
+        realm
+            .eval(
+                r#"
+                    let reason = {},
+                        events = [],
+                        result;
+                    let inner = {
+                        [Symbol.iterator]() {
+                            return this;
+                        },
+                        next() {
+                            return { done: false, value: undefined };
+                        },
+                        return() {
+                            events.push('inner');
+                            return { done: true };
+                        }
+                    };
+                    let outer = {
+                        [Symbol.iterator]() {
+                            return this;
+                        },
+                        [Symbol.asyncIterator]() {
+                            return this;
+                        },
+                        next() {
+                            return { done: false, value: inner };
+                        },
+                        return() {
+                            events.push('outer');
+                            return { done: true };
+                        }
+                    };
+                "#,
+            )
+            .unwrap();
         let keyword = if asynchronous { "for await" } else { "for" };
         realm.eval(&format!("async function f(){{try{{{keyword}(const [x=await Promise.reject(reason)] of outer){{}}}}catch(error){{await 0;return error===reason}}}}f().then(value=>{{result=value}})")).unwrap();
         drain_promise_jobs(&mut realm);
@@ -286,7 +321,48 @@ fn host_abort_in_a_head_default_skips_inner_and_outer_close_and_root_cleanup() {
                     "#,
                 )
                 .unwrap();
-            realm.eval("let resource={[dispose](){disposed++}};state.weak=new WeakRef(resource[dispose]);function spin(){while(true){}};let inner={[Symbol.iterator](){return this},next(){return{done:false,value:undefined}},return(){innerClosed++;return{done:true}}};let outer={[Symbol.iterator](){return this},[Symbol.asyncIterator](){return this},next(){return{done:false,value:inner}},return(){outerClosed++;return{done:true}}}").unwrap();
+            realm
+                .eval(
+                    r#"
+                        let resource = {
+                            [dispose]() {
+                                disposed++;
+                            }
+                        };
+                        state.weak = new WeakRef(resource[dispose]);
+                        function spin() {
+                            while (true) {}
+                        };
+                        let inner = {
+                            [Symbol.iterator]() {
+                                return this;
+                            },
+                            next() {
+                                return { done: false, value: undefined };
+                            },
+                            return() {
+                                innerClosed++;
+                                return { done: true };
+                            }
+                        };
+                        let outer = {
+                            [Symbol.iterator]() {
+                                return this;
+                            },
+                            [Symbol.asyncIterator]() {
+                                return this;
+                            },
+                            next() {
+                                return { done: false, value: inner };
+                            },
+                            return() {
+                                outerClosed++;
+                                return { done: true };
+                            }
+                        };
+                    "#,
+                )
+                .unwrap();
             let tail = if limited {
                 "spin()"
             } else {

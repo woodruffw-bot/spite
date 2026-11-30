@@ -19,10 +19,23 @@ fn calls_construction_bound_calls_and_reflect_compile_the_same_source() {
         ));
     }
     assert_true(
-        "Function()()===undefined && new Function()()===undefined && Function.call(7,'return 3')()===3 && Reflect.construct(Function,['return 4'])()===4",
+        r#"
+            Function()() === undefined
+                && new Function()() === undefined
+                && Function.call(7, 'return 3')() === 3
+                && Reflect.construct(Function, ['return 4'])() === 4;
+        "#,
     );
     assert_true(
-        "let f=Function('a','b=2','...rest','return [a,b,rest.length,arguments.length]');f.length===1 && f(1,undefined,3,4).join(',')==='1,2,2,4'",
+        r#"
+            let f = Function(
+                'a',
+                'b=2',
+                '...rest',
+                'return [a,b,rest.length,arguments.length]'
+            );
+            f.length === 1 && f(1, undefined, 3, 4).join(',') === '1,2,2,4';
+        "#,
     );
 }
 

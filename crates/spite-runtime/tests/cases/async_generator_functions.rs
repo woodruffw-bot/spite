@@ -138,7 +138,23 @@ fn calls_perform_parameter_setup_without_entering_the_body() {
     );
     assert_true_in(
         &mut realm,
-        "async function*h({x}){body++}try{h({get x(){throw 7}})}catch(e){caught=e===7?1:2}finally{finalized++}caught===1&&finalized===2&&body===0",
+        r#"
+            async function* h({ x }) {
+                body++;
+            }
+            try {
+                h({
+                    get x() {
+                        throw 7;
+                    }
+                });
+            } catch (e) {
+                caught = e === 7 ? 1 : 2;
+            } finally {
+                finalized++;
+            }
+            caught === 1 && finalized === 2 && body === 0;
+        "#,
     );
 }
 

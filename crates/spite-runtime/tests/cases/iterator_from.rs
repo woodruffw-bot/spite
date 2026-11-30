@@ -370,7 +370,18 @@ fn wrappers_have_own_brands_independent_of_prototypes_and_metadata_is_standard()
             ));
         }
         assert_true(&format!(
-            "let w=Iterator.from({{next:()=>7}}),p=Object.getPrototypeOf(w),d=Object.getOwnPropertyDescriptor(p,'{method}');d.value.name==='{method}' && d.value.length===0 && d.writable && !d.enumerable && d.configurable && !Object.hasOwn(d.value,'prototype') && Object.getPrototypeOf(d.value)===Function.prototype"
+            r#"
+                let w = Iterator.from({{ next: () => 7 }}),
+                    p = Object.getPrototypeOf(w),
+                    d = Object.getOwnPropertyDescriptor(p, '{method}');
+                d.value.name === '{method}'
+                    && d.value.length === 0
+                    && d.writable
+                    && !d.enumerable
+                    && d.configurable
+                    && !Object.hasOwn(d.value, 'prototype')
+                    && Object.getPrototypeOf(d.value) === Function.prototype;
+            "#
         ));
         type_error(&format!(
             "let w=Iterator.from({{next:()=>7}});new w.{method}()"

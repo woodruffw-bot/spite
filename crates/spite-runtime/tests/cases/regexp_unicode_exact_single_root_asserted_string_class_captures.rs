@@ -658,7 +658,22 @@ fn exact_single_root_asserted_string_class_consumers_keep_branch_identity_metada
         )
         .unwrap();
     realm.collect(usize::MAX).unwrap();
-    assert_eq!(realm.eval("var n=clone.exec('a');m.groups.part==='a'&&m.groups.empty===undefined&&m.indices.groups.part===m.indices[1]&&n.groups.part===undefined&&n.groups.empty===''&&n.indices.groups.empty===n.indices[2]&&clone.source===r.source&&r.lastIndex===1"),Ok(Value::Boolean(true)));
+    assert_eq!(
+        realm.eval(
+            r#"
+                var n = clone.exec('a');
+                m.groups.part === 'a'
+                    && m.groups.empty === undefined
+                    && m.indices.groups.part === m.indices[1]
+                    && n.groups.part === undefined
+                    && n.groups.empty === ''
+                    && n.indices.groups.empty === n.indices[2]
+                    && clone.source === r.source
+                    && r.lastIndex === 1;
+            "#,
+        ),
+        Ok(Value::Boolean(true))
+    );
     let pattern = JsString::from(r"(?<part>[\q{|a|ab}]{1})\B|(?<empty>$)");
     assert_true(&format!(
         r#"

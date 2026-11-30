@@ -128,7 +128,11 @@ fn repeated_reference_body_consumers_and_empty_targets_keep_source() {
         "#,
     );
     assert_true(
-        r"'qaaaaa'.replace(/(?<x>a)(?<last>\k<x>\k<x>)+/,'<$<last>>')==='q<aa>'&&'qaaaaa'.search(/(a)(?:\1\1)+/)===1&&'qaaaaaZ'.split(/(a)(\1\1)+/).join(',')==='q,a,aa,Z'",
+        r#"
+            'qaaaaa'.replace(/(?<x>a)(?<last>\k<x>\k<x>)+/, '<$<last>>') === 'q<aa>'
+                && 'qaaaaa'.search(/(a)(?:\1\1)+/) === 1
+                && 'qaaaaaZ'.split(/(a)(\1\1)+/).join(',') === 'q,a,aa,Z';
+        "#,
     );
     assert_true(
         r#"

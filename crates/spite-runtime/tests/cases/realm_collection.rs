@@ -74,9 +74,21 @@ fn suspended_binding_string_keys_consume_symbol_scan_work() {
     fn suspend(fields: usize) -> Realm {
         let keys: String = (0..fields).map(|index| format!("f{index}:sink,")).collect();
         let mut realm = Realm::default();
-        realm.eval(&format!(
-            "let release,sink,rest,done=false,source={{}};let gate=new Promise(resolve=>{{release=resolve}});let marker=Symbol(),census=new WeakMap([[marker,0]]);let pending=(async()=>{{({{{keys}[await gate]:sink,...rest}}=source);done=true}})();"
-        )).unwrap();
+        realm
+            .eval(&format!(
+                r#"
+                    let release, sink, rest, done = false, source = {{}};
+                    let gate = new Promise(resolve => {{
+                        release = resolve;
+                    }});
+                    let marker = Symbol(), census = new WeakMap([[marker, 0]]);
+                    let pending = (async () => {{
+                        ({{ {keys}[await gate]: sink, ...rest }} = source);
+                        done = true;
+                    }})();
+                "#,
+            ))
+            .unwrap();
         realm.collect(usize::MAX).unwrap();
         realm
     }

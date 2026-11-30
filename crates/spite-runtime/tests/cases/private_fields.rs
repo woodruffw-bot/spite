@@ -205,7 +205,22 @@ fn static_private_fields_and_blocks_follow_source_order() {
         "#,
     );
     assert_true(
-        "let saved,caught=false;try{class C{static{saved=this;this.#x;}static #x=7;}}catch(e){caught=e instanceof TypeError;}caught && typeof saved==='function'",
+        r#"
+            let saved,
+                caught = false;
+            try {
+                class C {
+                    static {
+                        saved = this;
+                        this.#x;
+                    }
+                    static #x = 7;
+                }
+            } catch (e) {
+                caught = e instanceof TypeError;
+            }
+            caught && typeof saved === 'function';
+        "#,
     );
     assert_true(
         "let log='';class C{static #x=(log+='I',7);[(log+='K',#x in {})](){}static read(){return this.#x;}}log==='KI' && C.read()===7",

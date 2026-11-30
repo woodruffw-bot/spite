@@ -157,7 +157,11 @@ fn consumers_callbacks_sticky_global_and_empty_advancement() {
         "#,
     );
     assert_true(
-        r"'aaab'.replace(/(?<x>a)(?<=(?<y>\k<x>\k<x>))b/,'<$<y>>')==='aa<aa>'&&'qab'.search(/(a)(?<=\1)b/)===1&&'qab'.split(/(a)(?<=\1)b/).join('|')==='q|a|'",
+        r#"
+            'aaab'.replace(/(?<x>a)(?<=(?<y>\k<x>\k<x>))b/, '<$<y>>') === 'aa<aa>'
+                && 'qab'.search(/(a)(?<=\1)b/) === 1
+                && 'qab'.split(/(a)(?<=\1)b/).join('|') === 'q|a|';
+        "#,
     );
 }
 

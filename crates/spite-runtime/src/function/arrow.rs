@@ -384,7 +384,18 @@ mod tests {
     #[test]
     fn user_getters_and_setters_execute_in_order_and_apply_snapshots_length_once() {
         let mut realm = Realm::default();
-        realm.eval("let log=''; let list={length:2}; let get0=()=>(log+='0',list.length=0,1); let get1=()=>(log+='1',2); let setter=x=>(log+=x,999); let target=(a,b)=>(log+='t',a+b)").unwrap();
+        realm
+            .eval(
+                r#"
+                    let log = '';
+                    let list = { length: 2 };
+                    let get0 = () => ((log += '0'), (list.length = 0), 1);
+                    let get1 = () => ((log += '1'), 2);
+                    let setter = x => ((log += x), 999);
+                    let target = (a, b) => ((log += 't'), a + b);
+                "#,
+            )
+            .unwrap();
         let Value::Object(list) = realm.eval("list").unwrap() else {
             panic!("object")
         };

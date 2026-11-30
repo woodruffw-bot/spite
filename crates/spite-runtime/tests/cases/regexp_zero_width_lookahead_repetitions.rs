@@ -159,7 +159,11 @@ fn zero_width_repetition_consumers_global_sticky_and_named_callbacks_keep_state(
         "#,
     );
     assert_true(
-        r"'aba'.replace(/(?:(?=(?<x>a))){2}/g,'<$<x>>')==='<a>ab<a>a'&&'aba'.search(/(?:(?=(a))){2}/)===0&&'aba'.split(/(?:(?=(a))){2}/).length===3",
+        r#"
+            'aba'.replace(/(?:(?=(?<x>a))){2}/g, '<$<x>>') === '<a>ab<a>a'
+                && 'aba'.search(/(?:(?=(a))){2}/) === 0
+                && 'aba'.split(/(?:(?=(a))){2}/).length === 3;
+        "#,
     );
 }
 

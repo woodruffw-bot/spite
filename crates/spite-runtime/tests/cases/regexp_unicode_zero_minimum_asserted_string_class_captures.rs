@@ -392,7 +392,14 @@ fn zero_minimum_asserted_string_class_native_tables_consumers_and_required_empty
     );
 
     let mut realm = Realm::default();
-    realm.eval(r"var r=/(?:(?:\b)|(?:\B))?^(?<whole>(?<iteration>(?<e>)|(?<c>[\p{Any}\q{a|ab}])){3,})(?<after>)$/dvg,clone=new RegExp(r),m=r.exec('ababa')").unwrap();
+    realm.eval(
+        r#"
+            var r =
+                    /(?:(?:\b)|(?:\B))?^(?<whole>(?<iteration>(?<e>)|(?<c>[\p{Any}\q{a|ab}])){3,})(?<after>)$/dvg,
+                clone = new RegExp(r),
+                m = r.exec('ababa');
+        "#,
+    ).unwrap();
     realm.collect(usize::MAX).unwrap();
     assert_eq!(realm.eval(r#"
         var n = clone.exec('');

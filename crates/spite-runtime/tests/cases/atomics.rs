@@ -58,10 +58,33 @@ fn all_integer_kinds_support_load_store_and_read_modify_write() {
     for (name, bigint) in INTEGER_KINDS {
         let n = if bigint { "n" } else { "" };
         assert_true(&format!(
-            "let a={name}.of(10{n});Atomics.load(a,0)===10{n} && Atomics.add(a,0,3{n})===10{n} && a[0]===13{n} && Atomics.sub(a,0,2{n})===13{n} && a[0]===11{n} && Atomics.and(a,0,6{n})===11{n} && a[0]===2{n} && Atomics.or(a,0,8{n})===2{n} && a[0]===10{n} && Atomics.xor(a,0,3{n})===10{n} && a[0]===9{n} && Atomics.exchange(a,0,7{n})===9{n} && a[0]===7{n} && Atomics.store(a,0,4{n})===4{n} && a[0]===4{n}"
+            r#"
+                let a = {name}.of(10{n});
+                Atomics.load(a, 0) === 10{n}
+                    && Atomics.add(a, 0, 3{n}) === 10{n}
+                    && a[0] === 13{n}
+                    && Atomics.sub(a, 0, 2{n}) === 13{n}
+                    && a[0] === 11{n}
+                    && Atomics.and(a, 0, 6{n}) === 11{n}
+                    && a[0] === 2{n}
+                    && Atomics.or(a, 0, 8{n}) === 2{n}
+                    && a[0] === 10{n}
+                    && Atomics.xor(a, 0, 3{n}) === 10{n}
+                    && a[0] === 9{n}
+                    && Atomics.exchange(a, 0, 7{n}) === 9{n}
+                    && a[0] === 7{n}
+                    && Atomics.store(a, 0, 4{n}) === 4{n}
+                    && a[0] === 4{n};
+            "#
         ));
         assert_true(&format!(
-            "let a={name}.of(5{n});Atomics.compareExchange(a,0,4{n},9{n})===5{n} && a[0]===5{n} && Atomics.compareExchange(a,0,5{n},9{n})===5{n} && a[0]===9{n}"
+            r#"
+                let a = {name}.of(5{n});
+                Atomics.compareExchange(a, 0, 4{n}, 9{n}) === 5{n}
+                    && a[0] === 5{n}
+                    && Atomics.compareExchange(a, 0, 5{n}, 9{n}) === 5{n}
+                    && a[0] === 9{n};
+            "#
         ));
     }
 }
@@ -71,7 +94,26 @@ fn shared_integer_kinds_use_the_same_bytes_for_all_atomic_methods_and_views() {
     for (name, bigint) in INTEGER_KINDS {
         let n = if bigint { "n" } else { "" };
         assert_true(&format!(
-            "let b=new SharedArrayBuffer(32),a=new {name}(b,8,2);a[1]=23{n};a[0]=10{n};Atomics.load(a,0)===10{n}&&Atomics.add(a,0,3{n})===10{n}&&a[0]===13{n}&&Atomics.sub(a,0,2{n})===13{n}&&Atomics.and(a,0,6{n})===11{n}&&Atomics.or(a,0,8{n})===2{n}&&Atomics.xor(a,0,3{n})===10{n}&&Atomics.exchange(a,0,7{n})===9{n}&&Atomics.compareExchange(a,0,8{n},12{n})===7{n}&&a[0]===7{n}&&Atomics.compareExchange(a,0,7{n},12{n})===7{n}&&Atomics.store(a,0,4{n})===4{n}&&new {name}(b,8,2)[0]===4{n}&&a[1]===23{n}"
+            r#"
+                let b = new SharedArrayBuffer(32),
+                    a = new {name}(b, 8, 2);
+                a[1] = 23{n};
+                a[0] = 10{n};
+                Atomics.load(a, 0) === 10{n}
+                    && Atomics.add(a, 0, 3{n}) === 10{n}
+                    && a[0] === 13{n}
+                    && Atomics.sub(a, 0, 2{n}) === 13{n}
+                    && Atomics.and(a, 0, 6{n}) === 11{n}
+                    && Atomics.or(a, 0, 8{n}) === 2{n}
+                    && Atomics.xor(a, 0, 3{n}) === 10{n}
+                    && Atomics.exchange(a, 0, 7{n}) === 9{n}
+                    && Atomics.compareExchange(a, 0, 8{n}, 12{n}) === 7{n}
+                    && a[0] === 7{n}
+                    && Atomics.compareExchange(a, 0, 7{n}, 12{n}) === 7{n}
+                    && Atomics.store(a, 0, 4{n}) === 4{n}
+                    && new {name}(b, 8, 2)[0] === 4{n}
+                    && a[1] === 23{n};
+            "#
         ));
     }
 }
@@ -94,7 +136,14 @@ fn shared_atomic_arithmetic_and_comparisons_truncate_at_element_width() {
         ("BigUint64Array", "18446744073709551615", "0", "n"),
     ] {
         assert_true(&format!(
-            "let a=new {name}(new SharedArrayBuffer(16));a[0]={max}{n};Atomics.add(a,0,1{n})==={max}{n}&&a[0]==={min}{n}&&Atomics.sub(a,0,1{n})==={min}{n}&&a[0]==={max}{n}"
+            r#"
+                let a = new {name}(new SharedArrayBuffer(16));
+                a[0] = {max}{n};
+                Atomics.add(a, 0, 1{n}) === {max}{n}
+                    && a[0] === {min}{n}
+                    && Atomics.sub(a, 0, 1{n}) === {min}{n}
+                    && a[0] === {max}{n};
+            "#
         ));
     }
     assert_true(
@@ -119,10 +168,68 @@ fn shared_atomic_coercions_finish_before_reading_and_keep_original_index_bounds(
     for (name, bigint) in INTEGER_KINDS {
         let n = if bigint { "n" } else { "" };
         assert_true(&format!(
-            "let b=new SharedArrayBuffer(16,{{maxByteLength:32}}),a=new {name}(b),log='';let old=Atomics.compareExchange(a,{{valueOf(){{log+='i';b.grow(24);return 0}}}},{{valueOf(){{log+='v';a[0]=10{n};return 20{n}}}}},{{valueOf(){{log+='r';a[0]=20{n};return 7{n}}}}});old===20{n}&&a[0]===7{n}&&log==='ivr'&&b.byteLength===24"
+            r#"
+                let b = new SharedArrayBuffer(16, {{ maxByteLength: 32 }}),
+                    a = new {name}(b),
+                    log = '';
+                let old = Atomics.compareExchange(
+                    a,
+                    {{
+                        valueOf() {{
+                            log += 'i';
+                            b.grow(24);
+                            return 0;
+                        }}
+                    }},
+                    {{
+                        valueOf() {{
+                            log += 'v';
+                            a[0] = 10{n};
+                            return 20{n};
+                        }}
+                    }},
+                    {{
+                        valueOf() {{
+                            log += 'r';
+                            a[0] = 20{n};
+                            return 7{n};
+                        }}
+                    }}
+                );
+                old === 20{n}
+                    && a[0] === 7{n}
+                    && log === 'ivr'
+                    && b.byteLength === 24;
+            "#
         ));
         assert_true(&format!(
-            "let b=new SharedArrayBuffer(16,{{maxByteLength:32}}),a=new {name}(b),length=a.length,calls=0,caught=false;try{{Atomics.store(a,{{valueOf(){{b.grow(32);return length}}}},{{valueOf(){{calls++;return 1{n}}}}})}}catch(e){{caught=e instanceof RangeError}}caught&&calls===0&&b.byteLength===32"
+            r#"
+                let b = new SharedArrayBuffer(16, {{ maxByteLength: 32 }}),
+                    a = new {name}(b),
+                    length = a.length,
+                    calls = 0,
+                    caught = false;
+                try {{
+                    Atomics.store(
+                        a,
+                        {{
+                            valueOf() {{
+                                b.grow(32);
+                                return length;
+                            }}
+                        }},
+                        {{
+                            valueOf() {{
+                                calls++;
+                                return 1{n};
+                            }}
+                        }}
+                    );
+                }} catch (e) {{
+                    caught = e instanceof RangeError;
+                }}
+                caught && calls === 0 && b.byteLength === 32;
+            "#
         ));
     }
     assert_true(
@@ -173,7 +280,24 @@ fn shared_atomic_bigint_return_refusal_leaves_bytes_and_skips_language_handlers(
         max_bigint_bits: Some(4),
         ..Limits::default()
     });
-    realm.eval("let b=new SharedArrayBuffer(8),bytes=new Uint8Array(b),a=new BigUint64Array(b),caught=0,finalized=0,disposed=0;bytes[0]=255;let r={[Symbol.dispose](){disposed++}}").unwrap();
+    realm
+        .eval(
+            r#"
+                let b = new SharedArrayBuffer(8),
+                    bytes = new Uint8Array(b),
+                    a = new BigUint64Array(b),
+                    caught = 0,
+                    finalized = 0,
+                    disposed = 0;
+                bytes[0] = 255;
+                let r = {
+                    [Symbol.dispose]() {
+                        disposed++;
+                    }
+                };
+            "#,
+        )
+        .unwrap();
     let result = realm.eval(
         "function f(){using x=r;try{Atomics.add(a,0,1n)}catch(e){caught++}finally{finalized++}}f()",
     );
@@ -267,7 +391,29 @@ fn internal_slots_and_offsets_ignore_public_properties_and_this() {
     for (name, bigint) in INTEGER_KINDS {
         let n = if bigint { "n" } else { "" };
         assert_true(&format!(
-            "let A={name},buffer=new ArrayBuffer(4*A.BYTES_PER_ELEMENT),all=new A(buffer),a=new A(buffer,A.BYTES_PER_ELEMENT,2);for(let key of ['length','buffer','byteOffset','byteLength','constructor'])Object.defineProperty(a,key,{{get(){{throw 7;}}}});Object.preventExtensions(a);Atomics.store.call(null,a,1,11{n})===11{n} && all[2]===11{n} && all[0]===0{n} && all[3]===0{n}"
+            r#"
+                let A = {name},
+                    buffer = new ArrayBuffer(4 * A.BYTES_PER_ELEMENT),
+                    all = new A(buffer),
+                    a = new A(buffer, A.BYTES_PER_ELEMENT, 2);
+                for (let key of [
+                    'length',
+                    'buffer',
+                    'byteOffset',
+                    'byteLength',
+                    'constructor'
+                ])
+                    Object.defineProperty(a, key, {{
+                        get() {{
+                            throw 7;
+                        }}
+                    }});
+                Object.preventExtensions(a);
+                Atomics.store.call(null, a, 1, 11{n}) === 11{n}
+                    && all[2] === 11{n}
+                    && all[0] === 0{n}
+                    && all[3] === 0{n};
+            "#
         ));
     }
 }
@@ -695,7 +841,12 @@ fn shared_notify_returns_positive_zero_for_empty_fixed_and_growable_waiter_lists
                 "-Infinity",
             ] {
                 assert_true(&format!(
-                    "let buffer=new SharedArrayBuffer(16{options}),view=new {name}(buffer);Object.is(Atomics.notify(view,0,{count}),0)&&Object.is(Atomics.notify(view,1),0)"
+                    r#"
+                        let buffer = new SharedArrayBuffer(16{options}),
+                            view = new {name}(buffer);
+                        Object.is(Atomics.notify(view, 0, {count}), 0)
+                            && Object.is(Atomics.notify(view, 1), 0);
+                    "#
                 ));
             }
         }
@@ -1075,7 +1226,14 @@ fn infinite_wait_async_returns_a_real_promise_and_notify_settles_before_returnin
     for (name, suffix) in [("Int32Array", ""), ("BigInt64Array", "n")] {
         for timeout in ["undefined", "Infinity", "NaN"] {
             let mut realm = Realm::default();
-            let source = "let a=new $TYPE(new SharedArrayBuffer(16)),r=Atomics.waitAsync(a,0,0$N,$TIMEOUT),log='';r.value.then(x=>log+=x);r.async===true&&r.value instanceof Promise&&Atomics.notify(a,0,1)===1&&log===''";
+            let source = r#"
+                let a = new $TYPE(new SharedArrayBuffer(16)),
+                    r = Atomics.waitAsync(a, 0, 0$N, $TIMEOUT),
+                    log = '';
+                r.value.then(x => log += x);
+                r.async === true && r.value instanceof Promise &&
+                    Atomics.notify(a, 0, 1) === 1 && log === ''
+            "#;
             assert_eq!(
                 realm.eval(
                     &source
@@ -1290,7 +1448,22 @@ fn large_sparse_offsets_and_page_boundaries_preserve_unrelated_bytes() {
     for (name, bigint) in INTEGER_KINDS {
         let n = if bigint { "n" } else { "" };
         assert_true(&format!(
-            "let A={name},size=A.BYTES_PER_ELEMENT,start=2**40+4096,b=new ArrayBuffer(start+4096),a=new A(b,start-size,2),d=new DataView(b);d.setUint8(start-2*size,123);d.setUint8(start+size,124);Atomics.store(a,0,5{n})===5{n} && Atomics.add(a,1,7{n})===0{n} && Atomics.load(a,0)===5{n} && a[1]===7{n} && d.getUint8(start-2*size)===123 && d.getUint8(start+size)===124"
+            r#"
+                let A = {name},
+                    size = A.BYTES_PER_ELEMENT,
+                    start = 2 ** 40 + 4096,
+                    b = new ArrayBuffer(start + 4096),
+                    a = new A(b, start - size, 2),
+                    d = new DataView(b);
+                d.setUint8(start - 2 * size, 123);
+                d.setUint8(start + size, 124);
+                Atomics.store(a, 0, 5{n}) === 5{n}
+                    && Atomics.add(a, 1, 7{n}) === 0{n}
+                    && Atomics.load(a, 0) === 5{n}
+                    && a[1] === 7{n}
+                    && d.getUint8(start - 2 * size) === 123
+                    && d.getUint8(start + size) === 124;
+            "#
         ));
     }
 }

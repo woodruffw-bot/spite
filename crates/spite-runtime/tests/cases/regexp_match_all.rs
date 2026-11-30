@@ -485,7 +485,33 @@ fn optional_work_and_output_aborts_skip_cleanup_without_completing_the_iterator(
         max_string_units: Some(32),
         ..Limits::default()
     });
-    realm.eval("let fake={exec(){return {0:{toString(){return 'x'.repeat(33);}}};}},r={flags:'g',constructor:{[Symbol.species]:function(){return fake;}}},i=RegExp.prototype[Symbol.matchAll].call(r,''),m=0").unwrap();
+    realm
+        .eval(
+            r#"
+                let fake = {
+                        exec() {
+                            return {
+                                0: {
+                                    toString() {
+                                        return 'x'.repeat(33);
+                                    }
+                                }
+                            };
+                        }
+                    },
+                    r = {
+                        flags: 'g',
+                        constructor: {
+                            [Symbol.species]: function () {
+                                return fake;
+                            }
+                        }
+                    },
+                    i = RegExp.prototype[Symbol.matchAll].call(r, ''),
+                    m = 0;
+            "#,
+        )
+        .unwrap();
     assert!(matches!(
         realm.eval("try{i.next();}catch{m=1;}finally{m=2;}"),
         Err(Error::Limit { .. })
@@ -499,7 +525,27 @@ fn optional_work_and_output_aborts_skip_cleanup_without_completing_the_iterator(
         max_steps: Some(20_000),
         ..Limits::default()
     });
-    realm.eval("let fake={exec(){return {0:'x'};}},r={flags:'g',constructor:{[Symbol.species]:function(){return fake;}}},i=RegExp.prototype[Symbol.matchAll].call(r,''),m=0").unwrap();
+    realm
+        .eval(
+            r#"
+                let fake = {
+                        exec() {
+                            return { 0: 'x' };
+                        }
+                    },
+                    r = {
+                        flags: 'g',
+                        constructor: {
+                            [Symbol.species]: function () {
+                                return fake;
+                            }
+                        }
+                    },
+                    i = RegExp.prototype[Symbol.matchAll].call(r, ''),
+                    m = 0;
+            "#,
+        )
+        .unwrap();
     assert!(matches!(
         realm.eval("try{while(true)i.next();}catch{m=1;}finally{m=2;}"),
         Err(Error::Limit { .. })
@@ -872,7 +918,29 @@ fn iterator_prototypes_results_and_brands_have_the_standard_descriptors() {
         "[][Symbol.iterator]()",
     ] {
         assert_true(&format!(
-            "let r={{flags:'',constructor:{{[Symbol.species]:function(){{return {{exec(){{return null;}}}};}}}}}},i=RegExp.prototype[Symbol.matchAll].call(r,''),p=Object.getPrototypeOf(i),ok=false;try{{p.next.call({receiver});}}catch(e){{ok=e instanceof TypeError;}}ok"
+            r#"
+                let r = {{
+                        flags: '',
+                        constructor: {{
+                            [Symbol.species]: function () {{
+                                return {{
+                                    exec() {{
+                                        return null;
+                                    }}
+                                }};
+                            }}
+                        }}
+                    }},
+                    i = RegExp.prototype[Symbol.matchAll].call(r, ''),
+                    p = Object.getPrototypeOf(i),
+                    ok = false;
+                try {{
+                    p.next.call({receiver});
+                }} catch (e) {{
+                    ok = e instanceof TypeError;
+                }}
+                ok;
+            "#
         ));
     }
     assert_true(

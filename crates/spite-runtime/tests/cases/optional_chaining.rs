@@ -12,7 +12,14 @@ fn only_nullish_bases_short_circuit_and_ungrouped_suffixes_skip_keys_and_argumen
         ));
     }
     assert_true(
-        "false?.toString()==='false' && (0)?.valueOf()===0 && ''?.length===0 && 0n?.valueOf()===0n && [7]?.[0]===7 && Symbol('x')?.description==='x'",
+        r#"
+            false?.toString() === 'false'
+                && (0)?.valueOf() === 0
+                && ''?.length === 0
+                && 0n?.valueOf() === 0n
+                && [7]?.[0] === 7
+                && Symbol('x')?.description === 'x';
+        "#,
     );
     assert_true(
         "let calls=0,o={valueOf(){calls++;throw 7;},toString(){calls++;throw 8;},x:9};o?.x===9 && calls===0",

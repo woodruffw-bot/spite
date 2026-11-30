@@ -27,10 +27,31 @@ fn input_anchors_use_complete_input_and_preserve_original_slots() {
 #[test]
 fn multiline_boundaries_include_all_line_terminators_and_crlf_positions() {
     assert_true(
-        r"['\n','\r','\u2028','\u2029'].every(t=>{let m=/^([ab])a$/dm.exec('x'+t+'ba'+t+'y');return m.index===2&&m[0]==='ba'&&m[1]==='b'&&m.indices[1][0]===2&&m.indices[1][1]===3})",
+        r#"
+            ['\n', '\r', '\u2028', '\u2029'].every(t => {
+                let m = /^([ab])a$/dm.exec('x' + t + 'ba' + t + 'y');
+                return (
+                    m.index === 2
+                    && m[0] === 'ba'
+                    && m[1] === 'b'
+                    && m.indices[1][0] === 2
+                    && m.indices[1][1] === 3
+                );
+            });
+        "#,
     );
     assert_true(
-        r"let r=/^[a]a$/gdm,s='x\r\naa\r\naa';let a=r.exec(s),b=r.exec(s);a.index===3&&b.index===7&&r.lastIndex===9&&r.exec(s)===null&&r.lastIndex===0",
+        r#"
+            let r = /^[a]a$/gdm,
+                s = 'x\r\naa\r\naa';
+            let a = r.exec(s),
+                b = r.exec(s);
+            a.index === 3
+                && b.index === 7
+                && r.lastIndex === 9
+                && r.exec(s) === null
+                && r.lastIndex === 0;
+        "#,
     );
 }
 
@@ -74,7 +95,11 @@ fn dotall_empty_captures_surrogates_and_escape_parity_remain_orthogonal() {
 #[test]
 fn generic_string_consumers_share_anchored_fixed_sequence_execution() {
     assert_true(
-        r"'xaa\naa'.match(/^[a]a$/gm).join(',')==='aa'&&'x\naa\ny'.search(/^[a]a$/m)===2&&'aa\nab'.replace(/^([a])([ab])$/gm,'$2$1')==='aa\nba'",
+        r#"
+            'xaa\naa'.match(/^[a]a$/gm).join(',') === 'aa'
+                && 'x\naa\ny'.search(/^[a]a$/m) === 2
+                && 'aa\nab'.replace(/^([a])([ab])$/gm, '$2$1') === 'aa\nba';
+        "#,
     );
     assert_true(
         r#"

@@ -177,7 +177,16 @@ fn generic_consumers_and_intrinsic_results_keep_assertion_capture_indices() {
 #[test]
 fn duplicate_checks_shared_sets_and_thousand_capture_copies_survive_collection() {
     let mut realm = Realm::default();
-    realm.eval(r"let flat=new RegExp('a'+'\\B'.repeat(100000)+'b'),r=new RegExp('([a]\\B)'.repeat(999)+'([a]\\b)','dg'),copy=new RegExp(r),s=' '+'a'.repeat(1000)+' '").unwrap();
+    realm
+        .eval(
+            r#"
+                let flat = new RegExp('a' + '\\B'.repeat(100000) + 'b'),
+                    r = new RegExp('([a]\\B)'.repeat(999) + '([a]\\b)', 'dg'),
+                    copy = new RegExp(r),
+                    s = ' ' + 'a'.repeat(1000) + ' ';
+            "#,
+        )
+        .unwrap();
     realm.collect(usize::MAX).unwrap();
     assert_eq!(realm.eval(r#"
         let a = copy.exec(s);

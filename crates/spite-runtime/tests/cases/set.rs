@@ -1044,7 +1044,17 @@ fn full_metadata_aliases_species_and_iterator_prototypes_are_standard() {
         ("isSupersetOf", 1),
     ] {
         assert_true(&format!(
-            "let f=Set.prototype.{name},d=Object.getOwnPropertyDescriptor(Set.prototype,'{name}');f.name==='{name}' && f.length==={length} && Object.getPrototypeOf(f)===Function.prototype && !Object.hasOwn(f,'prototype') && d.writable && !d.enumerable && d.configurable"
+            r#"
+                let f = Set.prototype.{name},
+                    d = Object.getOwnPropertyDescriptor(Set.prototype, '{name}');
+                f.name === '{name}'
+                    && f.length === {length}
+                    && Object.getPrototypeOf(f) === Function.prototype
+                    && !Object.hasOwn(f, 'prototype')
+                    && d.writable
+                    && !d.enumerable
+                    && d.configurable;
+            "#
         ));
         type_error(&format!("new Set.prototype.{name}()"));
     }

@@ -169,7 +169,10 @@ fn locale_methods_use_fixed_neutral_casing_and_ignore_reserved_arguments() {
         "#,
     );
     assert_true(
-        "String.prototype.toLowerCase!==String.prototype.toLocaleLowerCase && String.prototype.toUpperCase!==String.prototype.toLocaleUpperCase",
+        r#"
+            String.prototype.toLowerCase !== String.prototype.toLocaleLowerCase
+                && String.prototype.toUpperCase !== String.prototype.toLocaleUpperCase;
+        "#,
     );
 }
 

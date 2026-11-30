@@ -123,7 +123,11 @@ fn captured_consumers_and_zero_iterations_keep_sources_and_aliases() {
         "#,
     );
     assert_true(
-        r"'qaaaa'.replace(/(?<x>a)(?<last>\k<x>)+/,'<$<last>>')==='q<a>'&&'qaaaa'.search(/(a)(\1)+/)===1&&'qaaaaZ'.split(/(a)(\1)+/).join(',')==='q,a,a,Z'",
+        r#"
+            'qaaaa'.replace(/(?<x>a)(?<last>\k<x>)+/, '<$<last>>') === 'q<a>'
+                && 'qaaaa'.search(/(a)(\1)+/) === 1
+                && 'qaaaaZ'.split(/(a)(\1)+/).join(',') === 'q,a,a,Z';
+        "#,
     );
     assert_true(
         r#"

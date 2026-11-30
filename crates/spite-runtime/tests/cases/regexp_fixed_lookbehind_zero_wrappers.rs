@@ -172,7 +172,11 @@ fn fixed_zero_wrapper_consumers_keep_last_index_empty_advancement_and_callback_s
         "#,
     );
     assert_true(
-        r"'qa a'.replace(/(?<=(?:(?<x>)|){2})a/g,'<$<x>>')==='q<> <>'&&'qa'.search(/(?<=(|){2})a/)===1&&'qa a'.split(/(?<=(|){2})a/).join('|')==='q|| ||'",
+        r#"
+            'qa a'.replace(/(?<=(?:(?<x>)|){2})a/g, '<$<x>>') === 'q<> <>'
+                && 'qa'.search(/(?<=(|){2})a/) === 1
+                && 'qa a'.split(/(?<=(|){2})a/).join('|') === 'q|| ||';
+        "#,
     );
 }
 

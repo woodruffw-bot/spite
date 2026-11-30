@@ -849,7 +849,14 @@ fn unasserted_zero_count_string_class_native_tables_consumers_and_skipped_captur
     ));
 
     let mut realm = Realm::default();
-    realm.eval(r"var r=/(?:(?:(?:\b){0})|(?:(?:\B){0})){0}(?:^){0}(?<whole>(?<iteration>(?<e>)|(?<c>[\p{Any}\q{a|ab}])){3,})(?<after>)(?:$){0}/dvg,clone=new RegExp(r),m=r.exec('ababa')").unwrap();
+    realm.eval(
+        r#"
+            var r =
+                    /(?:(?:(?:\b){0})|(?:(?:\B){0})){0}(?:^){0}(?<whole>(?<iteration>(?<e>)|(?<c>[\p{Any}\q{a|ab}])){3,})(?<after>)(?:$){0}/dvg,
+                clone = new RegExp(r),
+                m = r.exec('ababa');
+        "#,
+    ).unwrap();
     realm.collect(usize::MAX).unwrap();
     assert_eq!(realm.eval(r#"
         var n = clone.exec('');

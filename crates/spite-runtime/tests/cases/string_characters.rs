@@ -115,7 +115,32 @@ fn variadic_construction_converts_each_argument_once_and_stops_on_abrupt_complet
             "#
         ));
         let mut realm = Realm::default();
-        realm.eval("let log='',evaluated=0;let a={valueOf:()=>{log+='a';return 65;}},b={valueOf:()=>{log+='b';throw 9;}},c={valueOf:()=>{log+='c';return 67;}}").unwrap();
+        realm
+            .eval(
+                r#"
+                    let log = '',
+                        evaluated = 0;
+                    let a = {
+                            valueOf: () => {
+                                log += 'a';
+                                return 65;
+                            }
+                        },
+                        b = {
+                            valueOf: () => {
+                                log += 'b';
+                                throw 9;
+                            }
+                        },
+                        c = {
+                            valueOf: () => {
+                                log += 'c';
+                                return 67;
+                            }
+                        };
+                "#,
+            )
+            .unwrap();
         assert_eq!(
             realm.eval(&format!("String.{name}(a,b,(evaluated=1,c))")),
             Err(Error::Thrown(Value::Number(9.0)))
@@ -185,7 +210,31 @@ fn indexed_methods_use_utf16_and_keep_distinct_out_of_range_results() {
 fn character_methods_are_generic_and_convert_receivers_before_positions() {
     for name in ["at", "charAt", "charCodeAt", "codePointAt"] {
         let mut realm = Realm::default();
-        realm.eval("let log='';let r={toString:()=>{log+='s';return 'ab';},valueOf:()=>{throw 1;}},i={valueOf:()=>{log+='i';return 1;},toString:()=>{throw 2;}}").unwrap();
+        realm
+            .eval(
+                r#"
+                    let log = '';
+                    let r = {
+                            toString: () => {
+                                log += 's';
+                                return 'ab';
+                            },
+                            valueOf: () => {
+                                throw 1;
+                            }
+                        },
+                        i = {
+                            valueOf: () => {
+                                log += 'i';
+                                return 1;
+                            },
+                            toString: () => {
+                                throw 2;
+                            }
+                        };
+                "#,
+            )
+            .unwrap();
         let expected = if matches!(name, "at" | "charAt") {
             "'b'"
         } else {

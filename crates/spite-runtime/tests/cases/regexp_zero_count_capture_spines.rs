@@ -1044,7 +1044,21 @@ fn escaped_empty_tree_consumers_clones_and_gc_preserve_source_and_capture_aliase
         var copy=new RegExp(r);copy.lastIndex=1;var m=copy.exec('ab');ok&&m.index===1&&copy.source===r.source&&m[1]===''&&m[2]===undefined&&m[3]===undefined&&m[4]===''
     "#),Ok(Value::Boolean(true)));
     realm.collect(usize::MAX).unwrap();
-    assert_eq!(realm.eval("copy.lastIndex=0;var m=copy.exec('ab');m.groups.outer===''&&m.groups.left===undefined&&m.groups.right===undefined&&m.groups.tail===''&&Object.hasOwn(m.indices,'2')&&m.indices.groups.tail===m.indices[4]"),Ok(Value::Boolean(true)));
+    assert_eq!(
+        realm.eval(
+            r#"
+                copy.lastIndex = 0;
+                var m = copy.exec('ab');
+                m.groups.outer === ''
+                    && m.groups.left === undefined
+                    && m.groups.right === undefined
+                    && m.groups.tail === ''
+                    && Object.hasOwn(m.indices, '2')
+                    && m.indices.groups.tail === m.indices[4];
+            "#,
+        ),
+        Ok(Value::Boolean(true))
+    );
 }
 
 #[test]

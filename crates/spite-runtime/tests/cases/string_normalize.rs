@@ -272,7 +272,11 @@ fn metadata_descriptors_deletion_and_retention_are_standard() {
 #[test]
 fn long_default_inputs_work_and_opted_in_failures_bypass_cleanup() {
     assert_true(
-        "'é'.repeat(10000).normalize('NFD').length===20000 && ('x'+'\\u0301\\u0323'.repeat(5000)).normalize('NFD')==='x'+'\\u0323'.repeat(5000)+'\\u0301'.repeat(5000)",
+        r#"
+            'é'.repeat(10000).normalize('NFD').length === 20000
+                && ('x' + '\u0301\u0323'.repeat(5000)).normalize('NFD')
+                    === 'x' + '\u0323'.repeat(5000) + '\u0301'.repeat(5000);
+        "#,
     );
     let mut realm = Realm::new(Limits {
         max_string_units: Some(9),

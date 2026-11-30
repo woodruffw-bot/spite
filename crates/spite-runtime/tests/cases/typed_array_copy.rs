@@ -423,7 +423,40 @@ fn slice_uses_requested_length_before_clipping_and_preserves_custom_target_tails
 fn slice_skips_source_revalidation_for_zero_count_and_validates_species_before_positive_rechecks() {
     for invalidation in ["a.buffer.transfer()", "buffer.resize(0)"] {
         assert_true(&format!(
-            "let buffer=new ArrayBuffer(3,{{maxByteLength:6}}),a=new Uint8Array(buffer,0,3),count,argc,log='';function C(n){{log+='C';count=n;argc=arguments.length;return Uint8Array.of(7,8);}}a.constructor={{[Symbol.species]:C}};let b=a.slice({{valueOf(){{log+='b';{invalidation};return 2;}}}},{{valueOf(){{log+='e';return 1;}}}});log==='beC' && count===0 && argc===1 && b.join()==='7,8' && a.length===0"
+            r#"
+                let buffer = new ArrayBuffer(3, {{ maxByteLength: 6 }}),
+                    a = new Uint8Array(buffer, 0, 3),
+                    count,
+                    argc,
+                    log = '';
+                function C(n) {{
+                    log += 'C';
+                    count = n;
+                    argc = arguments.length;
+                    return Uint8Array.of(7, 8);
+                }}
+                a.constructor = {{ [Symbol.species]: C }};
+                let b = a.slice(
+                    {{
+                        valueOf() {{
+                            log += 'b';
+                            {invalidation};
+                            return 2;
+                        }}
+                    }},
+                    {{
+                        valueOf() {{
+                            log += 'e';
+                            return 1;
+                        }}
+                    }}
+                );
+                log === 'beC'
+                    && count === 0
+                    && argc === 1
+                    && b.join() === '7,8'
+                    && a.length === 0;
+            "#
         ));
     }
     assert_true(
@@ -448,7 +481,27 @@ fn slice_skips_source_revalidation_for_zero_count_and_validates_species_before_p
             caught && count === 2 && target.join() === '7,8'
         "#,
     );
-    assert_eq!(Realm::default().eval("let a=Uint8Array.of(1,2,3);function C(){throw 7;}a.constructor={[Symbol.species]:C};a.slice({valueOf(){a.buffer.transfer();return 0;}},2)"),Err(Error::Thrown(Value::Number(7.0))));
+    assert_eq!(
+        Realm::default().eval(
+            r#"
+                let a = Uint8Array.of(1, 2, 3);
+                function C() {
+                    throw 7;
+                }
+                a.constructor = { [Symbol.species]: C };
+                a.slice(
+                    {
+                        valueOf() {
+                            a.buffer.transfer();
+                            return 0;
+                        }
+                    },
+                    2
+                );
+            "#,
+        ),
+        Err(Error::Thrown(Value::Number(7.0)))
+    );
     assert_true(
         r#"
             let buffer = new ArrayBuffer(3, {
@@ -527,7 +580,34 @@ fn slice_same_kind_aliases_copy_forward_live_bytes_instead_of_a_snapshot() {
 fn same_kind_slice_preserves_nan_bits_source_offset_and_independence() {
     for name in ["Float16Array", "Float32Array", "Float64Array"] {
         assert_true(&format!(
-            "let A={name},size=A.BYTES_PER_ELEMENT,little=new Uint8Array(Uint16Array.of(1).buffer)[0]===1,buffer=new ArrayBuffer(4*size),d=new DataView(buffer),a=new A(buffer,size,3),valid=true;for(let i=0;i<3*size;i++)d.setUint8(size+i,i%size===(little?0:size-1)?17*(1+Math.floor(i/size)):255);let b=a.slice(1,3),copy=new DataView(b.buffer);for(let i=0;i<2*size;i++)valid=valid && copy.getUint8(i)===d.getUint8(2*size+i);d.setUint8(2*size+(little?0:size-1),99);valid && b.buffer!==buffer && b.byteOffset===0 && b.length===2 && copy.getUint8(little?0:size-1)===34 && Number.isNaN(b[0]) && Number.isNaN(b[1])"
+            r#"
+                let A = {name},
+                    size = A.BYTES_PER_ELEMENT,
+                    little = new Uint8Array(Uint16Array.of(1).buffer)[0] === 1,
+                    buffer = new ArrayBuffer(4 * size),
+                    d = new DataView(buffer),
+                    a = new A(buffer, size, 3),
+                    valid = true;
+                for (let i = 0; i < 3 * size; i++)
+                    d.setUint8(
+                        size + i,
+                        i % size === (little ? 0 : size - 1)
+                            ? 17 * (1 + Math.floor(i / size))
+                            : 255
+                    );
+                let b = a.slice(1, 3),
+                    copy = new DataView(b.buffer);
+                for (let i = 0; i < 2 * size; i++)
+                    valid = valid && copy.getUint8(i) === d.getUint8(2 * size + i);
+                d.setUint8(2 * size + (little ? 0 : size - 1), 99);
+                valid
+                    && b.buffer !== buffer
+                    && b.byteOffset === 0
+                    && b.length === 2
+                    && copy.getUint8(little ? 0 : size - 1) === 34
+                    && Number.isNaN(b[0])
+                    && Number.isNaN(b[1]);
+            "#
         ));
     }
 }
@@ -798,7 +878,27 @@ fn intrinsic_copies_use_numeric_nan_writes_and_preserve_source_payloads() {
         ("Float64Array", "setFloat64"),
     ] {
         assert_true(&format!(
-            "let A={name},size=A.BYTES_PER_ELEMENT,little=new Uint8Array(Uint16Array.of(1).buffer)[0]===1,buffer=new ArrayBuffer(3*size),d=new DataView(buffer),a=new A(buffer),expected=new DataView(new ArrayBuffer(size)),valid=true;for(let i=0;i<3*size;i++)d.setUint8(i,255);expected.{setter}(0,NaN,little);let r=new DataView(a.toReversed().buffer),w=new DataView(a.with(1,NaN).buffer);for(let i=0;i<3*size;i++)valid=valid && r.getUint8(i)===expected.getUint8(i%size) && w.getUint8(i)===expected.getUint8(i%size) && d.getUint8(i)===255;valid"
+            r#"
+                let A = {name},
+                    size = A.BYTES_PER_ELEMENT,
+                    little = new Uint8Array(Uint16Array.of(1).buffer)[0] === 1,
+                    buffer = new ArrayBuffer(3 * size),
+                    d = new DataView(buffer),
+                    a = new A(buffer),
+                    expected = new DataView(new ArrayBuffer(size)),
+                    valid = true;
+                for (let i = 0; i < 3 * size; i++) d.setUint8(i, 255);
+                expected.{setter}(0, NaN, little);
+                let r = new DataView(a.toReversed().buffer),
+                    w = new DataView(a.with(1, NaN).buffer);
+                for (let i = 0; i < 3 * size; i++)
+                    valid =
+                        valid
+                        && r.getUint8(i) === expected.getUint8(i % size)
+                        && w.getUint8(i) === expected.getUint8(i % size)
+                        && d.getUint8(i) === 255;
+                valid;
+            "#
         ));
     }
     assert_true(

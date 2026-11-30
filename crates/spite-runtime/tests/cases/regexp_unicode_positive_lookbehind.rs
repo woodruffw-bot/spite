@@ -374,7 +374,20 @@ fn word_q_class_predecessor_string_consumers_copies_and_collection_keep_precedin
         var copy=new RegExp(r);ok=ok&&copy.source===source&&copy.flags===r.flags&&copy.exec('!a!').groups.run==='a';ok
     "#),Ok(Value::Boolean(true)));
     realm.collect(usize::MAX).unwrap();
-    assert_eq!(realm.eval("copy.lastIndex=0;var m=copy.exec('!b!');m.index===2&&m.groups.outside===''&&m.groups.run==='b'&&m.indices.groups.run[0]===1&&copy.lastIndex===2"),Ok(Value::Boolean(true)));
+    assert_eq!(
+        realm.eval(
+            r#"
+                copy.lastIndex = 0;
+                var m = copy.exec('!b!');
+                m.index === 2
+                    && m.groups.outside === ''
+                    && m.groups.run === 'b'
+                    && m.indices.groups.run[0] === 1
+                    && copy.lastIndex === 2;
+            "#,
+        ),
+        Ok(Value::Boolean(true))
+    );
 }
 
 #[test]

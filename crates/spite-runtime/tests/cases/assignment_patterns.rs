@@ -157,7 +157,22 @@ fn reference_evaluation_precedes_source_reads_but_edition17_key_conversion_waits
         "#,
     );
     assert_true(
-        "let log=[],source={get a(){log.push('get');return 7;}},result;try{({a:null.x}=source);}catch(e){result=e instanceof TypeError;}result && log.join(',')==='get'",
+        r#"
+            let log = [],
+                source = {
+                    get a() {
+                        log.push('get');
+                        return 7;
+                    }
+                },
+                result;
+            try {
+                ({ a: null.x } = source);
+            } catch (e) {
+                result = e instanceof TypeError;
+            }
+            result && log.join(',') === 'get';
+        "#,
     );
     assert_true(
         r#"

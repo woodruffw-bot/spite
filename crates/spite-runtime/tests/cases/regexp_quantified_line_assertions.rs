@@ -142,7 +142,11 @@ fn global_sticky_flags_and_surrogate_offsets_preserve_complete_input_boundaries(
 #[test]
 fn generic_consumers_callbacks_and_intrinsic_results_keep_line_assertion_slots() {
     assert_true(
-        r"'xaaa\nb'.replace(/(a)+($)(\n)(^)(b)/m,'$1-$5')==='xa-b'&&'aa\nbxaa\nb'.split(/(a)+($)(\n)(^)(b)/m).join(',')===',a,,\n,,b,x,a,,\n,,b,'",
+        r#"
+            'xaaa\nb'.replace(/(a)+($)(\n)(^)(b)/m, '$1-$5') === 'xa-b'
+                && 'aa\nbxaa\nb'.split(/(a)+($)(\n)(^)(b)/m).join(',')
+                    === ',a,,\n,,b,x,a,,\n,,b,';
+        "#,
     );
     assert_true(
         r#"

@@ -1110,7 +1110,23 @@ fn species_can_alias_source_and_map_writes_are_observed_by_later_callbacks() {
 #[test]
 fn source_invalidation_during_species_does_not_trigger_another_source_validation() {
     assert_true(
-        "let a=Uint8Array.of(1,2,3),log='';function C(n){a.buffer.transfer();return new Uint8Array(n);}a.constructor={[Symbol.species]:C};let b=a.map((v,i)=>{log+=String(v)+';';return i+1;});a.length===0 && b[0]===1 && b[2]===3 && log==='undefined;undefined;undefined;'",
+        r#"
+            let a = Uint8Array.of(1, 2, 3),
+                log = '';
+            function C(n) {
+                a.buffer.transfer();
+                return new Uint8Array(n);
+            }
+            a.constructor = { [Symbol.species]: C };
+            let b = a.map((v, i) => {
+                log += String(v) + ';';
+                return i + 1;
+            });
+            a.length === 0
+                && b[0] === 1
+                && b[2] === 3
+                && log === 'undefined;undefined;undefined;';
+        "#,
     );
     assert_true(
         r#"

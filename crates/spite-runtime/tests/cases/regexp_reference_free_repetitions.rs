@@ -134,7 +134,11 @@ fn reference_free_consumers_empty_groups_and_full_input_assertions_keep_semantic
         "#,
     );
     assert_true(
-        r"'qabbaZ'.replace(/(?<x>[ab])+\k<x>/,'<$<x>>')==='q<b>aZ'&&'qabbaZ'.search(/([ab])+\1/)===1&&'qabbaZ'.split(/([ab])+\1/).join(',')==='q,b,aZ'",
+        r#"
+            'qabbaZ'.replace(/(?<x>[ab])+\k<x>/, '<$<x>>') === 'q<b>aZ'
+                && 'qabbaZ'.search(/([ab])+\1/) === 1
+                && 'qabbaZ'.split(/([ab])+\1/).join(',') === 'q,b,aZ';
+        "#,
     );
     assert_true(
         r#"

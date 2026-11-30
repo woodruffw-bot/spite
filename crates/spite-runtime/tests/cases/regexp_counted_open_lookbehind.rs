@@ -143,7 +143,11 @@ fn consumers_global_sticky_zero_counts_and_callbacks_keep_open_reads_undefined()
         "#,
     );
     assert_true(
-        r"'aab'.replace(/(?<=(?<x>a\k<x>){2})b/,'<$<x>>')==='aa<a>'&&'aab'.search(/(?<=(a\1){2})b/)===2&&'aab'.split(/(?<=(a\1){2})b/).join('|')==='aa|a|'",
+        r#"
+            'aab'.replace(/(?<=(?<x>a\k<x>){2})b/, '<$<x>>') === 'aa<a>'
+                && 'aab'.search(/(?<=(a\1){2})b/) === 2
+                && 'aab'.split(/(?<=(a\1){2})b/).join('|') === 'aa|a|';
+        "#,
     );
 }
 

@@ -499,7 +499,103 @@ fn constructor_rechecks_current_buffer_after_length_conversion_and_prototype_loo
 fn descriptor_and_resizable_state_matrix() {
     let Value::String(output) = Realm::default()
         .eval(
-            r"let rows=[];for(let name of ['buffer','byteLength','byteOffset']){let d=Object.getOwnPropertyDescriptor(DataView.prototype,name);rows.push(name+' '+[d.get.name,d.get.length,d.set===undefined,d.enumerable,d.configurable,Object.hasOwn(d.get,'prototype')].join(','));}for(let type of ['Int8','Uint8','Int16','Uint16','Int32','Uint32','Float16','Float32','Float64','BigInt64','BigUint64']){let g=Object.getOwnPropertyDescriptor(DataView.prototype,'get'+type),s=Object.getOwnPropertyDescriptor(DataView.prototype,'set'+type);rows.push(type+' '+[g.value.name,g.value.length,s.value.name,s.value.length,g.writable,s.writable,g.enumerable,s.enumerable,g.configurable,s.configurable,Object.hasOwn(g.value,'prototype'),Object.hasOwn(s.value,'prototype')].join(','));}let b=new ArrayBuffer(6,{maxByteLength:10}),fixed=new DataView(b,2,3),auto=new DataView(b,2);function state(name,v){let size,offset;try{size=v.byteLength;}catch(e){size=e instanceof TypeError?'TypeError':'other';}try{offset=v.byteOffset;}catch(e){offset=e instanceof TypeError?'TypeError':'other';}rows.push(name+' '+[size,offset,v.buffer===b,ArrayBuffer.isView(v)].join(','));}state('fixed',fixed);state('auto',auto);b.resize(3);state('fixed-small',fixed);state('auto-small',auto);b.resize(2);state('auto-empty',auto);b.resize(1);state('auto-outside',auto);b.resize(8);state('fixed-regrown',fixed);state('auto-regrown',auto);b.transfer();state('fixed-detached',fixed);state('auto-detached',auto);rows.join('\n')",
+            r#"
+                let rows = [];
+                for (let name of ['buffer', 'byteLength', 'byteOffset']) {
+                    let d = Object.getOwnPropertyDescriptor(DataView.prototype, name);
+                    rows.push(
+                        name
+                            + ' '
+                            + [
+                                d.get.name,
+                                d.get.length,
+                                d.set === undefined,
+                                d.enumerable,
+                                d.configurable,
+                                Object.hasOwn(d.get, 'prototype')
+                            ].join(',')
+                    );
+                }
+                for (let type of [
+                    'Int8',
+                    'Uint8',
+                    'Int16',
+                    'Uint16',
+                    'Int32',
+                    'Uint32',
+                    'Float16',
+                    'Float32',
+                    'Float64',
+                    'BigInt64',
+                    'BigUint64'
+                ]) {
+                    let g = Object.getOwnPropertyDescriptor(
+                            DataView.prototype,
+                            'get' + type
+                        ),
+                        s = Object.getOwnPropertyDescriptor(
+                            DataView.prototype,
+                            'set' + type
+                        );
+                    rows.push(
+                        type
+                            + ' '
+                            + [
+                                g.value.name,
+                                g.value.length,
+                                s.value.name,
+                                s.value.length,
+                                g.writable,
+                                s.writable,
+                                g.enumerable,
+                                s.enumerable,
+                                g.configurable,
+                                s.configurable,
+                                Object.hasOwn(g.value, 'prototype'),
+                                Object.hasOwn(s.value, 'prototype')
+                            ].join(',')
+                    );
+                }
+                let b = new ArrayBuffer(6, { maxByteLength: 10 }),
+                    fixed = new DataView(b, 2, 3),
+                    auto = new DataView(b, 2);
+                function state(name, v) {
+                    let size, offset;
+                    try {
+                        size = v.byteLength;
+                    } catch (e) {
+                        size = e instanceof TypeError ? 'TypeError' : 'other';
+                    }
+                    try {
+                        offset = v.byteOffset;
+                    } catch (e) {
+                        offset = e instanceof TypeError ? 'TypeError' : 'other';
+                    }
+                    rows.push(
+                        name
+                            + ' '
+                            + [size, offset, v.buffer === b, ArrayBuffer.isView(v)].join(
+                                ','
+                            )
+                    );
+                }
+                state('fixed', fixed);
+                state('auto', auto);
+                b.resize(3);
+                state('fixed-small', fixed);
+                state('auto-small', auto);
+                b.resize(2);
+                state('auto-empty', auto);
+                b.resize(1);
+                state('auto-outside', auto);
+                b.resize(8);
+                state('fixed-regrown', fixed);
+                state('auto-regrown', auto);
+                b.transfer();
+                state('fixed-detached', fixed);
+                state('auto-detached', auto);
+                rows.join('\n');
+            "#,
         )
         .unwrap()
     else {
@@ -557,7 +653,18 @@ fn intrinsic_function_properties_and_constructibility_follow_the_specification()
         for prefix in ["get", "set"] {
             let name = format!("{prefix}{suffix}");
             assert_true(&format!(
-                "let f=DataView.prototype.{name},n=Object.getOwnPropertyDescriptor(f,'name'),l=Object.getOwnPropertyDescriptor(f,'length');n.value==='{name}' && !n.writable && !n.enumerable && n.configurable && !l.writable && !l.enumerable && l.configurable"
+                r#"
+                    let f = DataView.prototype.{name},
+                        n = Object.getOwnPropertyDescriptor(f, 'name'),
+                        l = Object.getOwnPropertyDescriptor(f, 'length');
+                    n.value === '{name}'
+                        && !n.writable
+                        && !n.enumerable
+                        && n.configurable
+                        && !l.writable
+                        && !l.enumerable
+                        && l.configurable;
+                "#
             ));
             exception(
                 &format!("new DataView.prototype.{name}"),

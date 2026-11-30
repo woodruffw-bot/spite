@@ -823,7 +823,25 @@ fn an_independent_thread_strong_owner_needs_no_heap_root_registration() {
 #[test]
 fn a_pending_private_assignment_counts_its_internal_name_without_creating_an_external_owner() {
     let mut realm = Realm::default();
-    realm.eval("let map=new WeakMap(),holder=(()=>{let gate=new Promise(()=>{});class C{#x=0;async f(){this.#x=await gate}}const instance=new C();instance.f();return{gate,instance}})()").unwrap();
+    realm
+        .eval(
+            r#"
+                let map = new WeakMap(),
+                    holder = (() => {
+                        let gate = new Promise(() => {});
+                        class C {
+                            #x = 0;
+                            async f() {
+                                this.#x = await gate;
+                            }
+                        }
+                        const instance = new C();
+                        instance.f();
+                        return { gate, instance };
+                    })();
+            "#,
+        )
+        .unwrap();
     let map = object(realm.eval("map").unwrap());
     let instance = object(realm.eval("holder.instance").unwrap());
     let key = realm

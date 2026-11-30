@@ -90,7 +90,17 @@ fn foreign_global_barriers_follow_the_target_realm_through_proxy_operations() {
     expose(&mut realm, "child", Value::Object(child));
     realm.reserve_unsupported_global("parentOnly");
     assert_eq!(
-        realm.eval("child.parentOnly===undefined && globalThis.childOnly===undefined && child.existing===7 && typeof child.Object.childOnly==='undefined' && typeof(function(){}).childOnly==='undefined' && ('childOnly' in child) && !('parentOnly' in child)"),
+        realm.eval(
+            r#"
+                child.parentOnly === undefined
+                    && globalThis.childOnly === undefined
+                    && child.existing === 7
+                    && typeof child.Object.childOnly === 'undefined'
+                    && typeof function () {}.childOnly === 'undefined'
+                    && 'childOnly' in child
+                    && !('parentOnly' in child);
+            "#,
+        ),
         Ok(Value::Boolean(true))
     );
     for receiver in [
@@ -1119,9 +1129,33 @@ fn borrowed_async_generator_methods_keep_source_allocations_and_errors_in_their_
         results.every(([kind,r])=>kind==='empty' ? r.done && Object.getPrototypeOf(r)===child.Object.prototype :
             !r.done && Object.getPrototypeOf(r.value)===(kind==='parent-yield'?Array.prototype:child.Array.prototype))
     "#),Ok(Value::Boolean(true)));
-    realm.eval("child.GP.next.call(local).then(r=>results.push(['parent-return',r]));GP.next.call(child.gen).then(r=>results.push(['child-return',r]));").unwrap();
+    realm
+        .eval(
+            r#"
+                child.GP.next.call(local).then(r => results.push(['parent-return', r]));
+                GP.next.call(child.gen).then(r => results.push(['child-return', r]));
+            "#,
+        )
+        .unwrap();
     drain_realm_test_jobs(&mut realm);
-    assert_eq!(realm.eval("results.length===5 && results.filter(([k])=>k.endsWith('return')).every(([k,r])=>r.done && Object.getPrototypeOf(r.value)===(k==='parent-return'?Array.prototype:child.Array.prototype))"),Ok(Value::Boolean(true)));
+    assert_eq!(
+        realm.eval(
+            r#"
+                results.length === 5
+                    && results
+                        .filter(([k]) => k.endsWith('return'))
+                        .every(
+                            ([k, r]) =>
+                                r.done
+                                && Object.getPrototypeOf(r.value)
+                                    === (k === 'parent-return'
+                                        ? Array.prototype
+                                        : child.Array.prototype)
+                        );
+            "#,
+        ),
+        Ok(Value::Boolean(true))
+    );
     assert_eq!(
         realm.record.global_environment.as_ref(),
         realm.scopes.first()
@@ -1227,7 +1261,18 @@ fn linked_foreign_module_context_uses_its_defining_global_environment() {
     drain_realm_test_jobs(&mut realm);
     let namespace = realm.module_namespace(&module).unwrap();
     expose(&mut realm, "foreignNamespace", namespace);
-    assert_eq!(realm.eval("Object.getPrototypeOf(child.after)===child.Object.prototype && Object.getPrototypeOf(foreignNamespace.value())===child.Array.prototype && typeof after==='undefined' && Object.getPrototypeOf([])===Array.prototype"),Ok(Value::Boolean(true)));
+    assert_eq!(
+        realm.eval(
+            r#"
+                Object.getPrototypeOf(child.after) === child.Object.prototype
+                    && Object.getPrototypeOf(foreignNamespace.value())
+                        === child.Array.prototype
+                    && typeof after === 'undefined'
+                    && Object.getPrototypeOf([]) === Array.prototype;
+            "#,
+        ),
+        Ok(Value::Boolean(true))
+    );
     assert_eq!(
         realm.record.global_environment.as_ref(),
         realm.scopes.first()
@@ -1511,13 +1556,48 @@ fn suspended_async_generator_returns_await_with_the_source_realms_promise() {
         Object.getPrototypeOf(a)===child.Promise.prototype && Object.getPrototypeOf(b)===Promise.prototype
     "#),Ok(Value::Boolean(true)));
     drain_realm_test_jobs(&mut realm);
-    assert_eq!(realm.eval("gets===0 && errors.length===0 && results.length===2 && results.every(r=>r.done) && results.map(r=>r.value).sort().join(',')==='7,8' && Object.getPrototypeOf(cleanup)===Array.prototype && Object.getPrototypeOf(child.cleanup)===child.Array.prototype"),Ok(Value::Boolean(true)));
+    assert_eq!(
+        realm.eval(
+            r#"
+                gets === 0
+                    && errors.length === 0
+                    && results.length === 2
+                    && results.every(r => r.done)
+                    && results
+                        .map(r => r.value)
+                        .sort()
+                        .join(',') === '7,8'
+                    && Object.getPrototypeOf(cleanup) === Array.prototype
+                    && Object.getPrototypeOf(child.cleanup) === child.Array.prototype;
+            "#,
+        ),
+        Ok(Value::Boolean(true))
+    );
     realm
         .eval("let aborting=(async function*(){yield 1;})();child.GP.next.call(aborting);")
         .unwrap();
     drain_realm_test_jobs(&mut realm);
     realm.limits.max_steps = Some(1000);
-    assert!(matches!(realm.eval("let stuck=Promise.resolve(1);Object.defineProperty(stuck,'constructor',{get(){for(;;){}}});try{child.GP.return.call(aborting,stuck);}catch(e){effects++;}finally{effects++;}"),Err(Error::Limit{..})));
+    assert!(matches!(
+        realm.eval(
+            r#"
+                let stuck = Promise.resolve(1);
+                Object.defineProperty(stuck, 'constructor', {
+                    get() {
+                        for (;;) {}
+                    }
+                });
+                try {
+                    child.GP.return.call(aborting, stuck);
+                } catch (e) {
+                    effects++;
+                } finally {
+                    effects++;
+                }
+            "#,
+        ),
+        Err(Error::Limit { .. })
+    ));
     assert_eq!(
         realm.record.global_environment.as_ref(),
         realm.scopes.first()
@@ -1716,7 +1796,19 @@ fn cross_realm_module_dependencies_keep_their_own_environments_through_await() {
     drain_realm_test_jobs(&mut realm);
     let namespace = realm.module_namespace(&module).unwrap();
     expose(&mut realm, "moduleNamespace", namespace);
-    assert_eq!(realm.eval("Object.getPrototypeOf(child.childBefore)===child.Array.prototype && Object.getPrototypeOf(parentAfter)===Array.prototype && Object.getPrototypeOf(moduleNamespace.result)===child.Array.prototype && typeof childBefore==='undefined' && child.parentAfter===undefined"),Ok(Value::Boolean(true)));
+    assert_eq!(
+        realm.eval(
+            r#"
+                Object.getPrototypeOf(child.childBefore) === child.Array.prototype
+                    && Object.getPrototypeOf(parentAfter) === Array.prototype
+                    && Object.getPrototypeOf(moduleNamespace.result)
+                        === child.Array.prototype
+                    && typeof childBefore === 'undefined'
+                    && child.parentAfter === undefined;
+            "#,
+        ),
+        Ok(Value::Boolean(true))
+    );
     assert_eq!(
         realm.record.global_environment.as_ref(),
         realm.scopes.first()

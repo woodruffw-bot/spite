@@ -178,7 +178,11 @@ fn empty_count_lookbehind_consumers_global_sticky_empty_and_callbacks_preserve_b
         "#,
     );
     assert_true(
-        r"'qa a'.replace(/(?<=(?<x>){2})a/g,'<$<x>>')==='q<> <>'&&'qa'.search(/(?<=(){2})a/)===1&&'qa a'.split(/(?<=(){2})a/).join('|')==='q|| ||'",
+        r#"
+            'qa a'.replace(/(?<=(?<x>){2})a/g, '<$<x>>') === 'q<> <>'
+                && 'qa'.search(/(?<=(){2})a/) === 1
+                && 'qa a'.split(/(?<=(){2})a/).join('|') === 'q|| ||';
+        "#,
     );
 }
 

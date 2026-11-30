@@ -135,7 +135,11 @@ fn sticky_global_empty_advancement_and_callbacks_keep_cleared_local_effects() {
         "#,
     );
     assert_true(
-        r"'aab'.replace(/(?<=(?<y>(?<x>a)\k<x>){2})b/,'<$<y>>')==='aa<a>'&&'aab'.search(/(?<=((a)\2){2})b/)===2&&'aab'.split(/(?<=((a)\2){2})b/).join('|')==='aa|a|a|'",
+        r#"
+            'aab'.replace(/(?<=(?<y>(?<x>a)\k<x>){2})b/, '<$<y>>') === 'aa<a>'
+                && 'aab'.search(/(?<=((a)\2){2})b/) === 2
+                && 'aab'.split(/(?<=((a)\2){2})b/).join('|') === 'aa|a|a|';
+        "#,
     );
 }
 

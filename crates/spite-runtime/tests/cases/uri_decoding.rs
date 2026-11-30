@@ -37,7 +37,11 @@ fn reserved_escapes_keep_their_original_spelling_only_for_decodeuri() {
 fn valid_utf8_boundaries_and_literal_surrogates_are_preserved_without_normalization() {
     for name in ["decodeURI", "decodeURIComponent"] {
         assert_true(&format!(
-            "{name}('%00%7f%c2%80%df%bf%e0%a0%80%ed%9f%bf%ee%80%80%ef%bf%bf%f0%90%80%80%f4%8f%bf%bf')==='\\0\\x7F\\u0080\\u07FF\\u0800\\uD7FF\\uE000\\uFFFF\\u{{10000}}\\u{{10FFFF}}'"
+            r#"
+                {name}(
+                    '%00%7f%c2%80%df%bf%e0%a0%80%ed%9f%bf%ee%80%80%ef%bf%bf%f0%90%80%80%f4%8f%bf%bf'
+                ) === '\0\x7F\u0080\u07FF\u0800\uD7FF\uE000\uFFFF\u{{10000}}\u{{10FFFF}}';
+            "#
         ));
         assert_true(&format!(
             "{name}('%C3%A9%20e%CC%81%20%EF%BB%BF')==='é e\\u0301 \\uFEFF'"

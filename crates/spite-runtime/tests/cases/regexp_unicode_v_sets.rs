@@ -315,7 +315,19 @@ fn checked_v_set_error_categories_and_effects() {
     ] {
         let code = JsString::from(format!("marker=1; /{pattern}/v.test('a');").as_str());
         assert_true(&format!(
-            "let marker=0,result,caught=false;try{{result=eval({code:?})}}catch{{caught=true}}finally{{marker=3}}!caught&&marker===3&&result==={expected}"
+            r#"
+                let marker = 0,
+                    result,
+                    caught = false;
+                try {{
+                    result = eval({code:?});
+                }} catch {{
+                    caught = true;
+                }} finally {{
+                    marker = 3;
+                }}
+                !caught && marker === 3 && result === {expected};
+            "#
         ));
     }
     assert_true(r"!/\b[a--b]\b/v.test('b')");

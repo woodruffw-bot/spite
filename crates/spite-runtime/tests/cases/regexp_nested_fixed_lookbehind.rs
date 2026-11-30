@@ -116,7 +116,11 @@ fn nested_fixed_lookbehind_child_positions_negation_and_outside_aliases_are_exac
         "#,
     );
     assert_true(
-        r"/(?<=(?<=^a)b)c/m.exec('q\nabc').index===4&&/(?<=(?<=^a)b)c/.exec('q\nabc')===null&&/(?<=\B)(?<=c(?<=\w))\w{3}/.exec('ab cdef')[0]==='def'",
+        r#"
+            /(?<=(?<=^a)b)c/m.exec('q\nabc').index === 4
+                && /(?<=(?<=^a)b)c/.exec('q\nabc') === null
+                && /(?<=\B)(?<=c(?<=\w))\w{3}/.exec('ab cdef')[0] === 'def';
+        "#,
     );
     assert_true(
         r#"
@@ -162,7 +166,11 @@ fn nested_fixed_lookbehind_consumers_global_sticky_and_empty_matches_preserve_po
         "#,
     );
     assert_true(
-        r"'abqab'.replace(/(?<=a(?<=a))(?<x>b)/g,'<$<x>>')==='a<b>qa<b>'&&'abqab'.search(/(?<=a(?<=a))b/)===1&&'abqab'.split(/(?<=a(?<=a))b/).join('|')==='a|qa|'",
+        r#"
+            'abqab'.replace(/(?<=a(?<=a))(?<x>b)/g, '<$<x>>') === 'a<b>qa<b>'
+                && 'abqab'.search(/(?<=a(?<=a))b/) === 1
+                && 'abqab'.split(/(?<=a(?<=a))b/).join('|') === 'a|qa|';
+        "#,
     );
 }
 

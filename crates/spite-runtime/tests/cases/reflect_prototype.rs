@@ -96,7 +96,11 @@ fn prototype_changes_reject_cycles_and_preserve_same_prototypes_before_extensibi
         "#,
     );
     assert_true(
-        "Reflect.setPrototypeOf(Object.prototype,null)===true && Reflect.setPrototypeOf(Object.prototype,{})===false && Reflect.getPrototypeOf(Object.prototype)===null",
+        r#"
+            Reflect.setPrototypeOf(Object.prototype, null) === true
+                && Reflect.setPrototypeOf(Object.prototype, {}) === false
+                && Reflect.getPrototypeOf(Object.prototype) === null;
+        "#,
     );
 }
 

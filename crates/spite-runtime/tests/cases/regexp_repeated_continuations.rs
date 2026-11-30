@@ -141,7 +141,11 @@ fn global_sticky_dotall_case_and_surrogates_keep_actual_utf16_sequel_offsets() {
 #[test]
 fn generic_consumers_callbacks_and_intrinsic_results_keep_iteration_and_sequel_slots() {
     assert_true(
-        r"'ababab'.replace(/(ab)+(ab)/,'<$1,$2>')==='<ab,ab>'&&'xabababy'.split(/(ab)+(ab)/).join(',')==='x,ab,ab,y'&&'xababab'.search(/(ab)+(ab)/)===1",
+        r#"
+            'ababab'.replace(/(ab)+(ab)/, '<$1,$2>') === '<ab,ab>'
+                && 'xabababy'.split(/(ab)+(ab)/).join(',') === 'x,ab,ab,y'
+                && 'xababab'.search(/(ab)+(ab)/) === 1;
+        "#,
     );
     assert_true(
         r#"

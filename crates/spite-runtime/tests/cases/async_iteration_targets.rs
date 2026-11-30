@@ -359,7 +359,36 @@ fn host_abort_in_an_awaited_target_skips_all_iterator_close_and_javascript_clean
                     "#,
                 )
                 .unwrap();
-            realm.eval("let resource={[dispose](){disposed++}};state.weak=new WeakRef(resource[dispose]);function spin(){while(true){}};let source={[Symbol.iterator](){return this},[Symbol.asyncIterator](){return this},next(){return{done:false,value:7}},return(){closed++;return{done:true}}}").unwrap();
+            realm
+                .eval(
+                    r#"
+                        let resource = {
+                            [dispose]() {
+                                disposed++;
+                            }
+                        };
+                        state.weak = new WeakRef(resource[dispose]);
+                        function spin() {
+                            while (true) {}
+                        };
+                        let source = {
+                            [Symbol.iterator]() {
+                                return this;
+                            },
+                            [Symbol.asyncIterator]() {
+                                return this;
+                            },
+                            next() {
+                                return { done: false, value: 7 };
+                            },
+                            return() {
+                                closed++;
+                                return { done: true };
+                            }
+                        };
+                    "#,
+                )
+                .unwrap();
             let tail = if limited {
                 "spin()"
             } else {

@@ -140,7 +140,26 @@ fn constructor_and_method_descriptors_are_non_enumerable_and_exact() {
         "#,
     );
     assert_true(
-        "class C{m(){}static s(){}}let caught=0;try{new C.prototype.m;}catch(e){caught+=e instanceof TypeError;}try{new C.s;}catch(e){caught+=e instanceof TypeError;}caught===2 && typeof C==='function' && Object.prototype.toString.call(C)==='[object Function]'",
+        r#"
+            class C {
+                m() {}
+                static s() {}
+            }
+            let caught = 0;
+            try {
+                new C.prototype.m();
+            } catch (e) {
+                caught += e instanceof TypeError;
+            }
+            try {
+                new C.s();
+            } catch (e) {
+                caught += e instanceof TypeError;
+            }
+            caught === 2
+                && typeof C === 'function'
+                && Object.prototype.toString.call(C) === '[object Function]';
+        "#,
     );
     assert_true(
         r#"
@@ -537,7 +556,15 @@ fn source_stringification_retains_complete_class_and_method_source() {
     );
     assert_true("let source='class /*x*/ {}',C=eval('('+source+')');C.toString()===source");
     assert_true(
-        "class C{static /*a*/ m /*b*/ () {return 7;} static get x(){return 8;}}C.m.toString()==='m /*b*/ () {return 7;}' && Object.getOwnPropertyDescriptor(C,'x').get.toString()==='get x(){return 8;}'",
+        r#"
+            class C {
+                static /*a*/ m /*b*/ () {return 7;}
+                static get x(){return 8;}
+            }
+            C.m.toString() === 'm /*b*/ () {return 7;}'
+                && Object.getOwnPropertyDescriptor(C, 'x').get.toString()
+                    === 'get x(){return 8;}';
+        "#,
     );
     assert_true(
         "let source='class C { /*'+String.fromCharCode(55296)+'*/ }',C=eval('('+source+')');C.toString()===source",

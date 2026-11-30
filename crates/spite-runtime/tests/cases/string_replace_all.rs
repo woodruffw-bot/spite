@@ -22,10 +22,17 @@ fn nonoverlapping_searches_and_empty_searches_use_utf16_boundaries() {
         "#,
     );
     assert_true(
-        "'A\\uD834\\uDF06B'.replaceAll('', '_')==='_A_\\uD834_\\uDF06_B_' && '\\uD800a\\uD800'.replaceAll('\\uD800','\\uDC00')==='\\uDC00a\\uDC00'",
+        r#"
+            'A\uD834\uDF06B'.replaceAll('', '_') === '_A_\uD834_\uDF06_B_'
+                && '\uD800a\uD800'.replaceAll('\uD800', '\uDC00') === '\uDC00a\uDC00';
+        "#,
     );
     assert_true(
-        "'anullanull'.replaceAll(null,7)==='a7a7' && 'undefinedundefined'.replaceAll(undefined,true)==='truetrue' && String.prototype.replaceAll.call(121,1n,'x')==='x2x'",
+        r#"
+            'anullanull'.replaceAll(null, 7) === 'a7a7'
+                && 'undefinedundefined'.replaceAll(undefined, true) === 'truetrue'
+                && String.prototype.replaceAll.call(121, 1n, 'x') === 'x2x';
+        "#,
     );
 }
 

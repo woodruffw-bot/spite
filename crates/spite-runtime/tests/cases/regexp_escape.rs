@@ -6,7 +6,27 @@ use spite_runtime::{Error, ExceptionKind, Realm, Value};
 #[test]
 fn string_only_inputs_do_not_coerce_wrappers_or_poisoned_objects_and_ignore_this() {
     let mut realm = Realm::default();
-    realm.eval("let touched=0,poison={get toString(){touched++;throw 7;},get valueOf(){touched++;throw 8;},get [Symbol.toPrimitive](){touched++;throw 9;}}").unwrap();
+    realm
+        .eval(
+            r#"
+                let touched = 0,
+                    poison = {
+                        get toString() {
+                            touched++;
+                            throw 7;
+                        },
+                        get valueOf() {
+                            touched++;
+                            throw 8;
+                        },
+                        get [Symbol.toPrimitive]() {
+                            touched++;
+                            throw 9;
+                        }
+                    };
+            "#,
+        )
+        .unwrap();
     for value in [
         "undefined",
         "null",
@@ -49,10 +69,64 @@ fn string_only_inputs_do_not_coerce_wrappers_or_poisoned_objects_and_ignore_this
 #[test]
 fn constructor_and_prototype_metadata_are_reflectable_and_intrinsic_functions_stay_rooted() {
     let mut realm = Realm::default();
-    assert_eq!(realm.eval("typeof RegExp==='function' && RegExp.name==='RegExp' && RegExp.length===2 && Object.getPrototypeOf(RegExp)===Function.prototype && Object.getPrototypeOf(RegExp.prototype)===Object.prototype && RegExp.prototype.constructor===RegExp && Object.prototype.toString.call(RegExp.prototype)==='[object Object]' && !Object.hasOwn(RegExp.prototype,'lastIndex')"), Ok(Value::Boolean(true)));
-    assert_eq!(realm.eval("let d=Object.getOwnPropertyDescriptor(RegExp,'escape');d.value===RegExp.escape && d.writable && !d.enumerable && d.configurable && RegExp.escape.length===1 && RegExp.escape.name==='escape' && !Object.hasOwn(RegExp.escape,'prototype')"), Ok(Value::Boolean(true)));
-    assert_eq!(realm.eval("let p=Object.getOwnPropertyDescriptor(RegExp,'prototype');p.value===RegExp.prototype && !p.writable && !p.enumerable && !p.configurable;"), Ok(Value::Boolean(true)));
-    assert_eq!(realm.eval("let s=Object.getOwnPropertyDescriptor(RegExp,Symbol.species);s.get.name==='get [Symbol.species]' && s.get.length===0 && s.set===undefined && !s.enumerable && s.configurable && s.get.call(7)===7 && RegExp[Symbol.species]===RegExp"), Ok(Value::Boolean(true)));
+    assert_eq!(
+        realm.eval(
+            r#"
+                typeof RegExp === 'function'
+                    && RegExp.name === 'RegExp'
+                    && RegExp.length === 2
+                    && Object.getPrototypeOf(RegExp) === Function.prototype
+                    && Object.getPrototypeOf(RegExp.prototype) === Object.prototype
+                    && RegExp.prototype.constructor === RegExp
+                    && Object.prototype.toString.call(RegExp.prototype)
+                        === '[object Object]'
+                    && !Object.hasOwn(RegExp.prototype, 'lastIndex');
+            "#,
+        ),
+        Ok(Value::Boolean(true))
+    );
+    assert_eq!(
+        realm.eval(
+            r#"
+                let d = Object.getOwnPropertyDescriptor(RegExp, 'escape');
+                d.value === RegExp.escape
+                    && d.writable
+                    && !d.enumerable
+                    && d.configurable
+                    && RegExp.escape.length === 1
+                    && RegExp.escape.name === 'escape'
+                    && !Object.hasOwn(RegExp.escape, 'prototype');
+            "#,
+        ),
+        Ok(Value::Boolean(true))
+    );
+    assert_eq!(
+        realm.eval(
+            r#"
+                let p = Object.getOwnPropertyDescriptor(RegExp, 'prototype');
+                p.value === RegExp.prototype
+                    && !p.writable
+                    && !p.enumerable
+                    && !p.configurable;
+            "#,
+        ),
+        Ok(Value::Boolean(true))
+    );
+    assert_eq!(
+        realm.eval(
+            r#"
+                let s = Object.getOwnPropertyDescriptor(RegExp, Symbol.species);
+                s.get.name === 'get [Symbol.species]'
+                    && s.get.length === 0
+                    && s.set === undefined
+                    && !s.enumerable
+                    && s.configurable
+                    && s.get.call(7) === 7
+                    && RegExp[Symbol.species] === RegExp;
+            "#,
+        ),
+        Ok(Value::Boolean(true))
+    );
     for (key, name, length) in [
         ("'exec'", "exec", 1),
         ("'test'", "test", 1),
@@ -63,7 +137,23 @@ fn constructor_and_prototype_metadata_are_reflectable_and_intrinsic_functions_st
         ("Symbol.search", "[Symbol.search]", 1),
         ("Symbol.split", "[Symbol.split]", 2),
     ] {
-        assert_eq!(realm.eval(&format!("var desc=Object.getOwnPropertyDescriptor(RegExp.prototype,{key});desc.value.name==='{name}' && desc.value.length==={length} && desc.writable && !desc.enumerable && desc.configurable && !Object.hasOwn(desc.value,'prototype')")),Ok(Value::Boolean(true)));
+        assert_eq!(
+            realm.eval(&format!(
+                r#"
+                    var desc = Object.getOwnPropertyDescriptor(
+                        RegExp.prototype,
+                        {key}
+                    );
+                    desc.value.name === '{name}'
+                        && desc.value.length === {length}
+                        && desc.writable
+                        && !desc.enumerable
+                        && desc.configurable
+                        && !Object.hasOwn(desc.value, 'prototype');
+                "#,
+            )),
+            Ok(Value::Boolean(true))
+        );
     }
     for name in [
         "dotAll",
@@ -77,7 +167,23 @@ fn constructor_and_prototype_metadata_are_reflectable_and_intrinsic_functions_st
         "unicode",
         "unicodeSets",
     ] {
-        assert_eq!(realm.eval(&format!("var desc=Object.getOwnPropertyDescriptor(RegExp.prototype,'{name}');desc.get.name==='get {name}' && desc.get.length===0 && desc.set===undefined && !desc.enumerable && desc.configurable && !Object.hasOwn(desc.get,'prototype')")),Ok(Value::Boolean(true)));
+        assert_eq!(
+            realm.eval(&format!(
+                r#"
+                    var desc = Object.getOwnPropertyDescriptor(
+                        RegExp.prototype,
+                        '{name}'
+                    );
+                    desc.get.name === 'get {name}'
+                        && desc.get.length === 0
+                        && desc.set === undefined
+                        && !desc.enumerable
+                        && desc.configurable
+                        && !Object.hasOwn(desc.get, 'prototype');
+                "#,
+            )),
+            Ok(Value::Boolean(true))
+        );
     }
     assert!(matches!(
         realm.eval("new RegExp.escape('a')"),

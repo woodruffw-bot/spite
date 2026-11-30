@@ -172,7 +172,11 @@ fn zero_count_lookbehind_reference_consumers_keep_last_index_empty_advancement_a
         "#,
     );
     assert_true(
-        r"'qb b'.replace(/(?<=((?<x>a)\k<x>){0})b/g,'<$<x>>')==='q<> <>'&&'qb'.search(/(?<=((a)\2){0})b/)===1&&'qb b'.split(/(?<=((a)\2){0})b/).join('|')==='q||| |||'",
+        r#"
+            'qb b'.replace(/(?<=((?<x>a)\k<x>){0})b/g, '<$<x>>') === 'q<> <>'
+                && 'qb'.search(/(?<=((a)\2){0})b/) === 1
+                && 'qb b'.split(/(?<=((a)\2){0})b/).join('|') === 'q||| |||';
+        "#,
     );
 }
 

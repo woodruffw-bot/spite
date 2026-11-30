@@ -50,7 +50,11 @@ fn finite_approximations_cover_symmetry_extreme_and_subnormal_inputs() {
     );
     for method in ["sin", "tan", "sinh", "tanh"] {
         assert_true(&format!(
-            "Math.{method}(Number.MIN_VALUE)===Number.MIN_VALUE && Math.{method}(-Number.MIN_VALUE)===-Number.MIN_VALUE && Math.{method}(-0.125)===-Math.{method}(0.125)"
+            r#"
+                Math.{method}(Number.MIN_VALUE) === Number.MIN_VALUE
+                    && Math.{method}(-Number.MIN_VALUE) === -Number.MIN_VALUE
+                    && Math.{method}(-0.125) === -Math.{method}(0.125);
+            "#
         ));
     }
     for method in ["cos", "cosh"] {

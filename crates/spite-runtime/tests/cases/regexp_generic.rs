@@ -157,7 +157,38 @@ fn flags_gets_follow_spec_order_without_coercing_truthy_values() {
 #[test]
 fn tostring_orders_gets_and_string_hint_conversion_and_preserves_borrowed_source() {
     let mut realm = Realm::default();
-    assert_eq!(realm.eval(r"let t='',f=RegExp.prototype.toString,r={get source(){t+='a';return {[Symbol.toPrimitive](h){t+=h;return '\ud800/';}};},get flags(){t+='b';return {toString(){t+='c';return 'z';}};}};f.call(r)"),Ok(Value::String(JsString::from_code_units(vec![47,0xd800,47,47,122]))));
+    assert_eq!(
+        realm.eval(
+            r#"
+                let t = '',
+                    f = RegExp.prototype.toString,
+                    r = {
+                        get source() {
+                            t += 'a';
+                            return {
+                                [Symbol.toPrimitive](h) {
+                                    t += h;
+                                    return '\ud800/';
+                                }
+                            };
+                        },
+                        get flags() {
+                            t += 'b';
+                            return {
+                                toString() {
+                                    t += 'c';
+                                    return 'z';
+                                }
+                            };
+                        }
+                    };
+                f.call(r);
+            "#,
+        ),
+        Ok(Value::String(JsString::from_code_units(vec![
+            47, 0xd800, 47, 47, 122
+        ])))
+    );
     assert_eq!(
         realm.eval("t"),
         Ok(Value::String(JsString::from("astringbc")))
@@ -166,7 +197,28 @@ fn tostring_orders_gets_and_string_hint_conversion_and_preserves_borrowed_source
         "RegExp.prototype.toString.call({})==='/undefined/undefined' && RegExp.prototype.toString.call({source:7,flags:null})==='/7/null'",
     );
     assert_true(
-        "let t='';try{RegExp.prototype.toString.call({get source(){t+='s';return {toString(){t+='c';throw 7;}};},get flags(){t+='f';}});}catch(e){t+=e;}t==='sc7'",
+        r#"
+            let t = '';
+            try {
+                RegExp.prototype.toString.call({
+                    get source() {
+                        t += 's';
+                        return {
+                            toString() {
+                                t += 'c';
+                                throw 7;
+                            }
+                        };
+                    },
+                    get flags() {
+                        t += 'f';
+                    }
+                });
+            } catch (e) {
+                t += e;
+            }
+            t === 'sc7';
+        "#,
     );
     for receiver in ["undefined", "null", "1", "'s'", "true", "1n", "Symbol()"] {
         assert!(

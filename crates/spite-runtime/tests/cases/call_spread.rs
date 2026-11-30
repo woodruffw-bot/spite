@@ -319,7 +319,33 @@ fn explicit_argument_and_work_quotas_abort_without_cleanup_or_handlers() {
         ),
     ] {
         let mut realm = Realm::new(limits);
-        realm.eval("let closed=0,flag=0,called=0,steps=0;function f(){called++;}let source={[Symbol.iterator](){return {next(){steps++;return {value:steps};},return(){closed++;return {};}};}}").unwrap();
+        realm
+            .eval(
+                r#"
+                    let closed = 0,
+                        flag = 0,
+                        called = 0,
+                        steps = 0;
+                    function f() {
+                        called++;
+                    }
+                    let source = {
+                        [Symbol.iterator]() {
+                            return {
+                                next() {
+                                    steps++;
+                                    return { value: steps };
+                                },
+                                return() {
+                                    closed++;
+                                    return {};
+                                }
+                            };
+                        }
+                    };
+                "#,
+            )
+            .unwrap();
         assert!(matches!(
             realm.eval(&format!(
                 "try{{{source};}}catch{{flag=1;}}finally{{flag=2;}}"

@@ -373,7 +373,17 @@ fn return_closes_only_the_yielded_source_once_with_zero_arguments() {
         "#,
     );
     assert_true(
-        "let calls=0,a={[Symbol.iterator](){calls++;throw 7;}},w=Iterator.concat(a);w.return(99).done && w.next().done && w.return().done && calls===0",
+        r#"
+            let calls = 0,
+                a = {
+                    [Symbol.iterator]() {
+                        calls++;
+                        throw 7;
+                    }
+                },
+                w = Iterator.concat(a);
+            w.return(99).done && w.next().done && w.return().done && calls === 0;
+        "#,
     );
     assert_true(
         r#"
@@ -394,7 +404,19 @@ fn return_closes_only_the_yielded_source_once_with_zero_arguments() {
         "#,
     );
     assert_true(
-        "let closed=0,w=Iterator.concat({[Symbol.iterator]:()=>({next:()=>({done:true}),return:()=>{closed++;throw 7;}})});w.next().done && w.return().done && closed===0",
+        r#"
+            let closed = 0,
+                w = Iterator.concat({
+                    [Symbol.iterator]: () => ({
+                        next: () => ({ done: true }),
+                        return: () => {
+                            closed++;
+                            throw 7;
+                        }
+                    })
+                });
+            w.next().done && w.return().done && closed === 0;
+        "#,
     );
     assert_true(
         r#"
@@ -570,7 +592,17 @@ fn helper_brands_prototypes_and_complete_constructor_reflection_are_standard() {
         }
         type_error(&format!("let w=Iterator.concat();new w.{method}()"));
         assert_true(&format!(
-            "let p=Object.getPrototypeOf(Iterator.concat()),d=Object.getOwnPropertyDescriptor(p,'{method}');d.value.name==='{method}' && d.value.length===0 && d.writable && !d.enumerable && d.configurable && !Object.hasOwn(d.value,'prototype') && Object.getPrototypeOf(d.value)===Function.prototype"
+            r#"
+                let p = Object.getPrototypeOf(Iterator.concat()),
+                    d = Object.getOwnPropertyDescriptor(p, '{method}');
+                d.value.name === '{method}'
+                    && d.value.length === 0
+                    && d.writable
+                    && !d.enumerable
+                    && d.configurable
+                    && !Object.hasOwn(d.value, 'prototype')
+                    && Object.getPrototypeOf(d.value) === Function.prototype;
+            "#
         ));
     }
     assert_true(

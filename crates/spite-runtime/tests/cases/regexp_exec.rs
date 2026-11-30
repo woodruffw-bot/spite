@@ -391,7 +391,11 @@ fn generic_match_search_replace_split_and_matchall_use_native_literal_execution(
         "'aba'.replace(new RegExp('a','g'),'[$&]')==='[a]b[a]' && 'aba'.replace(new RegExp('a'),(m,i,s)=>m+i+s)==='a0ababa'",
     );
     assert_true(
-        "'a,b,'.split(new RegExp(',')).join('|')==='a|b|' && 'ab'.split(new RegExp('')).join('|')==='a|b' && ''.split(new RegExp('')).length===0",
+        r#"
+            'a,b,'.split(new RegExp(',')).join('|') === 'a|b|'
+                && 'ab'.split(new RegExp('')).join('|') === 'a|b'
+                && ''.split(new RegExp('')).length === 0;
+        "#,
     );
     assert_true(
         r#"

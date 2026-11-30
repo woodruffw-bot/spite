@@ -1832,7 +1832,24 @@ fn common_line_asserted_string_class_consumers_keep_global_line_scope_and_prefix
     let mut realm = Realm::default();
     realm.eval(r"var r=/^(?<enclosing>(?<empty>)|(?<part>[\q{a|ab}]))$/dvg,clone=new RegExp(r),m=r.exec('ab')").unwrap();
     realm.collect(usize::MAX).unwrap();
-    assert_eq!(realm.eval("var n=clone.exec('');m.groups.enclosing==='ab'&&m.groups.part==='ab'&&m.groups.empty===undefined&&m.indices.groups.part===m.indices[3]&&n.groups.enclosing===''&&n.groups.empty===''&&n.groups.part===undefined&&n.indices.groups.empty===n.indices[2]&&clone.source===r.source&&r.lastIndex===2"),Ok(Value::Boolean(true)));
+    assert_eq!(
+        realm.eval(
+            r#"
+                var n = clone.exec('');
+                m.groups.enclosing === 'ab'
+                    && m.groups.part === 'ab'
+                    && m.groups.empty === undefined
+                    && m.indices.groups.part === m.indices[3]
+                    && n.groups.enclosing === ''
+                    && n.groups.empty === ''
+                    && n.groups.part === undefined
+                    && n.indices.groups.empty === n.indices[2]
+                    && clone.source === r.source
+                    && r.lastIndex === 2;
+            "#,
+        ),
+        Ok(Value::Boolean(true))
+    );
     assert_true(
         r#"
             var marker = 0,

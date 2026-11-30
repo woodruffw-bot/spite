@@ -654,7 +654,22 @@ fn asserted_string_class_root_consumers_keep_branch_identity_metadata_and_unicod
         .eval(r"var r=/(?<part>[\q{|a|ab}])\B|(?<empty>^)/dvg,clone=new RegExp(r),m=r.exec('ab!')")
         .unwrap();
     realm.collect(usize::MAX).unwrap();
-    assert_eq!(realm.eval("var n=clone.exec('a');m.groups.part==='a'&&m.groups.empty===undefined&&m.indices.groups.part===m.indices[1]&&n.groups.part===undefined&&n.groups.empty===''&&n.indices.groups.empty===n.indices[2]&&clone.source===r.source&&r.lastIndex===1"),Ok(Value::Boolean(true)));
+    assert_eq!(
+        realm.eval(
+            r#"
+                var n = clone.exec('a');
+                m.groups.part === 'a'
+                    && m.groups.empty === undefined
+                    && m.indices.groups.part === m.indices[1]
+                    && n.groups.part === undefined
+                    && n.groups.empty === ''
+                    && n.indices.groups.empty === n.indices[2]
+                    && clone.source === r.source
+                    && r.lastIndex === 1;
+            "#,
+        ),
+        Ok(Value::Boolean(true))
+    );
     let pattern = JsString::from(r"(?<part>[\q{|a|ab}])\B|(?<empty>$)");
     assert_true(&format!(
         r#"

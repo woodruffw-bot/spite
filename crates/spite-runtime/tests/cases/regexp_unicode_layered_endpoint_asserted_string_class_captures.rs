@@ -854,7 +854,24 @@ fn layered_endpoint_asserted_string_class_consumers_keep_actual_endpoint_scope()
     let mut realm = Realm::default();
     realm.eval(r"var r=/(?:$(?<enclosing>(?<part>[\q{\n|\na}])|(?<empty>))^)/dvgm,clone=new RegExp(r),m=r.exec('x\nab')").unwrap();
     realm.collect(usize::MAX).unwrap();
-    assert_eq!(realm.eval(r"var n=clone.exec('');m.groups.enclosing==='\n'&&m.groups.part==='\n'&&m.groups.empty===undefined&&m.indices.groups.part===m.indices[2]&&n.groups.enclosing===''&&n.groups.part===undefined&&n.groups.empty===''&&n.indices.groups.empty===n.indices[3]&&clone.source===r.source&&r.lastIndex===2"),Ok(Value::Boolean(true)));
+    assert_eq!(
+        realm.eval(
+            r#"
+                var n = clone.exec('');
+                m.groups.enclosing === '\n'
+                    && m.groups.part === '\n'
+                    && m.groups.empty === undefined
+                    && m.indices.groups.part === m.indices[2]
+                    && n.groups.enclosing === ''
+                    && n.groups.part === undefined
+                    && n.groups.empty === ''
+                    && n.indices.groups.empty === n.indices[3]
+                    && clone.source === r.source
+                    && r.lastIndex === 2;
+            "#,
+        ),
+        Ok(Value::Boolean(true))
+    );
     assert_true(&format!(
         r#"
             var marker = 0,

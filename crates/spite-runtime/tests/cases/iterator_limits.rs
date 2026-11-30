@@ -574,7 +574,27 @@ fn early_return_completes_before_cleanup_yielded_closing_rejects_reentry_and_ste
 fn metadata_helper_identity_and_intrinsic_retention_are_standard() {
     for method in ["take", "drop"] {
         assert_true(&format!(
-            "let f=Iterator.prototype.{method},d=Object.getOwnPropertyDescriptor(Iterator.prototype,'{method}'),h=[7].values().{method}(0),c=Iterator.concat();f.name==='{method}' && f.length===1 && Object.getPrototypeOf(f)===Function.prototype && !Object.hasOwn(f,'prototype') && d.value===f && d.writable && !d.enumerable && d.configurable && h instanceof Iterator && h.next===c.next && h.return===c.return && Object.prototype.toString.call(h)==='[object Iterator Helper]'"
+            r#"
+                let f = Iterator.prototype.{method},
+                    d = Object.getOwnPropertyDescriptor(
+                        Iterator.prototype,
+                        '{method}'
+                    ),
+                    h = [7].values().{method}(0),
+                    c = Iterator.concat();
+                f.name === '{method}'
+                    && f.length === 1
+                    && Object.getPrototypeOf(f) === Function.prototype
+                    && !Object.hasOwn(f, 'prototype')
+                    && d.value === f
+                    && d.writable
+                    && !d.enumerable
+                    && d.configurable
+                    && h instanceof Iterator
+                    && h.next === c.next
+                    && h.return === c.return
+                    && Object.prototype.toString.call(h) === '[object Iterator Helper]';
+            "#
         ));
         assert!(matches!(
             Realm::default().eval(&format!("new Iterator.prototype.{method}(1)")),

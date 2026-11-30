@@ -58,9 +58,26 @@ fn setter_decode_matrix_distinguishes_odd_inputs_partial_errors_and_unexamined_s
         ("surrogate suffix", r#"'00\uD800\uDC00'"#, 2),
         ("odd lone surrogate", r#"'00\uD800'"#, 2),
     ] {
-        let result=Realm::default().eval(&format!(
-            "let a=new Uint8Array({capacity}),status='ok',read='-',written='-';a.fill(170);try{{let r=a.setFromHex({input});read=r.read;written=r.written;}}catch(e){{if(!(e instanceof SyntaxError))throw e;status='syntax';}}status+' '+read+'/'+written+' ['+a.join()+']'"
-        )).unwrap();
+        let result = Realm::default()
+            .eval(&format!(
+                r#"
+                    let a = new Uint8Array({capacity}),
+                        status = 'ok',
+                        read = '-',
+                        written = '-';
+                    a.fill(170);
+                    try {{
+                        let r = a.setFromHex({input});
+                        read = r.read;
+                        written = r.written;
+                    }} catch (e) {{
+                        if (!(e instanceof SyntaxError)) throw e;
+                        status = 'syntax';
+                    }}
+                    status + ' ' + read + '/' + written + ' [' + a.join() + ']';
+                "#
+            ))
+            .unwrap();
         let Value::String(output) = result else {
             panic!("{label}: {result:?}")
         };
@@ -385,7 +402,16 @@ fn setters_write_only_complete_valid_pairs_before_a_language_syntax_error() {
         "#,
     );
     assert_true(
-        "let a=Uint8Array.of(170,171),caught=false;try{a.setFromHex('012');}catch(e){caught=e instanceof SyntaxError;}caught && a[0]===170 && a[1]===171",
+        r#"
+            let a = Uint8Array.of(170, 171),
+                caught = false;
+            try {
+                a.setFromHex('012');
+            } catch (e) {
+                caught = e instanceof SyntaxError;
+            }
+            caught && a[0] === 170 && a[1] === 171;
+        "#,
     );
     assert_true(
         r#"

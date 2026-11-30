@@ -422,7 +422,25 @@ fn host_aborts_complete_generators_release_captures_and_skip_javascript_cleanup(
         } else {
             "Function('unsupportedHost')()"
         };
-        realm.eval(&format!("function*g(){{using r=resource;delete resource[Symbol.dispose];try{{before++;{tail}}}catch{{caught++}}finally{{finalized++}}}}let iterator=g()")).unwrap();
+        realm
+            .eval(&format!(
+                r#"
+                    function* g() {{
+                        using r = resource;
+                        delete resource[Symbol.dispose];
+                        try {{
+                            before++;
+                            {tail};
+                        }} catch {{
+                            caught++;
+                        }} finally {{
+                            finalized++;
+                        }}
+                    }}
+                    let iterator = g();
+                "#,
+            ))
+            .unwrap();
         let error = realm.eval("iterator.next()").unwrap_err();
         if limited {
             assert!(matches!(error, Error::Limit { .. }), "{error}");

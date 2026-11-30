@@ -652,7 +652,28 @@ fn numeric_sort_writes_use_existing_nan_encoding_while_sorted_copies_preserve_so
     ] {
         for method in ["sort", "toSorted"] {
             assert_true(&format!(
-                "let A={name},size=A.BYTES_PER_ELEMENT,little=new Uint8Array(Uint16Array.of(1).buffer)[0]===1,buffer=new ArrayBuffer(3*size),data=new DataView(buffer),a=new A(buffer),expected=new DataView(new ArrayBuffer(size)),valid=true;for(let i=0;i<size;i++)data.setUint8(i,255);data.{setter}(size,1,little);data.{setter}(2*size,0,little);expected.{setter}(0,NaN,little);let b=a.{method}(),output=new DataView(b.buffer);for(let i=0;i<size;i++)valid=valid && output.getUint8(2*size+i)===expected.getUint8(i) && {};valid && b[0]===0 && b[1]===1 && Number.isNaN(b[2]) && {}",
+                r#"
+                    let A = {name},
+                        size = A.BYTES_PER_ELEMENT,
+                        little = new Uint8Array(Uint16Array.of(1).buffer)[0] === 1,
+                        buffer = new ArrayBuffer(3 * size),
+                        data = new DataView(buffer),
+                        a = new A(buffer),
+                        expected = new DataView(new ArrayBuffer(size)),
+                        valid = true;
+                    for (let i = 0; i < size; i++) data.setUint8(i, 255);
+                    data.{setter}(size, 1, little);
+                    data.{setter}(2 * size, 0, little);
+                    expected.{setter}(0, NaN, little);
+                    let b = a.{method}(),
+                        output = new DataView(b.buffer);
+                    for (let i = 0; i < size; i++)
+                        valid =
+                            valid
+                            && output.getUint8(2 * size + i) === expected.getUint8(i)
+                            && {};
+                    valid && b[0] === 0 && b[1] === 1 && Number.isNaN(b[2]) && {};
+                "#,
                 if method == "sort" {
                     "true"
                 } else {
@@ -688,7 +709,21 @@ fn explicit_bigint_limit_aborts_complete_list_collection_before_any_comparison()
             max_bigint_bits: Some(8),
             ..Limits::default()
         });
-        realm.eval("let little=new Uint8Array(Uint16Array.of(1).buffer)[0]===1,bytes=new Uint8Array(24),data=new DataView(bytes.buffer);data.setUint32(little?0:4,1,little);data.setUint32(little?8:12,2,little);data.setUint32(little?16:20,256,little);let a=new BigUint64Array(bytes.buffer),calls=0,flag=0").unwrap();
+        realm
+            .eval(
+                r#"
+                    let little = new Uint8Array(Uint16Array.of(1).buffer)[0] === 1,
+                        bytes = new Uint8Array(24),
+                        data = new DataView(bytes.buffer);
+                    data.setUint32(little ? 0 : 4, 1, little);
+                    data.setUint32(little ? 8 : 12, 2, little);
+                    data.setUint32(little ? 16 : 20, 256, little);
+                    let a = new BigUint64Array(bytes.buffer),
+                        calls = 0,
+                        flag = 0;
+                "#,
+            )
+            .unwrap();
         assert!(matches!(realm.eval(&format!("try{{a.{method}((x,y)=>{{calls++;return x<y?-1:x>y?1:0;}});}}catch{{flag=1;}}finally{{flag=2;}}")),Err(Error::Limit { .. })));
         assert_eq!(realm.eval(r#"
             calls === 0 && flag === 0 && data.getUint32(little ? 0 : 4, little) === 1 && data.getUint32(

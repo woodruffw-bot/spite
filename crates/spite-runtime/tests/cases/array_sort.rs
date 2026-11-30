@@ -177,7 +177,29 @@ fn to_sorted_ignores_constructors_and_bypasses_output_setters() {
 fn reads_finish_before_comparisons_and_source_length_is_captured_once() {
     for method in ["sort", "toSorted"] {
         assert_true(&format!(
-            "let log='',o={{length:3}},data=[3,2,1];for(let i=0;i<3;i++)Object.defineProperty(o,i,{{get:()=>{{log+=i;return data[i];}},set:v=>{{log+='s';data[i]=v;}}}});let n=0,b=Array.prototype.{method}.call(o,(x,y)=>{{if(n===0&&log!=='012')throw 7;n++;return x-y;}});n>0 && b[0]===1"
+            r#"
+                let log = '',
+                    o = {{ length: 3 }},
+                    data = [3, 2, 1];
+                for (let i = 0; i < 3; i++)
+                    Object.defineProperty(o, i, {{
+                        get: () => {{
+                            log += i;
+                            return data[i];
+                        }},
+                        set: v => {{
+                            log += 's';
+                            data[i] = v;
+                        }}
+                    }});
+                let n = 0,
+                    b = Array.prototype.{method}.call(o, (x, y) => {{
+                        if (n === 0 && log !== '012') throw 7;
+                        n++;
+                        return x - y;
+                    }});
+                n > 0 && b[0] === 1;
+            "#
         ));
     }
     assert_true(

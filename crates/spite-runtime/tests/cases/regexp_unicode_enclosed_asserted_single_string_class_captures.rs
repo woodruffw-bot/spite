@@ -241,7 +241,19 @@ fn enclosed_asserted_single_string_class_values_consumers_and_scope_keep_prefix_
     let mut realm = Realm::default();
     realm.eval(r"var r=/(?<enclosing>(()(?<part>[\q{|a|ab}])()$))/dvg,clone=new RegExp(r),m=r.exec('!ab')").unwrap();
     realm.collect(usize::MAX).unwrap();
-    assert_eq!(realm.eval("m.groups.enclosing==='ab'&&m.groups.part==='ab'&&m.index===1&&m.indices.groups.enclosing[1]===3&&clone.exec('!')[1]===''&&r.lastIndex===3"),Ok(Value::Boolean(true)));
+    assert_eq!(
+        realm.eval(
+            r#"
+                m.groups.enclosing === 'ab'
+                    && m.groups.part === 'ab'
+                    && m.index === 1
+                    && m.indices.groups.enclosing[1] === 3
+                    && clone.exec('!')[1] === ''
+                    && r.lastIndex === 3;
+            "#,
+        ),
+        Ok(Value::Boolean(true))
+    );
     assert_true(
         r#"
             var marker = 0,

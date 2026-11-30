@@ -648,7 +648,15 @@ fn species_can_return_the_source_and_later_items_observe_its_mutations() {
         "let a=[1,2];function C(){return a;}a.constructor={[Symbol.species]:C};a.concat(a)===a && a.join()==='1,2,1,2'",
     );
     assert_true(
-        "let a=[7];function C(){return a;}a.constructor={[Symbol.species]:C};a[Symbol.isConcatSpreadable]=false;a.concat()===a && a[0]===a && a.length===1",
+        r#"
+            let a = [7];
+            function C() {
+                return a;
+            }
+            a.constructor = { [Symbol.species]: C };
+            a[Symbol.isConcatSpreadable] = false;
+            a.concat() === a && a[0] === a && a.length === 1;
+        "#,
     );
     assert_true(
         r#"

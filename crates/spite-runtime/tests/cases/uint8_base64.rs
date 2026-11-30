@@ -115,9 +115,28 @@ fn mode_padding_capacity_and_utf16_read_matrix_uses_hand_derived_original_input_
         ("surrogate suffix", r#"'Zm9v\uD800\uDC00'"#, "loose", 3),
         ("surrogate suffix", r#"'Zm9v\uD800\uDC00'"#, "loose", 4),
     ] {
-        let value=Realm::default().eval(&format!(
-            "let a=new Uint8Array({capacity}),status='ok',read='-',written='-';a.fill(170);try{{let r=a.setFromBase64({input},{{lastChunkHandling:'{mode}'}});read=r.read;written=r.written;}}catch(e){{if(!(e instanceof SyntaxError))throw e;status='syntax';}}status+' '+read+'/'+written+' ['+a.join()+']'"
-        )).unwrap();
+        let value = Realm::default()
+            .eval(&format!(
+                r#"
+                    let a = new Uint8Array({capacity}),
+                        status = 'ok',
+                        read = '-',
+                        written = '-';
+                    a.fill(170);
+                    try {{
+                        let r = a.setFromBase64({input}, {{
+                            lastChunkHandling: '{mode}'
+                        }});
+                        read = r.read;
+                        written = r.written;
+                    }} catch (e) {{
+                        if (!(e instanceof SyntaxError)) throw e;
+                        status = 'syntax';
+                    }}
+                    status + ' ' + read + '/' + written + ' [' + a.join() + ']';
+                "#
+            ))
+            .unwrap();
         let Value::String(output) = value else {
             panic!("{label}: {value:?}")
         };
@@ -216,7 +235,12 @@ fn alphabets_are_exact_and_never_mixed_or_automatically_detected() {
 #[test]
 fn only_five_ascii_whitespace_units_are_skipped_and_padding_suffixes_are_fully_checked() {
     assert_true(
-        r#"Uint8Array.fromBase64('\tZ\nm\f9\rv ').join()==='102,111,111' && Uint8Array.fromBase64('Z g = = \t\r\n',{lastChunkHandling:'strict'})[0]===102"#,
+        r#"
+            Uint8Array.fromBase64('\tZ\nm\f9\rv ').join() === '102,111,111'
+                && Uint8Array.fromBase64('Z g = = \t\r\n', {
+                    lastChunkHandling: 'strict'
+                })[0] === 102;
+        "#,
     );
     for invalid in [
         r#"'\v'"#,
@@ -894,7 +918,16 @@ fn syntax_errors_commit_only_complete_prefixes_and_capacity_can_ignore_a_malform
         "let a=new Uint8Array(3),r=a.setFromBase64('Zm9vZg==x');r.read===4 && r.written===3 && a.join()==='102,111,111'",
     );
     assert_true(
-        "let a=Uint8Array.of(170,171),caught=false;try{a.setFromBase64('Zg==x');}catch(e){caught=e instanceof SyntaxError;}caught && a.join()==='170,171'",
+        r#"
+            let a = Uint8Array.of(170, 171),
+                caught = false;
+            try {
+                a.setFromBase64('Zg==x');
+            } catch (e) {
+                caught = e instanceof SyntaxError;
+            }
+            caught && a.join() === '170,171';
+        "#,
     );
 }
 

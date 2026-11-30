@@ -33,7 +33,25 @@ fn internal_reactions_skip_then_species_and_result_assimilation() {
         "new Promise((resolve,reject)=>{settle=reject})",
     ] {
         let mut realm = Realm::default();
-        realm.eval("let settle,log=[],handler=function(value){'use strict';if(this!==undefined||arguments.length!==1||value!==7)throw 1;log.push(value);return{get then(){throw 2}}}").unwrap();
+        realm
+            .eval(
+                r#"
+                    let settle,
+                        log = [],
+                        handler = function (value) {
+                            'use strict';
+                            if (this !== undefined || arguments.length !== 1 || value !== 7)
+                                throw 1;
+                            log.push(value);
+                            return {
+                                get then() {
+                                    throw 2;
+                                }
+                            };
+                        };
+                "#,
+            )
+            .unwrap();
         let promise = object(
             &mut realm,
             &format!(

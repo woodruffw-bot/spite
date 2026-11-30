@@ -442,7 +442,11 @@ fn invalid_flags_and_patterns_are_catchable_syntax_errors_after_ordered_coercion
 #[test]
 fn source_getters_escape_delimiters_terminators_and_preserve_surrogates() {
     assert_true(
-        r"new RegExp('/').source==='\\/' && new RegExp('\n\r\u2028\u2029').source==='\\n\\r\\u2028\\u2029' && new RegExp('a(b|c)+').source==='a(b|c)+'",
+        r#"
+            new RegExp('/').source === '\\/'
+                && new RegExp('\n\r\u2028\u2029').source === '\\n\\r\\u2028\\u2029'
+                && new RegExp('a(b|c)+').source === 'a(b|c)+';
+        "#,
     );
     let mut realm = Realm::default();
     assert_eq!(
@@ -467,7 +471,20 @@ fn source_getters_escape_delimiters_terminators_and_preserve_surrogates() {
         "sticky",
     ] {
         assert_true(&format!(
-            "let get=Object.getOwnPropertyDescriptor(RegExp.prototype,'{name}').get,r=new RegExp('a','g'),ok=false;try{{get.call(Object.create(r));}}catch(e){{ok=e instanceof TypeError;}}ok"
+            r#"
+                let get = Object.getOwnPropertyDescriptor(
+                        RegExp.prototype,
+                        '{name}'
+                    ).get,
+                    r = new RegExp('a', 'g'),
+                    ok = false;
+                try {{
+                    get.call(Object.create(r));
+                }} catch (e) {{
+                    ok = e instanceof TypeError;
+                }}
+                ok;
+            "#
         ));
     }
 }

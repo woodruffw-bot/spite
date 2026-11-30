@@ -556,9 +556,44 @@ fn initializer_this_super_and_new_target_have_their_own_function_context() {
     );
     for prefix in ["", "'use strict';"] {
         let mut realm = Realm::default();
-        realm.eval(&format!(
-            "{prefix}var await=7;let completed=0,failed;async function build(){{class C{{x=await;#x=await;value(){{return this.#x;}}static x=await;[await Promise.resolve('key')]=8;arrow=()=>await;future=async()=>await 9;}}await 0;return C;}}build().then(C=>{{let c=new C;if(c.x===7 && c.value()===7 && C.x===7 && c.key===8 && c.arrow()===7)completed++;return c.future();}}).then(v=>{{if(v===9)completed++;}},e=>{{failed=e;}});"
-        )).unwrap();
+        realm
+            .eval(&format!(
+                r#"
+                    {prefix}
+                    var await = 7;
+                    let completed = 0, failed;
+                    async function build() {{
+                        class C {{
+                            x = await;
+                            #x = await;
+                            value() {{
+                                return this.#x;
+                            }}
+                            static x = await;
+                            [await Promise.resolve('key')] = 8;
+                            arrow = () => await;
+                            future = async () => await 9;
+                        }}
+                        await 0;
+                        return C;
+                    }}
+                    build()
+                        .then(C => {{
+                            let c = new C;
+                            if (
+                                c.x === 7 && c.value() === 7 && C.x === 7 &&
+                                c.key === 8 && c.arrow() === 7
+                            ) completed++;
+                            return c.future();
+                        }})
+                        .then(v => {{
+                            if (v === 9) completed++;
+                        }}, e => {{
+                            failed = e;
+                        }});
+                "#,
+            ))
+            .unwrap();
         loop {
             match realm.run_next_promise_job().unwrap() {
                 PromiseJobOutcome::NoJob => break,

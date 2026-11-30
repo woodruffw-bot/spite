@@ -67,7 +67,14 @@ fn count_one_multi_copy_captured_atoms_result_snapshot() {
 #[test]
 fn full_spans_boundary_aliases_and_original_program_keep_values() {
     assert_true(
-        r"let a=/(?<x>a)(?<y>\k<x>\k<x>){1}/d.exec('aaa');a.groups.x==='a'&&a.groups.y==='aa'&&a.indices.groups.y===a.indices[2]&&a.indices[2][0]===1&&a.indices[2][1]===3",
+        r#"
+            let a = /(?<x>a)(?<y>\k<x>\k<x>){1}/d.exec('aaa');
+            a.groups.x === 'a'
+                && a.groups.y === 'aa'
+                && a.indices.groups.y === a.indices[2]
+                && a.indices[2][0] === 1
+                && a.indices[2][1] === 3;
+        "#,
     );
     assert_true(r"let a=/(a)(()\1\1){1}/d.exec('aaa');a[2]==='aa'&&a[3]===''&&a.indices[3][0]===1");
     assert_true(r"let a=/(a)(\1\1()){1}/d.exec('aaa');a[3]===''&&a.indices[3][0]===3");

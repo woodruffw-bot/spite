@@ -310,13 +310,57 @@ fn host_failure_in_a_default_skips_iterator_close_disposal_catch_and_finally() {
                 "#,
             )
             .unwrap();
-        realm.eval("let resource={[dispose](){disposed++}};state.weak=new WeakRef(resource[dispose]);function spin(){while(true){}};let source={[Symbol.iterator](){return this},next(){return{done:false,value:undefined}},return(){closed++;return{done:true}}}").unwrap();
+        realm
+            .eval(
+                r#"
+                    let resource = {
+                        [dispose]() {
+                            disposed++;
+                        }
+                    };
+                    state.weak = new WeakRef(resource[dispose]);
+                    function spin() {
+                        while (true) {}
+                    };
+                    let source = {
+                        [Symbol.iterator]() {
+                            return this;
+                        },
+                        next() {
+                            return { done: false, value: undefined };
+                        },
+                        return() {
+                            closed++;
+                            return { done: true };
+                        }
+                    };
+                "#,
+            )
+            .unwrap();
         let tail = if limited {
             "spin()"
         } else {
             "spiteUnavailableHost()"
         };
-        realm.eval(&format!("async function f(){{using r=resource;try{{let [x=(await gate,{tail})]=source}}catch{{caught=true}}finally{{finalized++}}}}f().catch(()=>{{caught=true}})")).unwrap();
+        realm
+            .eval(&format!(
+                r#"
+                    async function f() {{
+                        using r = resource;
+                        try {{
+                            let [x = (await gate, {tail})] = source;
+                        }} catch {{
+                            caught = true;
+                        }} finally {{
+                            finalized++;
+                        }}
+                    }}
+                    f().catch(() => {{
+                        caught = true;
+                    }});
+                "#,
+            ))
+            .unwrap();
         realm.eval("delete resource[dispose];proceed()").unwrap();
         let mut reported = false;
         loop {

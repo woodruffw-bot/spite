@@ -763,7 +763,17 @@ fn full_metadata_and_species_and_iterator_prototypes_are_standard() {
         ("values", 0),
     ] {
         assert_true(&format!(
-            "let f=Map.prototype.{name},d=Object.getOwnPropertyDescriptor(Map.prototype,'{name}');f.name==='{name}' && f.length==={length} && Object.getPrototypeOf(f)===Function.prototype && !Object.hasOwn(f,'prototype') && d.writable && !d.enumerable && d.configurable"
+            r#"
+                let f = Map.prototype.{name},
+                    d = Object.getOwnPropertyDescriptor(Map.prototype, '{name}');
+                f.name === '{name}'
+                    && f.length === {length}
+                    && Object.getPrototypeOf(f) === Function.prototype
+                    && !Object.hasOwn(f, 'prototype')
+                    && d.writable
+                    && !d.enumerable
+                    && d.configurable;
+            "#
         ));
         type_error(&format!("new Map.prototype.{name}()"));
     }

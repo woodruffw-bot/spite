@@ -166,7 +166,11 @@ fn consumers_callbacks_imported_ranges_sticky_and_empty_advancement() {
         "#,
     );
     assert_true(
-        r"'qabb'.replace(/(?<=a(?=(?<x>b){2}))b/,'<$<x>>')==='qa<b>b'&&'qabb'.search(/(?<=a(?=(b){2}))b/)===2&&'abb'.split(/(?<=a(?=(b){2}))b/).join('|')==='a|b|b'",
+        r#"
+            'qabb'.replace(/(?<=a(?=(?<x>b){2}))b/, '<$<x>>') === 'qa<b>b'
+                && 'qabb'.search(/(?<=a(?=(b){2}))b/) === 2
+                && 'abb'.split(/(?<=a(?=(b){2}))b/).join('|') === 'a|b|b';
+        "#,
     );
 }
 

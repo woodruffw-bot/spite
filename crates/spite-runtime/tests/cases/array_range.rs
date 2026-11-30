@@ -427,7 +427,11 @@ fn generic_receivers_keep_length_untouched_and_support_safe_integer_indices() {
             "#
         ));
         assert_true(&format!(
-            "Array.prototype.{method}.call(false).valueOf()===false && Array.prototype.{method}.call(7).valueOf()===7 && Array.prototype.{method}.call('').valueOf()===''"
+            r#"
+                Array.prototype.{method}.call(false).valueOf() === false
+                    && Array.prototype.{method}.call(7).valueOf() === 7
+                    && Array.prototype.{method}.call('').valueOf() === '';
+            "#
         ));
         type_error(&format!("Array.prototype.{method}.call('aa',0,0)"));
     }

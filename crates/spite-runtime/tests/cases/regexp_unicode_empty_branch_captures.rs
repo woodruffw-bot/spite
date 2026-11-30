@@ -40,7 +40,20 @@ fn nested_sibling_and_empty_only_captures_keep_selected_branch_participation() {
 fn empty_capture_utf16_ranges_names_source_and_sticky_state_remain_original() {
     for class in [r"[\q{😀}]", r"[\q{😀|😀x}&&\p{Any}]"] {
         assert_true(&format!(
-            "let r=/(?<whole>(?<each>(?<part>{class})|(?<empty>)){{3}})/dvgy;r.lastIndex=2;let m=r.exec('A😀😀x');m.index===1 && m[0]==='😀😀' && m.groups.whole==='😀😀' && m.groups.each==='' && m.groups.part===undefined && m.groups.empty==='' && m.indices.groups.empty[0]===5 && m.indices.groups.empty[1]===5 && r.lastIndex===5"
+            r#"
+                let r = /(?<whole>(?<each>(?<part>{class})|(?<empty>)){{3}})/dvgy;
+                r.lastIndex = 2;
+                let m = r.exec('A😀😀x');
+                m.index === 1
+                    && m[0] === '😀😀'
+                    && m.groups.whole === '😀😀'
+                    && m.groups.each === ''
+                    && m.groups.part === undefined
+                    && m.groups.empty === ''
+                    && m.indices.groups.empty[0] === 5
+                    && m.indices.groups.empty[1] === 5
+                    && r.lastIndex === 5;
+            "#
         ));
     }
     assert_true(

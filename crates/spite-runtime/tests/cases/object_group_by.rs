@@ -654,7 +654,30 @@ fn host_failures_during_grouping_materialization_or_cleanup_skip_handlers() {
             max_properties: Some(100),
             ..Limits::default()
         });
-        realm.eval("let closed=0,flag=0,steps=0,calls=0,source={[Symbol.iterator](){return {next(){let n=steps++;return n<101?{value:n}:{done:true};},return(){closed++;return {};}};}}").unwrap();
+        realm
+            .eval(
+                r#"
+                    let closed = 0,
+                        flag = 0,
+                        steps = 0,
+                        calls = 0,
+                        source = {
+                            [Symbol.iterator]() {
+                                return {
+                                    next() {
+                                        let n = steps++;
+                                        return n < 101 ? { value: n } : { done: true };
+                                    },
+                                    return() {
+                                        closed++;
+                                        return {};
+                                    }
+                                };
+                            }
+                        };
+                "#,
+            )
+            .unwrap();
         assert!(matches!(
             realm.eval(&format!(
                 "try{{Object.groupBy(source,v=>{{calls++;return {key};}});}}catch{{flag=1;}}finally{{flag=2;}}"

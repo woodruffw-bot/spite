@@ -186,7 +186,11 @@ fn fixed_lookbehind_captures_consumers_global_sticky_empty_matches_and_callback_
         "#,
     );
     assert_true(
-        r"'abqab'.replace(/(?<=(?<x>a))b/g,'<$<x>>')==='a<a>qa<a>'&&'abqab'.search(/(?<=(a))b/)===1&&'abqab'.split(/(?<=(a))b/).join('|')==='a|a|qa|a|'",
+        r#"
+            'abqab'.replace(/(?<=(?<x>a))b/g, '<$<x>>') === 'a<a>qa<a>'
+                && 'abqab'.search(/(?<=(a))b/) === 1
+                && 'abqab'.split(/(?<=(a))b/).join('|') === 'a|a|qa|a|';
+        "#,
     );
 }
 

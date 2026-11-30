@@ -19,10 +19,18 @@ fn nonmultiline_assertions_use_exact_input_boundaries() {
 #[test]
 fn multiline_anchors_use_all_four_line_terminators_and_crlf_positions() {
     assert_true(
-        "let values=['\\n','\\r','\\u2028','\\u2029'];values.every(t=>/^a$/m.exec('x'+t+'a'+t+'y').index===2) && /^()$/m.exec('x\\r\\ny').index===2",
+        r#"
+            let values = ['\n', '\r', '\u2028', '\u2029'];
+            values.every(t => /^a$/m.exec('x' + t + 'a' + t + 'y').index === 2)
+                && /^()$/m.exec('x\r\ny').index === 2;
+        "#,
     );
     assert_true(
-        "[...'x\\r\\ny'.matchAll(/^/mg)].map(m=>m.index).join(',')==='0,2,3' && [...'x\\r\\ny'.matchAll(/$/mg)].map(m=>m.index).join(',')==='1,2,4'",
+        r#"
+            [...'x\r\ny'.matchAll(/^/mg)].map(m => m.index).join(',') === '0,2,3'
+                && [...'x\r\ny'.matchAll(/$/mg)].map(m => m.index).join(',')
+                    === '1,2,4';
+        "#,
     );
 }
 

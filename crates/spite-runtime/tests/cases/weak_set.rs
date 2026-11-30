@@ -399,7 +399,19 @@ fn intrinsic_metadata_reflection_and_integrity_are_complete() {
     );
     for method in ["add", "delete", "has"] {
         assert_true(&format!(
-            "let f=WeakSet.prototype.{method},d=Object.getOwnPropertyDescriptor(WeakSet.prototype,'{method}');f.name==='{method}' && f.length===1 && !Object.hasOwn(f,'prototype') && d.writable && !d.enumerable && d.configurable"
+            r#"
+                let f = WeakSet.prototype.{method},
+                    d = Object.getOwnPropertyDescriptor(
+                        WeakSet.prototype,
+                        '{method}'
+                    );
+                f.name === '{method}'
+                    && f.length === 1
+                    && !Object.hasOwn(f, 'prototype')
+                    && d.writable
+                    && !d.enumerable
+                    && d.configurable;
+            "#
         ));
         type_error(&format!("new WeakSet.prototype.{method}()"));
     }

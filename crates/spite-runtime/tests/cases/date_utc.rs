@@ -45,7 +45,11 @@ fn fields_truncate_roll_over_and_clip_only_the_final_combined_timestamp() {
     );
     // These original Test262 vectors observe floating evaluation order.
     assert_true(
-        "Date.UTC(1970,0,1,80063993375,29,1,-288230376151711740)===29312 && Date.UTC(1970,0,213503982336,0,0,0,-18446744073709552000)===34447360",
+        r#"
+            Date.UTC(1970, 0, 1, 80063993375, 29, 1, -288230376151711740) === 29312
+                && Date.UTC(1970, 0, 213503982336, 0, 0, 0, -18446744073709552000)
+                    === 34447360;
+        "#,
     );
     assert_true("1/Date.UTC(1970,0,1,0,0,0,-0)===Infinity");
 }
@@ -119,10 +123,19 @@ fn abrupt_conversion_stops_at_the_failing_field_and_nonfinite_values_still_conve
 #[test]
 fn enormous_components_can_cancel_to_valid_times_without_arbitrary_input_caps() {
     assert_true(
-        "Date.UTC(-(2**54),216172782113783840,1)===Date.parse('0000-09-01') && Date.UTC(2**54+4,-216172782113783840,1)===Date.parse('0000-05-01')",
+        r#"
+            Date.UTC(-(2 ** 54), 216172782113783840, 1) === Date.parse('0000-09-01')
+                && Date.UTC(2 ** 54 + 4, -216172782113783840, 1)
+                    === Date.parse('0000-05-01');
+        "#,
     );
     assert_true(
-        "Date.UTC(-Number.MAX_VALUE/12,Number.MAX_VALUE,1)===Date.parse('0000-09-01') && Date.UTC(Number.MAX_VALUE/12,-Number.MAX_VALUE,1)===Date.parse('0000-05-01')",
+        r#"
+            Date.UTC(-Number.MAX_VALUE / 12, Number.MAX_VALUE, 1)
+                === Date.parse('0000-09-01')
+                && Date.UTC(Number.MAX_VALUE / 12, -Number.MAX_VALUE, 1)
+                    === Date.parse('0000-05-01');
+        "#,
     );
     assert_true(
         r#"

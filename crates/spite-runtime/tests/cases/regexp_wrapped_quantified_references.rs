@@ -121,7 +121,11 @@ fn wrapped_consumers_and_empty_targets_keep_original_sources_and_aliases() {
         "#,
     );
     assert_true(
-        r"'qaaaa'.replace(/(?<x>a)(?:\k<x>)+/,'<$<x>>')==='q<a>'&&'qaaaa'.search(/(a)(?:\1)+/)===1&&'qaaaaZ'.split(/(a)(?:\1)+/).join(',')==='q,a,Z'",
+        r#"
+            'qaaaa'.replace(/(?<x>a)(?:\k<x>)+/, '<$<x>>') === 'q<a>'
+                && 'qaaaa'.search(/(a)(?:\1)+/) === 1
+                && 'qaaaaZ'.split(/(a)(?:\1)+/).join(',') === 'q,a,Z';
+        "#,
     );
     assert_true(
         r#"

@@ -120,7 +120,13 @@ fn replacement_split_match_and_lazy_matchall_consume_native_captures() {
         "#,
     );
     assert_true(
-        "'a,b,'.split(/(,)/).join('|')==='a|,|b|,|' && 'ab'.match(/(a)(b)/)[2]==='b' && [...'abab'.matchAll(/(a)(b)/dg)].map(m=>m[1]+m.indices[2][0]).join(',')==='a1,a3'",
+        r#"
+            'a,b,'.split(/(,)/).join('|') === 'a|,|b|,|'
+                && 'ab'.match(/(a)(b)/)[2] === 'b'
+                && [...'abab'.matchAll(/(a)(b)/dg)]
+                    .map(m => m[1] + m.indices[2][0])
+                    .join(',') === 'a1,a3';
+        "#,
     );
     assert_true("'ab'.match(/()/g).length===3 && [...'ab'.matchAll(/()/g)].every(m=>m[1]==='')");
 }

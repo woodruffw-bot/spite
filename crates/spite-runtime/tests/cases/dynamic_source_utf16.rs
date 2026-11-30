@@ -7,7 +7,13 @@ use crate::common::assert_true;
 #[test]
 fn string_and_identity_escape_literals_preserve_surrogates_and_replacement_characters() {
     assert_true(
-        r#"let text='\uD800\uD800\uDC00\uDFFF\uFFFD',body="return '"+text+"';",f=Function(body);f()===text && f.toString()==='function anonymous(\n) {\n'+body+'\n}'"#,
+        r#"
+            let text = '\uD800\uD800\uDC00\uDFFF\uFFFD',
+                body = "return '" + text + "';",
+                f = Function(body);
+            f() === text
+                && f.toString() === 'function anonymous(\n) {\n' + body + '\n}';
+        "#,
     );
     assert_true(
         r#"
@@ -25,7 +31,13 @@ fn string_and_identity_escape_literals_preserve_surrogates_and_replacement_chara
 #[test]
 fn templates_preserve_cooked_raw_invalid_escapes_and_original_line_endings() {
     assert_true(
-        r#"let text='\uD800\r\n\uDFFF',body='return `'+text+'`;',f=Function(body);f()==='\uD800\n\uDFFF' && f.toString()==='function anonymous(\n) {\n'+body+'\n}'"#,
+        r#"
+            let text = '\uD800\r\n\uDFFF',
+                body = 'return `' + text + '`;',
+                f = Function(body);
+            f() === '\uD800\n\uDFFF'
+                && f.toString() === 'function anonymous(\n) {\n' + body + '\n}';
+        "#,
     );
     assert_true(
         r#"
@@ -57,10 +69,48 @@ fn templates_preserve_cooked_raw_invalid_escapes_and_original_line_endings() {
 #[test]
 fn comments_and_all_nested_function_sources_retain_their_own_ranges() {
     assert_true(
-        r#"let high='\uD800',low='\uDFFF',p='a/*'+high+'*/',body='//'+low+'\nreturn a;';let f=Function(p,body);f(7)===7 && f.toString()==='function anonymous('+p+'\n) {\n'+body+'\n}'"#,
+        r#"
+            let high = '\uD800',
+                low = '\uDFFF',
+                p = 'a/*' + high + '*/',
+                body = '//' + low + '\nreturn a;';
+            let f = Function(p, body);
+            f(7) === 7
+                && f.toString()
+                    === 'function anonymous(' + p + '\n) {\n' + body + '\n}';
+        "#,
     );
     assert_true(
-        r#"let text='\uD800',body="/*"+text+"*/return [function inner(){return '"+text+"';},()=> '"+text+"', {m(){return '"+text+"';},get x(){return '"+text+"';},set x(v){this.value=v+'"+text+"';}}];",items=Function(body)(),obj=items[2];obj.x='a';items[0]()===text && items[1]()===text && obj.m()===text && obj.x===text && obj.value==='a'+text && items[0].toString()==="function inner(){return '"+text+"';}" && items[1].toString()==="()=> '"+text+"'" && obj.m.toString()==="m(){return '"+text+"';}" && Object.getOwnPropertyDescriptor(obj,'x').get.toString()==="get x(){return '"+text+"';}""#,
+        r#"
+            let text = '\uD800',
+                body =
+                    "/*"
+                    + text
+                    + "*/return [function inner(){return '"
+                    + text
+                    + "';},()=> '"
+                    + text
+                    + "', {m(){return '"
+                    + text
+                    + "';},get x(){return '"
+                    + text
+                    + "';},set x(v){this.value=v+'"
+                    + text
+                    + "';}}];",
+                items = Function(body)(),
+                obj = items[2];
+            obj.x = 'a';
+            items[0]() === text
+                && items[1]() === text
+                && obj.m() === text
+                && obj.x === text
+                && obj.value === 'a' + text
+                && items[0].toString() === "function inner(){return '" + text + "';}"
+                && items[1].toString() === "()=> '" + text + "'"
+                && obj.m.toString() === "m(){return '" + text + "';}"
+                && Object.getOwnPropertyDescriptor(obj, 'x').get.toString()
+                    === "get x(){return '" + text + "';}";
+        "#,
     );
     assert_true(
         r#"Function('/*\uD800*/return function clean(){return 7;}/*\uDFFF*/')().toString()==='function clean(){return 7;}'"#,

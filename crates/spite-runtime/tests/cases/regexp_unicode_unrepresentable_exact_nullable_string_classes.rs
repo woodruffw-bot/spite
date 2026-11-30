@@ -16,11 +16,35 @@ fn overflowing_exact_counts_keep_mandatory_source_priority_independent_of_greedi
             format!("{{000{huge},0{huge}}}?"),
         ] {
             assert_true(&format!(
-                "let a=/(?<whole>(?<each>(?<deep>{class}|)){q})/dv.exec('abX'),b=/(?<each>|{class}){q}/dv.exec('abX');a[0]==='ab' && a.groups.whole==='ab' && a.groups.each==='' && a.groups.deep==='' && a.indices[2][0]===2 && a.indices[3][1]===2 && b[0]==='' && b.groups.each==='' && b.indices[1][0]===0 && b.indices[1][1]===0"
+                r#"
+                    let a =
+                            /(?<whole>(?<each>(?<deep>{class}|)){q})/dv.exec(
+                                'abX'
+                            ),
+                        b = /(?<each>|{class}){q}/dv.exec('abX');
+                    a[0] === 'ab'
+                        && a.groups.whole === 'ab'
+                        && a.groups.each === ''
+                        && a.groups.deep === ''
+                        && a.indices[2][0] === 2
+                        && a.indices[3][1] === 2
+                        && b[0] === ''
+                        && b.groups.each === ''
+                        && b.indices[1][0] === 0
+                        && b.indices[1][1] === 0;
+                "#
             ));
         }
         assert_true(&format!(
-            "let a=/(?<each>|{class}){{{huge}}}/dv.exec('abX'),b=/(?<each>|{class}){{{huge},}}/dv.exec('abX');a[0]==='' && a.groups.each==='' && b[0]==='ab' && b.groups.each==='b' && b.indices[1][0]===1"
+            r#"
+                let a = /(?<each>|{class}){{{huge}}}/dv.exec('abX'),
+                    b = /(?<each>|{class}){{{huge},}}/dv.exec('abX');
+                a[0] === ''
+                    && a.groups.each === ''
+                    && b[0] === 'ab'
+                    && b.groups.each === 'b'
+                    && b.indices[1][0] === 1;
+            "#
         ));
     }
 }
@@ -29,7 +53,20 @@ fn overflowing_exact_counts_keep_mandatory_source_priority_independent_of_greedi
 fn numeric_endpoint_equality_preserves_original_source_and_unequal_range_finalizers() {
     let huge = "9".repeat(3);
     assert_true(&format!(
-        "let r=/(?<each>[\\q{{a|b|ab}}&&\\p{{Any}}]|){{000{huge},0{huge}}}?/dvg,a=r.exec('abX'),b=r.exec('abX');r.source.includes('000{huge},0{huge}') && r.source.endsWith('?') && a[0]==='ab' && a.groups.each==='' && a.indices[1][0]===2 && b.index===2 && b[0]==='' && b.groups.each==='' && r.lastIndex===2"
+        r#"
+            let r = /(?<each>[\q{{a|b|ab}}&&\p{{Any}}]|){{000{huge},0{huge}}}?/dvg,
+                a = r.exec('abX'),
+                b = r.exec('abX');
+            r.source.includes('000{huge},0{huge}')
+                && r.source.endsWith('?')
+                && a[0] === 'ab'
+                && a.groups.each === ''
+                && a.indices[1][0] === 2
+                && b.index === 2
+                && b[0] === ''
+                && b.groups.each === ''
+                && r.lastIndex === 2;
+        "#
     ));
     for (lower, upper) in [
         (huge.clone(), format!("{huge}0")),
@@ -41,7 +78,18 @@ fn numeric_endpoint_equality_preserves_original_source_and_unequal_range_finaliz
         assert_eq!(realm.eval("marker"), Ok(Value::Number(3.0)));
     }
     assert_true(&format!(
-        "let r=/(?<each>|[\\q{{ab}}&&a]){{{huge}}}/dvy;r.lastIndex=1;Object.defineProperty(r,'lastIndex',{{writable:false}});let caught=false;try{{r.exec('😀')}}catch(e){{caught=e instanceof TypeError}}caught && r.lastIndex===1"
+        r#"
+            let r = /(?<each>|[\q{{ab}}&&a]){{{huge}}}/dvy;
+            r.lastIndex = 1;
+            Object.defineProperty(r, 'lastIndex', {{ writable: false }});
+            let caught = false;
+            try {{
+                r.exec('😀');
+            }} catch (e) {{
+                caught = e instanceof TypeError;
+            }}
+            caught && r.lastIndex === 1;
+        "#
     ));
 }
 

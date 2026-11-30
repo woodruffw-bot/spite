@@ -209,7 +209,12 @@ fn consuming_point_captures_survive_string_consumers_callbacks_clones_and_collec
         "#,
     );
     assert_true(
-        r"'aa!a'.replace(/(?:(?<before>)(?<part>[\q{a}])(?<after>))+/vg,'[$<before>$<part>$<after>]')==='[a]![a]'&&'aaa'.match(/(?:()[\q{a}]())+/vg)[0]==='aaa'",
+        r#"
+            'aa!a'.replace(
+                /(?:(?<before>)(?<part>[\q{a}])(?<after>))+/vg,
+                '[$<before>$<part>$<after>]'
+            ) === '[a]![a]' && 'aaa'.match(/(?:()[\q{a}]())+/vg)[0] === 'aaa';
+        "#,
     );
     assert_true(
         r#"

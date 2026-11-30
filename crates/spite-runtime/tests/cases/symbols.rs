@@ -9,11 +9,29 @@ fn symbol_global_is_mutable_configurable_and_preserves_the_intrinsic() {
     let mut realm = Realm::default();
     assert_true_in(
         &mut realm,
-        "let d=Object.getOwnPropertyDescriptor(globalThis,'Symbol'),S=Symbol,s=S('x');d.value===Symbol && d.writable && !d.enumerable && d.configurable && Symbol.length===0 && Symbol.name==='Symbol'",
+        r#"
+            let d = Object.getOwnPropertyDescriptor(globalThis, 'Symbol'),
+                S = Symbol,
+                s = S('x');
+            d.value === Symbol
+                && d.writable
+                && !d.enumerable
+                && d.configurable
+                && Symbol.length === 0
+                && Symbol.name === 'Symbol';
+        "#,
     );
     assert_true_in(
         &mut realm,
-        "globalThis.Symbol=7;Symbol===7 && s.constructor===S && (delete globalThis.Symbol) && typeof Symbol==='undefined' && globalThis.Symbol===undefined && s.constructor===S",
+        r#"
+            globalThis.Symbol = 7;
+            Symbol === 7
+                && s.constructor === S
+                && delete globalThis.Symbol
+                && typeof Symbol === 'undefined'
+                && globalThis.Symbol === undefined
+                && s.constructor === S;
+        "#,
     );
     realm.collect(usize::MAX).unwrap();
     assert_true_in(
@@ -103,7 +121,17 @@ fn disposal_symbol_properties_reject_mutation_and_remain_distinct_property_keys(
 fn disposal_symbols_remain_valid_weak_targets_across_collection() {
     let mut realm = Realm::default();
     realm
-        .eval("let map=new WeakMap([[Symbol.dispose,1],[Symbol.asyncDispose,2]]),set=new WeakSet([Symbol.dispose,Symbol.asyncDispose]),ref=new WeakRef(Symbol.dispose),asyncRef=new WeakRef(Symbol.asyncDispose)")
+        .eval(
+            r#"
+                let map = new WeakMap([
+                        [Symbol.dispose, 1],
+                        [Symbol.asyncDispose, 2]
+                    ]),
+                    set = new WeakSet([Symbol.dispose, Symbol.asyncDispose]),
+                    ref = new WeakRef(Symbol.dispose),
+                    asyncRef = new WeakRef(Symbol.asyncDispose);
+            "#,
+        )
         .unwrap();
     realm.clear_kept_objects().unwrap();
     realm.collect(usize::MAX).unwrap();
@@ -122,7 +150,19 @@ fn computed_keys_and_coercion_hooks_are_usable_from_scripts() {
     let mut realm = Realm::default();
     assert_true_in(
         &mut realm,
-        "let a=Symbol('x'),b=Symbol('x'),o={[a]:1,[b]:2},copy=Object.assign({},o);o[a]===1 && o[b]===2 && o.x===undefined && copy[a]===1 && copy[b]===2 && typeof a==='symbol' && Boolean(a)",
+        r#"
+            let a = Symbol('x'),
+                b = Symbol('x'),
+                o = { [a]: 1, [b]: 2 },
+                copy = Object.assign({}, o);
+            o[a] === 1
+                && o[b] === 2
+                && o.x === undefined
+                && copy[a] === 1
+                && copy[b] === 2
+                && typeof a === 'symbol'
+                && Boolean(a);
+        "#,
     );
     assert_true_in(
         &mut realm,
@@ -134,7 +174,13 @@ fn computed_keys_and_coercion_hooks_are_usable_from_scripts() {
     );
     assert_true_in(
         &mut realm,
-        "let target={[Symbol.hasInstance]:(v)=>v===7};7 instanceof target && !(8 instanceof target) && Object.prototype.toString.call({[Symbol.toStringTag]:'Custom'})==='[object Custom]'",
+        r#"
+            let target = { [Symbol.hasInstance]: v => v === 7 };
+            7 instanceof target
+                && !(8 instanceof target)
+                && Object.prototype.toString.call({ [Symbol.toStringTag]: 'Custom' })
+                    === '[object Custom]';
+        "#,
     );
 }
 

@@ -134,7 +134,11 @@ fn lookahead_consumers_advance_empty_matches_and_preserve_prefix_captures() {
         "#,
     );
     assert_true(
-        r#"'aba'.replace(/(?=(?<x>a))/g,'<$<x>>')==='<a>ab<a>a'&&'aba'.search(/(?=(a))/)===0&&JSON.stringify('aba'.split(/(?=(a))/))==='["ab","a","a"]'"#,
+        r#"
+            'aba'.replace(/(?=(?<x>a))/g, '<$<x>>') === '<a>ab<a>a'
+                && 'aba'.search(/(?=(a))/) === 0
+                && JSON.stringify('aba'.split(/(?=(a))/)) === '["ab","a","a"]';
+        "#,
     );
     assert_true(
         r#"

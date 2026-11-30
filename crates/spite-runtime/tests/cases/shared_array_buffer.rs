@@ -19,7 +19,29 @@ fn constructor_brands_fixed_and_growable_buffers_and_requires_new_before_convers
     );
     for name in ["byteLength", "maxByteLength", "growable"] {
         assert_true(&format!(
-            "let getter=Object.getOwnPropertyDescriptor(SharedArrayBuffer.prototype,'{name}').get;let count=0;for(let value of [undefined,null,1,{{}},new ArrayBuffer(0),SharedArrayBuffer.prototype,new Proxy(new SharedArrayBuffer(0),{{}})]){{try{{getter.call(value)}}catch(e){{if(e instanceof TypeError)count++}}}}count===7"
+            r#"
+                let getter = Object.getOwnPropertyDescriptor(
+                    SharedArrayBuffer.prototype,
+                    '{name}'
+                ).get;
+                let count = 0;
+                for (let value of [
+                    undefined,
+                    null,
+                    1,
+                    {{}},
+                    new ArrayBuffer(0),
+                    SharedArrayBuffer.prototype,
+                    new Proxy(new SharedArrayBuffer(0), {{}})
+                ]) {{
+                    try {{
+                        getter.call(value);
+                    }} catch (e) {{
+                        if (e instanceof TypeError) count++;
+                    }}
+                }}
+                count === 7;
+            "#
         ));
     }
 }

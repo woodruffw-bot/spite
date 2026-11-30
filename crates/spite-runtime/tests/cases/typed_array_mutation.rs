@@ -754,7 +754,24 @@ fn set_array_like_length_and_typed_source_validation_precede_range_and_content_e
         "#,
     );
     assert_true(
-        "let log='',caught=false;try{new Uint8Array(0).set({get length(){log+='l';return 0;}},Infinity);}catch(e){caught=e instanceof RangeError;}caught && log==='l'",
+        r#"
+            let log = '',
+                caught = false;
+            try {
+                new Uint8Array(0).set(
+                    {
+                        get length() {
+                            log += 'l';
+                            return 0;
+                        }
+                    },
+                    Infinity
+                );
+            } catch (e) {
+                caught = e instanceof RangeError;
+            }
+            caught && log === 'l';
+        "#,
     );
     exception(
         "let source=new Uint8Array(0);source.buffer.transfer();new Uint8Array(0).set(source,Infinity)",
@@ -1219,7 +1236,19 @@ fn raw_mutation_avoids_bigint_decoding_while_numeric_reverse_preserves_host_fail
         ),
         Ok(Value::Boolean(true))
     );
-    realm.eval("let flag=0,little=new Uint8Array(Uint16Array.of(1).buffer)[0]===1,small=new Uint8Array(16),data=new DataView(small.buffer);data.setUint32(little?0:4,1,little);data.setUint32(little?8:12,256,little);let pair=new BigUint64Array(small.buffer)").unwrap();
+    realm
+        .eval(
+            r#"
+                let flag = 0,
+                    little = new Uint8Array(Uint16Array.of(1).buffer)[0] === 1,
+                    small = new Uint8Array(16),
+                    data = new DataView(small.buffer);
+                data.setUint32(little ? 0 : 4, 1, little);
+                data.setUint32(little ? 8 : 12, 256, little);
+                let pair = new BigUint64Array(small.buffer);
+            "#,
+        )
+        .unwrap();
     assert!(matches!(
         realm.eval("try{pair.reverse();}catch{flag=1;}finally{flag=2;}"),
         Err(Error::Limit { .. })

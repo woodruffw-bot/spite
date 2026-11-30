@@ -1118,7 +1118,24 @@ fn layered_asserted_string_class_consumers_keep_distinct_endpoints_and_branch_al
     let mut realm = Realm::default();
     realm.eval(r"var r=/(?:\b(?<enclosing>(?<part>[\q{a|ab}])|(?<empty>)))/dvg,clone=new RegExp(r),m=r.exec('ab!')").unwrap();
     realm.collect(usize::MAX).unwrap();
-    assert_eq!(realm.eval("var n=clone.exec('z');m.groups.enclosing==='ab'&&m.groups.part==='ab'&&m.groups.empty===undefined&&m.indices.groups.part===m.indices[2]&&n.groups.enclosing===''&&n.groups.part===undefined&&n.groups.empty===''&&n.indices.groups.empty===n.indices[3]&&clone.source===r.source&&r.lastIndex===2"),Ok(Value::Boolean(true)));
+    assert_eq!(
+        realm.eval(
+            r#"
+                var n = clone.exec('z');
+                m.groups.enclosing === 'ab'
+                    && m.groups.part === 'ab'
+                    && m.groups.empty === undefined
+                    && m.indices.groups.part === m.indices[2]
+                    && n.groups.enclosing === ''
+                    && n.groups.part === undefined
+                    && n.groups.empty === ''
+                    && n.indices.groups.empty === n.indices[3]
+                    && clone.source === r.source
+                    && r.lastIndex === 2;
+            "#,
+        ),
+        Ok(Value::Boolean(true))
+    );
     let pattern = JsString::from(r"\B(?<enclosing>(?<part>[\q{|a|ab}])|(?<empty>))\B");
     let pattern = layered_source(pattern);
     assert_true(&format!(

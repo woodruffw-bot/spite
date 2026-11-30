@@ -377,7 +377,19 @@ fn exact_single_string_class_consumers_ranges_and_scope_keep_original_slots() {
     let mut realm = Realm::default();
     realm.eval(r"var r=/(?<head>$)(?<part>[\q{|\n|\na}]{1})(?<tail>^)/dvgm,clone=new RegExp(r),m=r.exec('\na!')").unwrap();
     realm.collect(usize::MAX).unwrap();
-    assert_eq!(realm.eval(r"m.groups.head===''&&m.groups.part==='\n'&&m.groups.tail===''&&m.indices.groups.part===m.indices[2]&&clone.exec('')[2]===''&&clone.source===r.source"),Ok(Value::Boolean(true)));
+    assert_eq!(
+        realm.eval(
+            r#"
+                m.groups.head === ''
+                    && m.groups.part === '\n'
+                    && m.groups.tail === ''
+                    && m.indices.groups.part === m.indices[2]
+                    && clone.exec('')[2] === ''
+                    && clone.source === r.source;
+            "#,
+        ),
+        Ok(Value::Boolean(true))
+    );
     let pattern = JsString::from(r"(?<part>[\q{|a|ab}]{1})(^)");
     assert_true(&format!(
         r#"

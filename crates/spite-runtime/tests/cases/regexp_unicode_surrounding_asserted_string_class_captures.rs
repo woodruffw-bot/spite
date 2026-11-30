@@ -802,7 +802,29 @@ fn surrounding_asserted_string_class_consumers_keep_point_whole_and_branch_alias
     let mut realm = Realm::default();
     realm.eval(r"var r=/(?<start>\b)(?<whole>(?<part>[\q{a|ab}])|(?<empty>))(?<end>\b)/dvg,clone=new RegExp(r),m=r.exec('ab!')").unwrap();
     realm.collect(usize::MAX).unwrap();
-    assert_eq!(realm.eval(r"var n=clone.exec('z');m.groups.start===''&&m.groups.whole==='ab'&&m.groups.part==='ab'&&m.groups.empty===undefined&&m.groups.end===''&&m.indices.groups.end[0]===2&&n.groups.start===''&&n.groups.whole===''&&n.groups.part===undefined&&n.groups.empty===''&&n.groups.end===''&&n.indices.groups.start===n.indices[1]&&n.indices.groups.end===n.indices[5]&&clone.source===r.source&&r.lastIndex===2"),Ok(Value::Boolean(true)));
+    assert_eq!(
+        realm.eval(
+            r#"
+                var n = clone.exec('z');
+                m.groups.start === ''
+                    && m.groups.whole === 'ab'
+                    && m.groups.part === 'ab'
+                    && m.groups.empty === undefined
+                    && m.groups.end === ''
+                    && m.indices.groups.end[0] === 2
+                    && n.groups.start === ''
+                    && n.groups.whole === ''
+                    && n.groups.part === undefined
+                    && n.groups.empty === ''
+                    && n.groups.end === ''
+                    && n.indices.groups.start === n.indices[1]
+                    && n.indices.groups.end === n.indices[5]
+                    && clone.source === r.source
+                    && r.lastIndex === 2;
+            "#,
+        ),
+        Ok(Value::Boolean(true))
+    );
     assert_true(
         r#"
             var r = /(?<start>\B)(?<whole>(?<part>[\q{|a|ab}])|(?<empty>))(?<end>\B)/dvg;

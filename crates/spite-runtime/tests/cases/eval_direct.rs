@@ -782,7 +782,26 @@ fn nested_eval_and_abrupt_completions_restore_caller_context() {
 #[test]
 fn utf16_source_and_captured_environments_survive_collection() {
     let mut realm = Realm::default();
-    realm.eval(r#"function make(){let text='\uD800',generated=eval("function f(){return '"+text+"';}f;");return generated;}let saved=make();delete make;let object={m(){return ()=>eval('new.target');}};let arrow=object.m();object=null;"#).unwrap();
+    realm
+        .eval(
+            r#"
+                function make() {
+                    let text = '\uD800',
+                        generated = eval("function f(){return '" + text + "';}f;");
+                    return generated;
+                }
+                let saved = make();
+                delete make;
+                let object = {
+                    m() {
+                        return () => eval('new.target');
+                    }
+                };
+                let arrow = object.m();
+                object = null;
+            "#,
+        )
+        .unwrap();
     realm.collect(usize::MAX).unwrap();
     assert_eq!(
         realm.eval("saved()"),

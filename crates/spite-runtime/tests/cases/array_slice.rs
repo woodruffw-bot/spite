@@ -172,7 +172,24 @@ fn conversions_follow_length_and_precede_species_or_element_reads() {
 #[test]
 fn mutations_use_the_original_length_and_live_source_presence() {
     assert_true(
-        "let a=[1,2,3];let b=a.slice({valueOf(){a.length=1;return 0;}},{valueOf(){a[3]=4;return 99;}});b.length===3 && b[0]===1 && !(1 in b) && !(2 in b)",
+        r#"
+            let a = [1, 2, 3];
+            let b = a.slice(
+                {
+                    valueOf() {
+                        a.length = 1;
+                        return 0;
+                    }
+                },
+                {
+                    valueOf() {
+                        a[3] = 4;
+                        return 99;
+                    }
+                }
+            );
+            b.length === 3 && b[0] === 1 && !(1 in b) && !(2 in b);
+        "#,
     );
     assert_true(
         r#"
@@ -191,7 +208,16 @@ fn mutations_use_the_original_length_and_live_source_presence() {
         "#,
     );
     assert_true(
-        "let a=[1,,3];function C(){a[1]=9;delete a[2];}a.constructor={[Symbol.species]:C};let b=a.slice();b.length===3 && b[0]===1 && b[1]===9 && !(2 in b)",
+        r#"
+            let a = [1, , 3];
+            function C() {
+                a[1] = 9;
+                delete a[2];
+            }
+            a.constructor = { [Symbol.species]: C };
+            let b = a.slice();
+            b.length === 3 && b[0] === 1 && b[1] === 9 && !(2 in b);
+        "#,
     );
 }
 

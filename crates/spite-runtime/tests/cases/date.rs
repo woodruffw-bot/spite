@@ -175,7 +175,23 @@ fn copying_dates_bypasses_hooks_but_other_inputs_observe_default_hint() {
 #[test]
 fn constructor_converts_before_selecting_newtarget_prototype_and_supports_subclasses() {
     assert_true(
-        "let trace='',p={}; function C(){} let input={valueOf(){trace+='v'; C.prototype=p;return 7;}}; let d=Reflect.construct(Date,[input],C); trace==='v' && Object.getPrototypeOf(d)===p && Date.prototype.getTime.call(d)===7 && ({}).toString.call(d)==='[object Date]'",
+        r#"
+            let trace = '',
+                p = {};
+            function C() {}
+            let input = {
+                valueOf() {
+                    trace += 'v';
+                    C.prototype = p;
+                    return 7;
+                }
+            };
+            let d = Reflect.construct(Date, [input], C);
+            trace === 'v'
+                && Object.getPrototypeOf(d) === p
+                && Date.prototype.getTime.call(d) === 7
+                && {}.toString.call(d) === '[object Date]';
+        "#,
     );
     assert_true(
         "function C(){} C.prototype=3; Object.getPrototypeOf(Reflect.construct(Date,[0],C))===Date.prototype",

@@ -7,7 +7,47 @@ use spite_runtime::{Error, Realm, Value};
 #[test]
 fn object_and_class_methods_have_async_metadata_standard_descriptors_and_no_construct() {
     assert_true(
-        "let key=Symbol('k'),o={async m(a,b=1){return a},async[key](){return 1}},AF=(async function(){}).constructor;class C{async m(){return 1}static async n(){return 2}}let caught=0;for(const f of[o.m,o[key],C.prototype.m,C.n]){try{new f()}catch(e){if(e instanceof TypeError)caught++}}let a=Object.getOwnPropertyDescriptor(o,'m'),b=Object.getOwnPropertyDescriptor(C.prototype,'m');caught===4&&a.writable&&a.enumerable&&a.configurable&&b.writable&&!b.enumerable&&b.configurable&&o.m.name==='m'&&o.m.length===1&&o[key].name==='[k]'&&Object.getPrototypeOf(o.m)===AF.prototype&&!Object.hasOwn(o.m,'prototype')&&o.m.toString()==='async m(a,b=1){return a}'",
+        r#"
+            let key = Symbol('k'),
+                o = {
+                    async m(a,b=1){return a},
+                    async [key]() {
+                        return 1;
+                    }
+                },
+                AF = async function () {}.constructor;
+            class C {
+                async m() {
+                    return 1;
+                }
+                static async n() {
+                    return 2;
+                }
+            }
+            let caught = 0;
+            for (const f of [o.m, o[key], C.prototype.m, C.n]) {
+                try {
+                    new f();
+                } catch (e) {
+                    if (e instanceof TypeError) caught++;
+                }
+            }
+            let a = Object.getOwnPropertyDescriptor(o, 'm'),
+                b = Object.getOwnPropertyDescriptor(C.prototype, 'm');
+            caught === 4
+                && a.writable
+                && a.enumerable
+                && a.configurable
+                && b.writable
+                && !b.enumerable
+                && b.configurable
+                && o.m.name === 'm'
+                && o.m.length === 1
+                && o[key].name === '[k]'
+                && Object.getPrototypeOf(o.m) === AF.prototype
+                && !Object.hasOwn(o.m, 'prototype')
+                && o.m.toString() === 'async m(a,b=1){return a}';
+        "#,
     );
 }
 
@@ -183,7 +223,31 @@ fn instance_and_static_private_async_methods_enforce_brands_through_rejections()
 #[test]
 fn async_method_captures_and_home_objects_survive_collection_and_release() {
     let mut realm = Realm::default();
-    realm.eval("let state=(()=>{let value={},symbol=Symbol(),home={__proto__:{get read(){return value}},async m(){return[super.read,symbol]}};return{method:home.m,object:new WeakRef(value),symbol:new WeakRef(symbol)}})()").unwrap();
+    realm
+        .eval(
+            r#"
+                let state = (() => {
+                    let value = {},
+                        symbol = Symbol(),
+                        home = {
+                            __proto__: {
+                                get read() {
+                                    return value;
+                                }
+                            },
+                            async m() {
+                                return [super.read, symbol];
+                            }
+                        };
+                    return {
+                        method: home.m,
+                        object: new WeakRef(value),
+                        symbol: new WeakRef(symbol)
+                    };
+                })();
+            "#,
+        )
+        .unwrap();
     realm.clear_kept_objects().unwrap();
     realm.collect(usize::MAX).unwrap();
     assert_eq!(

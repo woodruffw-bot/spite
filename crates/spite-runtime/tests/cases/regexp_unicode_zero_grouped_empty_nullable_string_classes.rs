@@ -414,7 +414,13 @@ fn zero_grouped_empty_proofs_finish_finalizers_and_prove_all_unreachable_leaves(
     );
     for class in [r"[\q{s|k}]", r"[\q{s|k|sk}&&\p{Any}]"] {
         assert_true(&format!(
-            "let m=/^\\b(?<each>{class}|(?:(?:))){{0,3}}?\\b$/div.exec('ſK');m[0]==='ſK' && m.groups.each==='K' && m.indices[1][0]===1 && m.indices[1][1]===2"
+            r#"
+                let m = /^\b(?<each>{class}|(?:(?:))){{0,3}}?\b$/div.exec('ſK');
+                m[0] === 'ſK'
+                    && m.groups.each === 'K'
+                    && m.indices[1][0] === 1
+                    && m.indices[1][1] === 2;
+            "#
         ));
     }
 }

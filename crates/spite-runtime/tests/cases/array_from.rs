@@ -97,7 +97,22 @@ fn mapping_observes_live_values_and_snapshot_or_iterated_lengths() {
 #[test]
 fn mapper_validation_precedes_iterator_lookup_and_nullish_source_errors() {
     assert_true(
-        "let gets=0,o={get [Symbol.iterator](){gets++;return null;}};let caught=false;try{Array.from(o,null);}catch(e){caught=e instanceof TypeError;}caught && gets===0",
+        r#"
+            let gets = 0,
+                o = {
+                    get [Symbol.iterator]() {
+                        gets++;
+                        return null;
+                    }
+                };
+            let caught = false;
+            try {
+                Array.from(o, null);
+            } catch (e) {
+                caught = e instanceof TypeError;
+            }
+            caught && gets === 0;
+        "#,
     );
     for source in ["undefined", "null"] {
         assert_true(&format!(

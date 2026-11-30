@@ -245,7 +245,44 @@ fn returned_objects_receive_derived_private_brands_before_result_definitions() {
 fn abrupt_species_fields_preserve_prior_elements_and_prevent_source_visits() {
     for (call, _) in CALLS {
         assert_true(&format!(
-            "let escaped,reads=0,calls=0;class Result extends Array{{first=(escaped=this,1);#m(){{return 7;}}#x=(()=>{{throw 9;}})();later=++calls;static inspect(o){{return o.first===1 && o.#m()===7 && !(#x in o) && !Object.hasOwn(o,'later');}}}}let a=[1,2,3];Object.defineProperty(a,'0',{{get(){{reads++;return 1;}}}});a.constructor={{[Symbol.species]:Result}};let caught=false;try{{a.{call};}}catch(e){{caught=e===9;}}caught && Result.inspect(escaped) && reads===0 && calls===0"
+            r#"
+                let escaped,
+                    reads = 0,
+                    calls = 0;
+                class Result extends Array {{
+                    first = ((escaped = this), 1);
+                    #m() {{
+                        return 7;
+                    }}
+                    #x = (() => {{
+                        throw 9;
+                    }})();
+                    later = ++calls;
+                    static inspect(o) {{
+                        return (
+                            o.first === 1
+                            && o.#m() === 7
+                            && !(#x in o)
+                            && !Object.hasOwn(o, 'later')
+                        );
+                    }}
+                }}
+                let a = [1, 2, 3];
+                Object.defineProperty(a, '0', {{
+                    get() {{
+                        reads++;
+                        return 1;
+                    }}
+                }});
+                a.constructor = {{ [Symbol.species]: Result }};
+                let caught = false;
+                try {{
+                    a.{call};
+                }} catch (e) {{
+                    caught = e === 9;
+                }}
+                caught && Result.inspect(escaped) && reads === 0 && calls === 0;
+            "#
         ));
     }
 }

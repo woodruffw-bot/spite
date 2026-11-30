@@ -88,7 +88,11 @@ fn duplicate_names_select_active_slots_and_preserve_indices_and_forward_state() 
         "#,
     );
     assert_true(
-        r"/(?<x>a)|(?<x>\k<x>b)\k<x>/.exec('bb').groups.x==='b'&&/\k<x>(?<x>a)|(?<x>b)\k<x>/.exec('aa')[0]==='a'&&/(?<x>a)\k<x>0|(?<x>b)\k<x>0/.exec('bb0')[0]==='bb0'",
+        r#"
+            /(?<x>a)|(?<x>\k<x>b)\k<x>/.exec('bb').groups.x === 'b'
+                && /\k<x>(?<x>a)|(?<x>b)\k<x>/.exec('aa')[0] === 'a'
+                && /(?<x>a)\k<x>0|(?<x>b)\k<x>0/.exec('bb0')[0] === 'bb0';
+        "#,
     );
     assert_true(
         r#"

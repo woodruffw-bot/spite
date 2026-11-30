@@ -276,7 +276,16 @@ fn sequence_empty_complete_proofs_finish_finalizers_and_keep_other_shapes_deferr
     }
     for class in [r"[\q{s|k}]", r"[\q{s|k|sk}&&\p{Any}]"] {
         assert_true(&format!(
-            "let a=/^\\b(?<each>{class}|(?:(?:)(?:)))+?\\b$/div.exec('ſK'),b=/(?<whole>(?<\\u{{1D49C}}>(?:)(?:)|{class}))+?/div.exec('ſK');a[0]==='ſK' && a.groups.each==='K' && a.indices[1][0]===1 && b[0]==='' && b.groups['𝒜']==='' && b.indices.groups['𝒜'][0]===0"
+            r#"
+                let a = /^\b(?<each>{class}|(?:(?:)(?:)))+?\b$/div.exec('ſK'),
+                    b = /(?<whole>(?<\u{{1D49C}}>(?:)(?:)|{class}))+?/div.exec('ſK');
+                a[0] === 'ſK'
+                    && a.groups.each === 'K'
+                    && a.indices[1][0] === 1
+                    && b[0] === ''
+                    && b.groups['𝒜'] === ''
+                    && b.indices.groups['𝒜'][0] === 0;
+            "#
         ));
     }
 }

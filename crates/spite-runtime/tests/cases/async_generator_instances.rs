@@ -9,7 +9,21 @@ fn calls_initialize_parameters_and_instances_before_lazy_body_entry() {
     let mut realm = Realm::default();
     assert_true_in(
         &mut realm,
-        "let events=[],results=[];async function*g(x=(events.push('parameter'),1)){events.push('body')}let iterator=g(),GP=Object.getPrototypeOf(g).prototype;events.join(',')==='parameter'&&Object.getPrototypeOf(iterator)===g.prototype&&Object.getPrototypeOf(g.prototype)===GP&&iterator[Symbol.asyncIterator]()===iterator&&Object.prototype.toString.call(iterator)==='[object AsyncGenerator]'",
+        r#"
+            let events = [],
+                results = [];
+            async function* g(x = (events.push('parameter'), 1)) {
+                events.push('body');
+            }
+            let iterator = g(),
+                GP = Object.getPrototypeOf(g).prototype;
+            events.join(',') === 'parameter'
+                && Object.getPrototypeOf(iterator) === g.prototype
+                && Object.getPrototypeOf(g.prototype) === GP
+                && iterator[Symbol.asyncIterator]() === iterator
+                && Object.prototype.toString.call(iterator)
+                    === '[object AsyncGenerator]';
+        "#,
     );
     assert_true_in(
         &mut realm,
@@ -276,7 +290,35 @@ fn iterator_result_then_getters_enqueue_without_reentering_the_executing_body() 
 #[test]
 fn private_methods_this_super_and_awaited_binding_state_use_shared_source_contexts() {
     let mut realm = Realm::default();
-    realm.eval("let results=[];class B{get value(){return this.tag}}class C extends B{tag=7;async*#g(argument){let {x=await Promise.resolve(2)}=argument;yield this.tag;yield super.value;return x}get(){return this.#g}}let object=new C(),method=object.get(),iterator=method.call(object,{});for(let promise of [iterator.next(),iterator.next(),iterator.next()])promise.then(r=>results.push(r.value))").unwrap();
+    realm
+        .eval(
+            r#"
+                let results = [];
+                class B {
+                    get value() {
+                        return this.tag;
+                    }
+                }
+                class C extends B {
+                    tag = 7;
+                    async *#g(argument) {
+                        let { x = await Promise.resolve(2) } = argument;
+                        yield this.tag;
+                        yield super.value;
+                        return x;
+                    }
+                    get() {
+                        return this.#g;
+                    }
+                }
+                let object = new C(),
+                    method = object.get(),
+                    iterator = method.call(object, {});
+                for (let promise of [iterator.next(), iterator.next(), iterator.next()])
+                    promise.then(r => results.push(r.value));
+            "#,
+        )
+        .unwrap();
     drain_promise_jobs(&mut realm);
     assert_true_in(&mut realm, "results.join(',')==='7,7,2'");
 }
@@ -284,11 +326,46 @@ fn private_methods_this_super_and_awaited_binding_state_use_shared_source_contex
 #[test]
 fn async_consumers_and_disposal_close_the_source_without_body_replay() {
     let mut realm = Realm::default();
-    realm.eval("let events=[],arrayResult,loopResult;async function*g(){using r={[Symbol.dispose](){events.push('dispose')}};try{yield 1;yield 2}finally{events.push('finally')}}Array.fromAsync(g(),x=>x*2).then(a=>arrayResult=a);(async()=>{let result=[];for await(const value of g()){result.push(value);break}return result})().then(a=>loopResult=a)").unwrap();
+    realm
+        .eval(
+            r#"
+                let events = [],
+                    arrayResult,
+                    loopResult;
+                async function* g() {
+                    using r = {
+                        [Symbol.dispose]() {
+                            events.push('dispose');
+                        }
+                    };
+                    try {
+                        yield 1;
+                        yield 2;
+                    } finally {
+                        events.push('finally');
+                    }
+                }
+                Array.fromAsync(g(), x => x * 2).then(a => (arrayResult = a));
+                (async () => {
+                    let result = [];
+                    for await (const value of g()) {
+                        result.push(value);
+                        break;
+                    }
+                    return result;
+                })().then(a => (loopResult = a));
+            "#,
+        )
+        .unwrap();
     drain_promise_jobs(&mut realm);
     assert_true_in(
         &mut realm,
-        "arrayResult.join(',')==='2,4'&&loopResult.join(',')==='1'&&events.filter(e=>e==='finally').length===2&&events.filter(e=>e==='dispose').length===2",
+        r#"
+            arrayResult.join(',') === '2,4'
+                && loopResult.join(',') === '1'
+                && events.filter(e => e === 'finally').length === 2
+                && events.filter(e => e === 'dispose').length === 2;
+        "#,
     );
     realm.eval("let iterator=g(),disposed=false;iterator.next().then(()=>iterator[Symbol.asyncDispose]()).then(()=>disposed=true)").unwrap();
     drain_promise_jobs(&mut realm);

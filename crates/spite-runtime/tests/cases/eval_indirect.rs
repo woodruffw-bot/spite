@@ -315,7 +315,12 @@ fn script_grammar_and_utf16_source_remain_exact() {
         r#"let text='\uD800\uDFFF\uFFFD';(0,eval)("/*"+text+"*/'"+text+"';")===text && (0,eval)('`\uD800\r\n\uDFFF`;')==='\uD800\n\uDFFF'"#,
     );
     assert_true(
-        r#"let text='\uD800',body="function saved(){return '"+text+"';}saved;",f=(0,eval)(body);f()===text && f.toString()==="function saved(){return '"+text+"';}""#,
+        r#"
+            let text = '\uD800',
+                body = "function saved(){return '" + text + "';}saved;",
+                f = (0, eval)(body);
+            f() === text && f.toString() === "function saved(){return '" + text + "';}";
+        "#,
     );
     assert_true("(0,eval)('(function(){return new.target;})()')===undefined");
     assert_true(

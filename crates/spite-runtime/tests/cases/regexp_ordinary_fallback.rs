@@ -136,7 +136,11 @@ fn ordinary_fallback_consumers_sticky_positions_and_empty_slots_keep_semantics()
         "#,
     );
     assert_true(
-        r"'qaaabbZ'.replace(/(?<x>a+)(?<y>b*)/,'<$<x>:$<y>>')==='q<aaa:bb>Z'&&'qaaabbZ'.search(/(a+)(b*)/)===1&&'qaaabbZ'.split(/(a+)(b*)/).join(',')==='q,aaa,bb,Z'",
+        r#"
+            'qaaabbZ'.replace(/(?<x>a+)(?<y>b*)/, '<$<x>:$<y>>') === 'q<aaa:bb>Z'
+                && 'qaaabbZ'.search(/(a+)(b*)/) === 1
+                && 'qaaabbZ'.split(/(a+)(b*)/).join(',') === 'q,aaa,bb,Z';
+        "#,
     );
     assert_true(
         r#"

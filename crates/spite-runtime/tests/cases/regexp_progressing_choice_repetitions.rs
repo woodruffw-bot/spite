@@ -149,7 +149,11 @@ fn progressing_choices_consumers_sticky_counts_and_zero_advancement_keep_semanti
         "#,
     );
     assert_true(
-        r"'qabccdZ'.replace(/(?<all>(?:ab|c)+)d/,'<$<all>>')==='q<abcc>Z'&&'qabccdZ'.search(/((?:ab|c)+)d/)===1&&'qabccdZ'.split(/((?:ab|c)+)d/).join(',')==='q,abcc,Z'",
+        r#"
+            'qabccdZ'.replace(/(?<all>(?:ab|c)+)d/, '<$<all>>') === 'q<abcc>Z'
+                && 'qabccdZ'.search(/((?:ab|c)+)d/) === 1
+                && 'qabccdZ'.split(/((?:ab|c)+)d/).join(',') === 'q,abcc,Z';
+        "#,
     );
     assert_true(
         r#"

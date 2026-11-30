@@ -58,7 +58,29 @@ fn for_await_executes_the_iterable_then_unwinds_finalizers_and_root_resources() 
 #[test]
 fn unexecuted_for_await_source_and_dynamic_async_functions_keep_their_real_syntax() {
     let mut realm = Realm::default();
-    realm.eval("let result,dynamic;async function f(){if(false){for await(const x of []){}}return 7}f().then(x=>{result=x});let g=(async function(){}).constructor('if(false){for await(using x of []){}}return 9');g().then(x=>{dynamic=x})").unwrap();
+    realm
+        .eval(
+            r#"
+                let result, dynamic;
+                async function f() {
+                    if (false) {
+                        for await (const x of []) {
+                        }
+                    }
+                    return 7;
+                }
+                f().then(x => {
+                    result = x;
+                });
+                let g = async function () {}.constructor(
+                    'if(false){for await(using x of []){}}return 9'
+                );
+                g().then(x => {
+                    dynamic = x;
+                });
+            "#,
+        )
+        .unwrap();
     loop {
         match realm.run_next_promise_job().unwrap() {
             PromiseJobOutcome::NoJob => break,

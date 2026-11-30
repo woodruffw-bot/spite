@@ -25,7 +25,23 @@ fn heritage_waits_without_replaying_effects_and_preserves_internal_class_tdz() {
         .unwrap();
     assert_true_in(
         &mut realm,
-        "events.join(',')==='heritage'&&(()=>{try{read()}catch(e){return e instanceof ReferenceError}})()&&(()=>{try{outerRead()}catch(e){return e instanceof ReferenceError}})()",
+        r#"
+            events.join(',') === 'heritage'
+                && (() => {
+                    try {
+                        read();
+                    } catch (e) {
+                        return e instanceof ReferenceError;
+                    }
+                })()
+                && (() => {
+                    try {
+                        outerRead();
+                    } catch (e) {
+                        return e instanceof ReferenceError;
+                    }
+                })();
+        "#,
     );
     realm.collect(usize::MAX).unwrap();
     realm.eval("release(Object)").unwrap();
@@ -410,7 +426,29 @@ fn module_default_computed_names_finish_before_static_initialization_and_body_en
 #[test]
 fn computed_name_host_failure_releases_partial_definition_without_language_cleanup() {
     let mut realm = Realm::default();
-    realm.eval("let weak,flag=0;async function f(){let key=Symbol();weak=new WeakRef(key);try{class C{[key]=1;[(key=null,await 0,import('unavailable'))](){}}}catch{flag=1}finally{flag=2}}let pending=f()").unwrap();
+    realm
+        .eval(
+            r#"
+                let weak,
+                    flag = 0;
+                async function f() {
+                    let key = Symbol();
+                    weak = new WeakRef(key);
+                    try {
+                        class C {
+                            [key] = 1;
+                            [((key = null), await 0, import('unavailable'))]() {}
+                        }
+                    } catch {
+                        flag = 1;
+                    } finally {
+                        flag = 2;
+                    }
+                }
+                let pending = f();
+            "#,
+        )
+        .unwrap();
     realm.clear_kept_objects().unwrap();
     realm.collect(usize::MAX).unwrap();
     assert_true_in(&mut realm, "weak.deref()!==undefined&&flag===0");

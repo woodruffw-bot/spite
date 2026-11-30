@@ -5,7 +5,26 @@ use spite_runtime::{Realm, Value};
 #[test]
 fn unexecuted_async_generator_syntax_and_dynamic_bodies_compile_without_host_failure() {
     let mut realm = Realm::default();
-    assert_eq!(realm.eval("let f=()=>{async function*g(){yield await 1}};if(false){async function*h(){}}if(false)({async*g(){}});let compiled=Function('async function*g(){yield await 1}');typeof f==='function'&&typeof compiled==='function'&&compiled.toString().includes('async function*g()')"),Ok(Value::Boolean(true)));
+    assert_eq!(
+        realm.eval(
+            r#"
+                let f = () => {
+                    async function* g() {
+                        yield await 1;
+                    }
+                };
+                if (false) {
+                    async function* h() {}
+                }
+                if (false) ({ async *g() {} });
+                let compiled = Function('async function*g(){yield await 1}');
+                typeof f === 'function'
+                    && typeof compiled === 'function'
+                    && compiled.toString().includes('async function*g()');
+            "#,
+        ),
+        Ok(Value::Boolean(true))
+    );
 }
 
 #[test]

@@ -128,7 +128,11 @@ fn generic_consumers_use_asserted_references_and_advance_empty_matches() {
         "#,
     );
     assert_true(
-        r"'q\naa\nz'.replace(/^(?<x>\w)\k<x>$/m,'<$<x>>')==='q\n<a>\nz'&&'q\naa\nz'.search(/^(\w)\1$/m)===2&&'q aa z'.split(/\b(\w)\1\b/).join(',')==='q ,a, z'",
+        r#"
+            'q\naa\nz'.replace(/^(?<x>\w)\k<x>$/m, '<$<x>>') === 'q\n<a>\nz'
+                && 'q\naa\nz'.search(/^(\w)\1$/m) === 2
+                && 'q aa z'.split(/\b(\w)\1\b/).join(',') === 'q ,a, z';
+        "#,
     );
     assert_true(
         r#"

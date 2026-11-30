@@ -383,7 +383,25 @@ fn host_abort_drops_assignment_captures_without_iterator_or_language_cleanup() {
     ] {
         let mut realm = Realm::default();
         realm.eval("let flag=0,closes=0,weak;let source={[Symbol.iterator](){return this},next(){return {done:false}},return(){closes++;return {}}}").unwrap();
-        realm.eval(&format!("async function f(){{let target={{}},key=Symbol();weak=new WeakRef(target);try{{{pattern}}}catch{{flag=1}}finally{{flag=2}}}}let pending=f()")).unwrap();
+        realm
+            .eval(&format!(
+                r#"
+                    async function f() {{
+                        let target = {{}},
+                            key = Symbol();
+                        weak = new WeakRef(target);
+                        try {{
+                            {pattern};
+                        }} catch {{
+                            flag = 1;
+                        }} finally {{
+                            flag = 2;
+                        }}
+                    }}
+                    let pending = f();
+                "#,
+            ))
+            .unwrap();
         assert!(matches!(
             realm.run_next_promise_job(),
             Ok(PromiseJobOutcome::Reported(Error::Unsupported { .. }))

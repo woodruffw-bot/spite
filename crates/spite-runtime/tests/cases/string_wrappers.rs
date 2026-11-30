@@ -123,7 +123,13 @@ fn wrappers_expose_immutable_utf16_indices_length_and_exact_key_order() {
 #[test]
 fn branded_methods_reject_fakes_and_keep_string_data_after_prototype_changes() {
     assert_true(
-        "String.prototype.valueOf()==='' && String.prototype.toString()==='' && 'x'.valueOf()==='x' && 'x'.toString()==='x' && 'x'.toLocaleString()==='x'",
+        r#"
+            String.prototype.valueOf() === ''
+                && String.prototype.toString() === ''
+                && 'x'.valueOf() === 'x'
+                && 'x'.toString() === 'x'
+                && 'x'.toLocaleString() === 'x';
+        "#,
     );
     for method in ["toString", "valueOf"] {
         for value in [
@@ -147,7 +153,11 @@ fn branded_methods_reject_fakes_and_keep_string_data_after_prototype_changes() {
         "#,
     );
     assert_true(
-        "Object.prototype.toString.call(String.prototype)==='[object String]' && Object.prototype.toString.call(Object.create(String.prototype))==='[object Object]'",
+        r#"
+            Object.prototype.toString.call(String.prototype) === '[object String]'
+                && Object.prototype.toString.call(Object.create(String.prototype))
+                    === '[object Object]';
+        "#,
     );
 }
 

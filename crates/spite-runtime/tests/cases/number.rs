@@ -36,7 +36,11 @@ fn constructor_distinguishes_absence_from_undefined_and_preserves_number_bits() 
 #[test]
 fn explicit_bigint_conversion_rounds_once_and_does_not_change_implicit_conversion() {
     assert_true(
-        "Number(9007199254740993n)===9007199254740992 && Number(9007199254740995n)===9007199254740996 && Number(-9007199254740995n)===-9007199254740996",
+        r#"
+            Number(9007199254740993n) === 9007199254740992
+                && Number(9007199254740995n) === 9007199254740996
+                && Number(-9007199254740995n) === -9007199254740996;
+        "#,
     );
     assert_true(
         "Number(2n**1024n)===Infinity && Number(-(2n**1024n))===-Infinity && Number(0n)===0",

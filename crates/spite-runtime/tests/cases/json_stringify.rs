@@ -23,7 +23,12 @@ fn primitives_omissions_and_well_formed_utf16_quoting_are_exact() {
         "#,
     );
     assert_true(
-        "JSON.stringify([undefined,Symbol(),()=>{},NaN,Infinity])==='[null,null,null,null,null]' && JSON.stringify({a:undefined,b:Symbol(),c(){},d:null})==='{\"d\":null}'",
+        r#"
+            JSON.stringify([undefined, Symbol(), () => {}, NaN, Infinity])
+                === '[null,null,null,null,null]'
+                && JSON.stringify({ a: undefined, b: Symbol(), c() {}, d: null })
+                    === '{"d":null}';
+        "#,
     );
 }
 
@@ -301,10 +306,18 @@ fn indentation_clamps_numbers_and_truncates_string_code_units() {
         "#,
     );
     assert_true(
-        r#"JSON.stringify([1],null,Infinity)==='[\n          1\n]' && JSON.stringify([1],null,-Infinity)==='[1]' && JSON.stringify([1],null,NaN)==='[1]'"#,
+        r#"
+            JSON.stringify([1], null, Infinity) === '[\n          1\n]'
+                && JSON.stringify([1], null, -Infinity) === '[1]'
+                && JSON.stringify([1], null, NaN) === '[1]';
+        "#,
     );
     assert_true(
-        r#"JSON.stringify([1],null,'123456789\uD800\uDC00')==='[\n123456789\uD8001\n]' && JSON.stringify([1],null,new String('x'))==='[\nx1\n]'"#,
+        r#"
+            JSON.stringify([1], null, '123456789\uD800\uDC00')
+                === '[\n123456789\uD8001\n]'
+                && JSON.stringify([1], null, new String('x')) === '[\nx1\n]';
+        "#,
     );
     assert_true(
         "let value={valueOf(){throw 7;},toString(){throw 8;}};JSON.stringify([1],null,value)==='[1]'",

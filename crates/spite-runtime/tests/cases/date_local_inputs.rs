@@ -168,9 +168,27 @@ fn both_boundaries_round_trip_calendar_and_string_inputs_across_every_native_off
         );
     }
     let mut r = realm(TimeZone::fixed(3600));
-    assert_eq!(r.eval("Date.parse('+275760-09-13T01:00')===8640000000000000 && new Date(275760,8,13,1).getTime()===8640000000000000 && Number.isNaN(new Date(275760,8,13,1,0,0,1).getTime())"),Ok(Value::Boolean(true)));
+    assert_eq!(
+        r.eval(
+            r#"
+                Date.parse('+275760-09-13T01:00') === 8640000000000000
+                    && new Date(275760, 8, 13, 1).getTime() === 8640000000000000
+                    && Number.isNaN(new Date(275760, 8, 13, 1, 0, 0, 1).getTime());
+            "#,
+        ),
+        Ok(Value::Boolean(true))
+    );
     let mut r = realm(TimeZone::fixed(-3600));
-    assert_eq!(r.eval("Date.parse('-271821-04-19T23:00')===-8640000000000000 && new Date(-271821,3,19,23).getTime()===-8640000000000000 && Number.isNaN(new Date(-271821,3,19,23,0,0,-1).getTime())"),Ok(Value::Boolean(true)));
+    assert_eq!(
+        r.eval(
+            r#"
+                Date.parse('-271821-04-19T23:00') === -8640000000000000
+                    && new Date(-271821, 3, 19, 23).getTime() === -8640000000000000
+                    && Number.isNaN(new Date(-271821, 3, 19, 23, 0, 0, -1).getTime());
+            "#,
+        ),
+        Ok(Value::Boolean(true))
+    );
 }
 
 #[test]

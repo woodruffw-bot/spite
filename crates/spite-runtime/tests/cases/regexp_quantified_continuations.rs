@@ -21,7 +21,11 @@ fn greedy_lazy_continuations_choose_the_earliest_start_before_match_length() {
         "#,
     );
     assert_true(
-        "/[Nn]?evermore/.exec('Nevermore')[0]==='Nevermore'&&/[Nn]?evermore/.exec('evermore')[0]==='evermore'&&/(?:a)+?(?:aa)/.exec('aaaa')[0]==='aaa'",
+        r#"
+            /[Nn]?evermore/.exec('Nevermore')[0] === 'Nevermore'
+                && /[Nn]?evermore/.exec('evermore')[0] === 'evermore'
+                && /(?:a)+?(?:aa)/.exec('aaaa')[0] === 'aaa';
+        "#,
     );
 }
 

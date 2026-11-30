@@ -21,7 +21,12 @@ fn escape_sets_differ_and_octets_use_uppercase_hex_without_normalization() {
             "{name}(' %[]\\\\^`{{}}|')==='%20%25%5B%5D%5C%5E%60%7B%7D%7C'"
         ));
         assert_true(&format!(
-            "{name}('\\0\\x7F\\u0080\\u07FF\\u0800\\uD7FF\\uE000\\uFFFF\\u{{10000}}\\u{{10FFFF}}')==='%00%7F%C2%80%DF%BF%E0%A0%80%ED%9F%BF%EE%80%80%EF%BF%BF%F0%90%80%80%F4%8F%BF%BF'"
+            r#"
+                {name}(
+                    '\0\x7F\u0080\u07FF\u0800\uD7FF\uE000\uFFFF\u{{10000}}\u{{10FFFF}}'
+                )
+                    === '%00%7F%C2%80%DF%BF%E0%A0%80%ED%9F%BF%EE%80%80%EF%BF%BF%F0%90%80%80%F4%8F%BF%BF';
+            "#
         ));
         assert_true(&format!(
             "{name}('é e\\u0301 \\uFEFF')==='%C3%A9%20e%CC%81%20%EF%BB%BF' && {name}('%20')==='%2520'"
