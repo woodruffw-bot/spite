@@ -42439,6 +42439,7 @@ test/staging/sm/class/superPropHomeObject.js	-	-	-
 test/staging/sm/class/superPropIncDecElem.js	-	-	-
 test/staging/sm/class/superPropLazyInnerFunction.js	-	-	-
 test/staging/sm/class/superPropNoOverwriting.js	-	-	-
+test/staging/sm/class/superPropChains.js	-	-	-
 test/staging/sm/class/superPropOrdering.js	-	-	-
 test/staging/sm/class/superPropProtoChanges.js	-	-	-
 test/staging/sm/class/superPropProxies.js	-	-	-

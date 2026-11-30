@@ -193,27 +193,6 @@
       ]
     },
     {
-      "path": "test/staging/sm/class/superPropChains.js",
-      "git_blob": "359d06c83567df0e12dd3322f5f5e6dc971b1e5a",
-      "sha256": "4ae4d22ae5c48c483c266b1a0ac5ee40a854446fdedc17bcc3e8b01b6a06a6a0",
-      "runner": "defaults",
-      "external_supervisor": "240-second external deadline; no memory ceiling",
-      "outcomes": [
-        {
-          "mode": "Script",
-          "category": "limit",
-          "stage": "Runtime",
-          "message": "Limit at 1383..1390: call nesting limit exceeded"
-        },
-        {
-          "mode": "StrictScript",
-          "category": "limit",
-          "stage": "Runtime",
-          "message": "Limit at 1397..1404: call nesting limit exceeded"
-        }
-      ]
-    },
-    {
       "path": "test/staging/sm/extensions/recursion.js",
       "git_blob": "6d3dd737a3e0f87748a762c024ad0efe116dfbe1",
       "sha256": "dfbfee4a73bc7e7162f44e1e2ee9950119fef052152388434b70ebad27a9fe03",

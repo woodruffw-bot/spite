@@ -10652,7 +10652,6 @@ optional-legacy-helpers	test/staging/sm/TypedArray/from_surfaces.js
 optional-legacy-helpers	test/staging/sm/TypedArray/has-property-op.js
 optional-legacy-helpers	test/staging/sm/TypedArray/of.js
 optional-legacy-helpers	test/staging/sm/class/methodsPrototype.js
-native-resource-constraint	test/staging/sm/class/superPropChains.js
 optional-legacy-helpers	test/staging/sm/expressions/destructuring-object-__proto__-1.js
 optional-legacy-helpers	test/staging/sm/expressions/destructuring-object-__proto__-2.js
 optional-annex-b-dependent	test/staging/sm/expressions/nullish-coalescing.js

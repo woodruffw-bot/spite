@@ -39,9 +39,8 @@ documents the host's defaults.
 ## Native resource constraints
 
 [resource-stress.json](resource-stress.json) records unchanged originals that
-reach native limits, including deep constructor chains and intentional infinite
-recursion. Other cases stress allocation through repeated Date operations or
-very large replacement strings.
+reach native limits through intentional infinite recursion, repeated Date
+operations, or very large replacement strings.
 
 Allocation diagnostics can use an external address-space ceiling, recorded
 separately from runtime defaults. That ceiling is a condition of the
