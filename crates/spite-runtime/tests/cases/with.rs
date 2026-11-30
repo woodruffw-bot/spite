@@ -431,9 +431,14 @@ fn vars_hoist_and_blocks_keep_lexical_bindings_separate() {
     assert_true(
         "let x=1,o={x:2},a,b;with(o){let x=3;a=x;{let x=4;b=x;}}a===3 && b===4 && o.x===2 && x===1",
     );
-    assert_true(
-        "let o={x:2},f;with(o){function g(){return x;}f=g;}f()===2 && typeof g==='undefined'",
-    );
+    let global_alias = if cfg!(feature = "annex_b") {
+        "globalThis.g === f"
+    } else {
+        "!('g' in globalThis)"
+    };
+    assert_true(&format!(
+        "let o={{x:2,g:3}},f;with(o){{function g(){{return x;}}f=g;}}f()===2 && o.g===3 && {global_alias}"
+    ));
     assert_true(
         "let o={x:2},f;function outer(){with(o){var x=3;}return x;}outer()===undefined && o.x===3",
     );
