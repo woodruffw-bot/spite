@@ -411,9 +411,7 @@ impl Realm {
                     Self::reflect_object(arguments.next().unwrap_or(Value::Undefined), span)?;
                 self.prevent_extensions(&target, span).map(Value::Boolean)
             }
-            Builtin::ArraySpecies | Builtin::IteratorIdentity | Builtin::AsyncIteratorIdentity => {
-                Ok(this)
-            }
+            Builtin::IteratorIdentity | Builtin::AsyncIteratorIdentity => Ok(this),
             Builtin::AsyncIteratorDisposeFulfilled => Ok(Value::Undefined),
             Builtin::ArrayBuffer => Err(Self::exception(
                 ExceptionKind::TypeError,
@@ -529,15 +527,6 @@ impl Realm {
                 arguments.next().unwrap_or(Value::Undefined),
                 span,
             ),
-            Builtin::ArrayKeys | Builtin::ArrayValues | Builtin::ArrayEntries => {
-                let kind = match builtin {
-                    Builtin::ArrayKeys => crate::object::ArrayIterationKind::Key,
-                    Builtin::ArrayValues => crate::object::ArrayIterationKind::Value,
-                    _ => crate::object::ArrayIterationKind::KeyValue,
-                };
-                self.array_iterator(this, kind, span)
-            }
-            Builtin::ArrayIteratorNext => self.array_iterator_next(this, span),
             Builtin::StringIterator => self.string_iterator(this, span),
             Builtin::StringIteratorNext => self.string_iterator_next(this, span),
             Builtin::RegExpStringIteratorNext => self.regexp_string_iterator_next(this, span),
@@ -704,117 +693,7 @@ impl Realm {
             Builtin::Boolean => Ok(Value::Boolean(
                 self.to_boolean(&arguments.next().unwrap_or(Value::Undefined)),
             )),
-            Builtin::Array => self.array_constructor(None, arguments, span),
-            Builtin::ArrayIsArray => self.array_is_array(arguments.next(), span),
-            Builtin::ArrayOf => self.array_of(this, arguments, span),
-            Builtin::ArrayFromAsync => self.array_from_async(
-                this,
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                span,
-            ),
-            Builtin::ArrayFrom => self.array_from(
-                this,
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                span,
-            ),
-            Builtin::ArrayJoin => {
-                self.array_join(this, arguments.next().unwrap_or(Value::Undefined), span)
-            }
-            Builtin::ArrayToString => self.array_to_string(this, span),
-            Builtin::ArrayToLocaleString => self.array_to_locale_string(this, span),
-            Builtin::ArrayPush => self.array_push(this, arguments, span),
-            Builtin::ArrayPop => self.array_pop(this, span),
-            Builtin::ArrayShift => self.array_shift(this, span),
-            Builtin::ArrayUnshift => self.array_unshift(this, arguments, span),
-            Builtin::ArrayReverse => self.array_reverse(this, span),
-            Builtin::ArrayConcat => self.array_concat(this, arguments, span),
-            Builtin::ArraySplice => self.array_splice(this, arguments, span),
-            Builtin::ArrayFlat => {
-                self.array_flat(this, arguments.next().unwrap_or(Value::Undefined), span)
-            }
-            Builtin::ArrayFlatMap => self.array_flat_map(
-                this,
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                span,
-            ),
-            Builtin::ArraySlice => self.array_slice(
-                this,
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                span,
-            ),
-            Builtin::ArraySort | Builtin::ArrayToSorted => self.array_sort(
-                this,
-                arguments.next().unwrap_or(Value::Undefined),
-                matches!(builtin, Builtin::ArrayToSorted),
-                span,
-            ),
-            Builtin::ArrayToReversed => self.array_to_reversed(this, span),
-            Builtin::ArrayToSpliced => self.array_to_spliced(this, arguments, span),
-            Builtin::ArrayWith => self.array_with(
-                this,
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                span,
-            ),
-            Builtin::ArrayFill => self.array_fill(
-                this,
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                span,
-            ),
-            Builtin::ArrayCopyWithin => self.array_copy_within(
-                this,
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                span,
-            ),
-            Builtin::ArrayIncludes | Builtin::ArrayIndexOf | Builtin::ArrayLastIndexOf => self
-                .array_search(
-                    builtin,
-                    this,
-                    arguments.next().unwrap_or(Value::Undefined),
-                    arguments.next(),
-                    span,
-                ),
-            Builtin::ArrayReduce | Builtin::ArrayReduceRight => self.array_reduce(
-                this,
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next(),
-                matches!(builtin, Builtin::ArrayReduceRight),
-                span,
-            ),
-            Builtin::ArrayFind
-            | Builtin::ArrayFindIndex
-            | Builtin::ArrayFindLast
-            | Builtin::ArrayFindLastIndex => self.array_find(
-                builtin,
-                this,
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                span,
-            ),
-            Builtin::ArrayForEach
-            | Builtin::ArrayEvery
-            | Builtin::ArraySome
-            | Builtin::ArrayMap
-            | Builtin::ArrayFilter => self.array_callback(
-                builtin,
-                this,
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                span,
-            ),
-            Builtin::ArrayAt => {
-                self.array_at(this, arguments.next().unwrap_or(Value::Undefined), span)
-            }
+            Builtin::Array(_) => unreachable!("Array has a family dispatcher"),
             Builtin::String => self.string_constructor(None, arguments.next(), span),
             Builtin::StringRaw => {
                 let template = arguments.next().unwrap_or(Value::Undefined);

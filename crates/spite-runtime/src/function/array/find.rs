@@ -1,13 +1,13 @@
 //! FindViaPredicate in both directions, including holes (23.1.3.9–12).
 
-use super::Builtin;
+use super::ArrayBuiltin;
 use crate::{Error, ExceptionKind, Realm, Value};
 use spite_core::{JsString, Span};
 
 impl Realm {
     pub(crate) fn array_find(
         &mut self,
-        builtin: Builtin,
+        builtin: ArrayBuiltin,
         receiver: Value,
         predicate: Value,
         this_arg: Value,
@@ -29,11 +29,11 @@ impl Realm {
         };
         let descending = matches!(
             builtin,
-            Builtin::ArrayFindLast | Builtin::ArrayFindLastIndex
+            ArrayBuiltin::FindLast | ArrayBuiltin::FindLastIndex
         );
         let return_index = matches!(
             builtin,
-            Builtin::ArrayFindIndex | Builtin::ArrayFindLastIndex
+            ArrayBuiltin::FindIndex | ArrayBuiltin::FindLastIndex
         );
         for offset in 0..length {
             self.tick(span)?;

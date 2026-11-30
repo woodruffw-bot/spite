@@ -4,6 +4,7 @@ use super::ordinary::OrdinaryInvocation;
 use super::realm::RealmTransition;
 use super::{Builtin, Callable, ClassConstructor};
 use crate::environment::{EnvironmentHandle, FunctionContext};
+use crate::function::ArrayBuiltin;
 use crate::object::ProxyState;
 use crate::{Error, ExceptionKind, ObjectHandle, Realm, Value};
 use spite_core::{JsString, Span};
@@ -415,7 +416,9 @@ impl Realm {
                 arguments.into_iter().next().unwrap_or(Value::Undefined),
                 span,
             ),
-            Builtin::Array => self.array_constructor(Some(new_target), arguments.into_iter(), span),
+            Builtin::Array(ArrayBuiltin::Constructor) => {
+                self.array_constructor(Some(new_target), arguments.into_iter(), span)
+            }
             Builtin::ArrayBuffer => {
                 let mut arguments = arguments.into_iter();
                 self.array_buffer_constructor(

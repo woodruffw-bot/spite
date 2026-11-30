@@ -6,6 +6,7 @@ use spite_core::{JsString, Span, WellKnownSymbol};
 
 mod arguments;
 mod array;
+pub(crate) use array::ArrayBuiltin;
 mod array_buffer;
 mod arrow;
 mod async_execution;
@@ -235,12 +236,8 @@ pub(crate) enum Builtin {
     BigIntValueOf,
     BigIntAsIntN,
     BigIntAsUintN,
-    Array,
-    ArrayIsArray,
-    ArrayOf,
-    ArrayFrom,
-    ArrayFromAsync,
-    ArraySpecies,
+    Array(ArrayBuiltin),
+
     ArrayBuffer,
     ArrayBufferIsView,
     ArrayBufferSpecies,
@@ -251,10 +248,7 @@ pub(crate) enum Builtin {
     TypedArrayOf,
     TypedArraySpecies,
     TypedArrayMember(typed_array_intrinsics::Member),
-    ArrayKeys,
-    ArrayValues,
-    ArrayEntries,
-    ArrayIteratorNext,
+
     Iterator,
     IteratorFrom,
     IteratorConcat,
@@ -285,41 +279,7 @@ pub(crate) enum Builtin {
     IteratorTagSet,
     StringIterator,
     StringIteratorNext,
-    ArrayJoin,
-    ArrayAt,
-    ArrayPush,
-    ArrayPop,
-    ArrayShift,
-    ArrayUnshift,
-    ArrayReverse,
-    ArraySort,
-    ArrayToSorted,
-    ArrayToReversed,
-    ArrayToSpliced,
-    ArrayWith,
-    ArrayFill,
-    ArrayCopyWithin,
-    ArrayForEach,
-    ArrayEvery,
-    ArraySome,
-    ArrayMap,
-    ArrayFilter,
-    ArraySlice,
-    ArrayConcat,
-    ArraySplice,
-    ArrayFlat,
-    ArrayFlatMap,
-    ArrayFind,
-    ArrayFindIndex,
-    ArrayFindLast,
-    ArrayFindLastIndex,
-    ArrayIncludes,
-    ArrayIndexOf,
-    ArrayLastIndexOf,
-    ArrayReduce,
-    ArrayReduceRight,
-    ArrayToString,
-    ArrayToLocaleString,
+
     Symbol,
     SymbolFor,
     SymbolKeyFor,
@@ -435,6 +395,7 @@ impl Builtin {
     // [[InitialName]] does not change when the public name property is altered.
     fn initial_name(self) -> &'static str {
         match self {
+            Self::Array(builtin) => builtin.name(),
             Self::DetachArrayBuffer => "detachArrayBuffer",
             Self::EvalScript => "evalScript",
             Self::CreateRealm => "createRealm",
@@ -511,7 +472,6 @@ impl Builtin {
             Self::FunctionBind => "bind",
             Self::FunctionHasInstance => "[Symbol.hasInstance]",
             Self::FunctionToString
-            | Self::ArrayToString
             | Self::ObjectToString
             | Self::BooleanToString
             | Self::BigIntToString
@@ -540,12 +500,9 @@ impl Builtin {
             Self::BigInt => "BigInt",
             Self::BigIntAsIntN => "asIntN",
             Self::BigIntAsUintN => "asUintN",
-            Self::Array => "Array",
-            Self::ArrayIsArray => "isArray",
-            Self::ArrayOf => "of",
-            Self::ArrayFrom | Self::IteratorFrom => "from",
-            Self::ArrayFromAsync => "fromAsync",
-            Self::ArraySpecies => "get [Symbol.species]",
+
+            Self::IteratorFrom => "from",
+
             Self::ArrayBuffer => "ArrayBuffer",
             Self::ArrayBufferIsView => "isView",
             Self::ArrayBufferSpecies => "get [Symbol.species]",
@@ -556,11 +513,8 @@ impl Builtin {
             Self::TypedArrayOf => "of",
             Self::TypedArraySpecies => "get [Symbol.species]",
             Self::TypedArrayMember(member) => member.initial_name(),
-            Self::ArrayKeys => "keys",
-            Self::ArrayValues => "values",
-            Self::ArrayEntries => "entries",
-            Self::ArrayIteratorNext
-            | Self::StringIteratorNext
+
+            Self::StringIteratorNext
             | Self::RegExpStringIteratorNext
             | Self::IteratorWrapperNext
             | Self::IteratorHelperNext => "next",
@@ -581,35 +535,20 @@ impl Builtin {
             Self::IteratorConstructorSet => "set constructor",
             Self::IteratorTagGet => "get [Symbol.toStringTag]",
             Self::IteratorTagSet => "set [Symbol.toStringTag]",
-            Self::ArrayJoin => "join",
-            Self::ArrayPush => "push",
-            Self::ArrayPop => "pop",
-            Self::ArrayShift => "shift",
-            Self::ArrayUnshift => "unshift",
-            Self::ArrayReverse => "reverse",
-            Self::ArraySort => "sort",
-            Self::ArrayToSorted => "toSorted",
-            Self::ArrayToReversed => "toReversed",
-            Self::ArrayToSpliced => "toSpliced",
-            Self::ArrayWith => "with",
-            Self::ArrayFill => "fill",
-            Self::ArrayCopyWithin => "copyWithin",
-            Self::ArrayForEach | Self::IteratorForEach => "forEach",
-            Self::ArrayEvery | Self::IteratorEvery => "every",
-            Self::ArraySome | Self::IteratorSome => "some",
-            Self::ArrayMap | Self::IteratorMap => "map",
-            Self::ArrayFilter | Self::IteratorFilter => "filter",
-            Self::ArraySlice => "slice",
-            Self::ArrayConcat | Self::IteratorConcat => "concat",
-            Self::ArraySplice => "splice",
-            Self::ArrayFlat => "flat",
-            Self::ArrayFlatMap | Self::IteratorFlatMap => "flatMap",
-            Self::ArrayReduce | Self::IteratorReduce => "reduce",
-            Self::ArrayReduceRight => "reduceRight",
-            Self::ArrayFind | Self::IteratorFind => "find",
-            Self::ArrayFindIndex => "findIndex",
-            Self::ArrayFindLast => "findLast",
-            Self::ArrayFindLastIndex => "findLastIndex",
+
+            Self::IteratorForEach => "forEach",
+            Self::IteratorEvery => "every",
+            Self::IteratorSome => "some",
+            Self::IteratorMap => "map",
+            Self::IteratorFilter => "filter",
+
+            Self::IteratorConcat => "concat",
+
+            Self::IteratorFlatMap => "flatMap",
+            Self::IteratorReduce => "reduce",
+
+            Self::IteratorFind => "find",
+
             Self::Symbol => "Symbol",
             Self::SymbolFor => "for",
             Self::SymbolKeyFor => "keyFor",
@@ -619,7 +558,7 @@ impl Builtin {
             Self::StringFromCharCode => "fromCharCode",
             Self::StringFromCodePoint => "fromCodePoint",
             Self::StringRaw => "raw",
-            Self::StringAt | Self::ArrayAt => "at",
+            Self::StringAt => "at",
             Self::StringCharAt => "charAt",
             Self::StringCharCodeAt => "charCodeAt",
             Self::StringCodePointAt => "codePointAt",
@@ -643,9 +582,9 @@ impl Builtin {
             Self::StringRepeat => "repeat",
             Self::StringPadStart => "padStart",
             Self::StringPadEnd => "padEnd",
-            Self::StringIndexOf | Self::ArrayIndexOf => "indexOf",
-            Self::StringLastIndexOf | Self::ArrayLastIndexOf => "lastIndexOf",
-            Self::StringIncludes | Self::ArrayIncludes => "includes",
+            Self::StringIndexOf => "indexOf",
+            Self::StringLastIndexOf => "lastIndexOf",
+            Self::StringIncludes => "includes",
             Self::StringStartsWith => "startsWith",
             Self::StringEndsWith => "endsWith",
             Self::StringSplit => "split",
@@ -690,7 +629,6 @@ impl Builtin {
             Self::NumberToExponential => "toExponential",
             Self::NumberToLocaleString
             | Self::ObjectToLocaleString
-            | Self::ArrayToLocaleString
             | Self::BigIntToLocaleString => "toLocaleString",
             Self::ParseFloat => "parseFloat",
             Self::ParseInt => "parseInt",
@@ -757,6 +695,7 @@ impl Builtin {
 
     fn length(self) -> f64 {
         match self {
+            Self::Array(builtin) => builtin.length(),
             Self::DetachArrayBuffer => 1.0,
             Self::EvalScript => 1.0,
             Self::CreateRealm => 0.0,
@@ -842,33 +781,6 @@ impl Builtin {
             | Self::FunctionBind
             | Self::Boolean
             | Self::BigInt
-            | Self::Array
-            | Self::ArrayIsArray
-            | Self::ArrayFrom
-            | Self::ArrayFromAsync
-            | Self::ArrayJoin
-            | Self::ArrayAt
-            | Self::ArrayPush
-            | Self::ArrayUnshift
-            | Self::ArrayFill
-            | Self::ArrayForEach
-            | Self::ArrayEvery
-            | Self::ArraySome
-            | Self::ArrayMap
-            | Self::ArrayFilter
-            | Self::ArrayConcat
-            | Self::ArrayFlatMap
-            | Self::ArrayFind
-            | Self::ArrayFindIndex
-            | Self::ArrayFindLast
-            | Self::ArrayFindLastIndex
-            | Self::ArrayIncludes
-            | Self::ArrayIndexOf
-            | Self::ArrayLastIndexOf
-            | Self::ArrayReduce
-            | Self::ArrayReduceRight
-            | Self::ArraySort
-            | Self::ArrayToSorted
             | Self::SymbolFor
             | Self::SymbolKeyFor
             | Self::SymbolToPrimitive
@@ -975,11 +887,6 @@ impl Builtin {
             | Self::MathMin
             | Self::MathPow
             | Self::MathAtan2
-            | Self::ArraySlice
-            | Self::ArraySplice
-            | Self::ArrayCopyWithin
-            | Self::ArrayWith
-            | Self::ArrayToSpliced
             | Self::StringSlice
             | Self::StringSubstring
             | Self::StringSplit

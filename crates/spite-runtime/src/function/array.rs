@@ -1,6 +1,8 @@
 //! Array construction, identification, and length conversion (23.1, 10.4.2.4).
 
 mod access;
+mod builtin;
+pub(crate) use builtin::ArrayBuiltin;
 mod callback;
 mod concat;
 mod copy;
@@ -133,16 +135,33 @@ impl Realm {
         function_prototype: &ObjectHandle,
         span: Span,
     ) -> Result<ArrayIntrinsics, Error> {
-        let constructor = self.new_builtin(function_prototype, Builtin::Array, span)?;
+        let constructor = self.new_builtin(
+            function_prototype,
+            Builtin::Array(ArrayBuiltin::Constructor),
+            span,
+        )?;
         // 23.1.3: Array.prototype is itself an Array exotic object.
         let prototype = self.object_work(span, |objects, budget| {
             objects.create_array(Some(object_prototype), 0, budget)
         })?;
-        let is_array = self.new_builtin(function_prototype, Builtin::ArrayIsArray, span)?;
-        let of = self.new_builtin(function_prototype, Builtin::ArrayOf, span)?;
-        let from = self.new_builtin(function_prototype, Builtin::ArrayFrom, span)?;
-        let from_async = self.new_builtin(function_prototype, Builtin::ArrayFromAsync, span)?;
-        let values = self.new_builtin(function_prototype, Builtin::ArrayValues, span)?;
+        let is_array = self.new_builtin(
+            function_prototype,
+            Builtin::Array(ArrayBuiltin::IsArray),
+            span,
+        )?;
+        let of = self.new_builtin(function_prototype, Builtin::Array(ArrayBuiltin::Of), span)?;
+        let from =
+            self.new_builtin(function_prototype, Builtin::Array(ArrayBuiltin::From), span)?;
+        let from_async = self.new_builtin(
+            function_prototype,
+            Builtin::Array(ArrayBuiltin::FromAsync),
+            span,
+        )?;
+        let values = self.new_builtin(
+            function_prototype,
+            Builtin::Array(ArrayBuiltin::Values),
+            span,
+        )?;
         self.define_builtin_property(
             &prototype,
             "values",
@@ -195,51 +214,51 @@ impl Realm {
         let mut methods = Vec::new();
         let mut to_string = None;
         for builtin in [
-            Builtin::ArrayJoin,
-            Builtin::ArrayToString,
-            Builtin::ArrayToLocaleString,
-            Builtin::ArrayAt,
-            Builtin::ArrayPush,
-            Builtin::ArrayPop,
-            Builtin::ArrayShift,
-            Builtin::ArrayUnshift,
-            Builtin::ArrayReverse,
-            Builtin::ArraySort,
-            Builtin::ArrayToSorted,
-            Builtin::ArrayToReversed,
-            Builtin::ArrayToSpliced,
-            Builtin::ArrayWith,
-            Builtin::ArrayFill,
-            Builtin::ArrayCopyWithin,
-            Builtin::ArrayForEach,
-            Builtin::ArrayEvery,
-            Builtin::ArraySome,
-            Builtin::ArrayMap,
-            Builtin::ArrayFilter,
-            Builtin::ArraySlice,
-            Builtin::ArrayConcat,
-            Builtin::ArraySplice,
-            Builtin::ArrayFlat,
-            Builtin::ArrayFlatMap,
-            Builtin::ArrayFind,
-            Builtin::ArrayFindIndex,
-            Builtin::ArrayFindLast,
-            Builtin::ArrayFindLastIndex,
-            Builtin::ArrayIncludes,
-            Builtin::ArrayIndexOf,
-            Builtin::ArrayLastIndexOf,
-            Builtin::ArrayReduce,
-            Builtin::ArrayReduceRight,
-            Builtin::ArrayKeys,
-            Builtin::ArrayEntries,
+            ArrayBuiltin::Join,
+            ArrayBuiltin::ToString,
+            ArrayBuiltin::ToLocaleString,
+            ArrayBuiltin::At,
+            ArrayBuiltin::Push,
+            ArrayBuiltin::Pop,
+            ArrayBuiltin::Shift,
+            ArrayBuiltin::Unshift,
+            ArrayBuiltin::Reverse,
+            ArrayBuiltin::Sort,
+            ArrayBuiltin::ToSorted,
+            ArrayBuiltin::ToReversed,
+            ArrayBuiltin::ToSpliced,
+            ArrayBuiltin::With,
+            ArrayBuiltin::Fill,
+            ArrayBuiltin::CopyWithin,
+            ArrayBuiltin::ForEach,
+            ArrayBuiltin::Every,
+            ArrayBuiltin::Some,
+            ArrayBuiltin::Map,
+            ArrayBuiltin::Filter,
+            ArrayBuiltin::Slice,
+            ArrayBuiltin::Concat,
+            ArrayBuiltin::Splice,
+            ArrayBuiltin::Flat,
+            ArrayBuiltin::FlatMap,
+            ArrayBuiltin::Find,
+            ArrayBuiltin::FindIndex,
+            ArrayBuiltin::FindLast,
+            ArrayBuiltin::FindLastIndex,
+            ArrayBuiltin::Includes,
+            ArrayBuiltin::IndexOf,
+            ArrayBuiltin::LastIndexOf,
+            ArrayBuiltin::Reduce,
+            ArrayBuiltin::ReduceRight,
+            ArrayBuiltin::Keys,
+            ArrayBuiltin::Entries,
         ] {
-            let method = self.new_builtin(function_prototype, builtin, span)?;
-            if matches!(builtin, Builtin::ArrayToString) {
+            let method = self.new_builtin(function_prototype, Builtin::Array(builtin), span)?;
+            if matches!(builtin, ArrayBuiltin::ToString) {
                 to_string = Some(method.clone());
             }
             self.define_builtin_property(
                 &prototype,
-                builtin.initial_name(),
+                builtin.name(),
                 Value::Object(method.clone()),
                 true,
                 span,

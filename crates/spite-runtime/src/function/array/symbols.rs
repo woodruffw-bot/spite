@@ -1,8 +1,8 @@
 //! Array species and unscopables properties (23.1.2.6, 23.1.3.41).
 
 use super::{
-    Builtin, DataDescriptor, DescriptorKind, Error, ObjectHandle, PropertyDescriptor, Realm, Span,
-    Value,
+    ArrayBuiltin, Builtin, DataDescriptor, DescriptorKind, Error, ObjectHandle, PropertyDescriptor,
+    Realm, Span, Value,
 };
 use spite_core::WellKnownSymbol;
 
@@ -15,7 +15,11 @@ impl Realm {
         function_prototype: &ObjectHandle,
         span: Span,
     ) -> Result<(ObjectHandle, ObjectHandle), Error> {
-        let species = self.new_builtin(function_prototype, Builtin::ArraySpecies, span)?;
+        let species = self.new_builtin(
+            function_prototype,
+            Builtin::Array(ArrayBuiltin::Species),
+            span,
+        )?;
         let unscopables = self.object_work(span, |objects, budget| {
             let table = objects.create(None)?;
             for name in [

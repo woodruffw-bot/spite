@@ -357,6 +357,7 @@ impl Realm {
                 let values = self.argument_list_from_array_like(list, span)?;
                 return Ok(self.forward_call(target, receiver, values, span));
             }
+            Builtin::Array(builtin) => self.call_array_builtin(builtin, this, arguments, span),
             builtin => self.call_builtin(builtin, this, arguments, span),
         }?;
         self.check_string(&result, span)?;

@@ -1,6 +1,7 @@
 //! Iterator constructor/prototype graph and IteratorResult creation (27.1, 7.4.16).
 
 use super::Builtin;
+use crate::function::ArrayBuiltin;
 use crate::object::{DataDescriptor, DescriptorKind, PropertyDescriptor};
 use crate::{Error, ObjectHandle, Realm, Value};
 use spite_core::{JsString, Span, WellKnownSymbol};
@@ -192,7 +193,11 @@ impl Realm {
             self.new_builtin(function_prototype, Builtin::IteratorConstructorSet, span)?;
         let tag_get = self.new_builtin(function_prototype, Builtin::IteratorTagGet, span)?;
         let tag_set = self.new_builtin(function_prototype, Builtin::IteratorTagSet, span)?;
-        let array_next = self.new_builtin(function_prototype, Builtin::ArrayIteratorNext, span)?;
+        let array_next = self.new_builtin(
+            function_prototype,
+            Builtin::Array(ArrayBuiltin::IteratorNext),
+            span,
+        )?;
         let string_next =
             self.new_builtin(function_prototype, Builtin::StringIteratorNext, span)?;
         self.define_builtin_property(

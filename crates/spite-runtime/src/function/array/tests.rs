@@ -1,4 +1,4 @@
-use super::{Builtin, Error, ExceptionKind, JsString, Realm, Span, Value};
+use super::{ArrayBuiltin, Error, ExceptionKind, JsString, Realm, Span, Value};
 // Exercise the public constructor and real Script operations on its result.
 fn realm_with_array(length: u32) -> Realm {
     let mut realm = Realm::default();
@@ -425,7 +425,7 @@ fn callback_iteration_work_and_this_arg_copying_are_bounded() {
     realm.agent.remaining_steps = Some(500);
     assert!(matches!(
         realm.array_callback(
-            Builtin::ArrayForEach,
+            ArrayBuiltin::ForEach,
             receiver,
             callback,
             this_arg,
@@ -498,7 +498,7 @@ fn find_bounds_hole_traversal_and_copying_of_retained_values() {
     realm.agent.remaining_steps = Some(1500);
     assert!(matches!(
         realm.array_find(
-            Builtin::ArrayFind,
+            ArrayBuiltin::Find,
             receiver,
             predicate,
             Value::Undefined,
@@ -558,7 +558,7 @@ fn array_search_bounds_hole_traversal_and_each_element_comparison() {
     realm.agent.remaining_steps = Some(2500);
     assert!(matches!(
         realm.array_search(
-            Builtin::ArrayIncludes,
+            ArrayBuiltin::Includes,
             receiver,
             search,
             None,
