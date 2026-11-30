@@ -5,7 +5,22 @@ fn string_iterators_preserve_exact_code_point_boundaries() {
     let mut realm = realm_with_symbols();
     check(
         &mut realm,
-        "let S=s.constructor,key=S.iterator,i='A\\uD83D\\uDE00\\uD800x\\uDC00\\uD800\\uD800\\uDC00\\u0000e\\u0301'[key]();i.next().value==='A' && i.next().value==='\\uD83D\\uDE00' && i.next().value==='\\uD800' && i.next().value==='x' && i.next().value==='\\uDC00' && i.next().value==='\\uD800' && i.next().value==='\\uD800\\uDC00' && i.next().value==='\\u0000' && i.next().value==='e' && i.next().value==='\\u0301' && i.next().done",
+        r#"
+            let S = s.constructor,
+                key = S.iterator,
+                i = 'A\uD83D\uDE00\uD800x\uDC00\uD800\uD800\uDC00\u0000e\u0301'[key]();
+            i.next().value === 'A'
+                && i.next().value === '\uD83D\uDE00'
+                && i.next().value === '\uD800'
+                && i.next().value === 'x'
+                && i.next().value === '\uDC00'
+                && i.next().value === '\uD800'
+                && i.next().value === '\uD800\uDC00'
+                && i.next().value === '\u0000'
+                && i.next().value === 'e'
+                && i.next().value === '\u0301'
+                && i.next().done;
+        "#,
     );
     check(
         &mut realm,
@@ -13,7 +28,21 @@ fn string_iterators_preserve_exact_code_point_boundaries() {
     );
     check(
         &mut realm,
-        "i='a'[key]();let a=i.next(),b=i.next(),c=i.next();a.value==='a' && !a.done && b.done && b.value===undefined && c.done && c.value===undefined && a!==b && b!==c && i!==('a'[key]())",
+        r#"
+            i = 'a'[key]();
+            let a = i.next(),
+                b = i.next(),
+                c = i.next();
+            a.value === 'a'
+                && !a.done
+                && b.done
+                && b.value === undefined
+                && c.done
+                && c.value === undefined
+                && a !== b
+                && b !== c
+                && i !== 'a'[key]();
+        "#,
     );
 }
 
@@ -22,15 +51,68 @@ fn string_iteration_converts_once_at_creation_and_ignores_arguments() {
     let mut realm = realm_with_symbols();
     check(
         &mut realm,
-        "let key=s.constructor.iterator,make=''[key],calls=0,log='',o={[convert]:(hint)=>{calls++;log+=hint;return 'xy';}},i=make.call(o,{toString:()=>{throw 7;}});o[convert]=()=>{throw 8;};calls===1 && log==='string' && i.next({valueOf:()=>{throw 9;}}).value==='x' && i.next().value==='y' && i.next().done && calls===1",
+        r#"
+            let key = s.constructor.iterator,
+                make = ''[key],
+                calls = 0,
+                log = '',
+                o = {
+                    [convert]: hint => {
+                        calls++;
+                        log += hint;
+                        return 'xy';
+                    }
+                },
+                i = make.call(o, {
+                    toString: () => {
+                        throw 7;
+                    }
+                });
+            o[convert] = () => {
+                throw 8;
+            };
+            calls === 1
+                && log === 'string'
+                && i.next({
+                    valueOf: () => {
+                        throw 9;
+                    }
+                }).value === 'x'
+                && i.next().value === 'y'
+                && i.next().done
+                && calls === 1;
+        "#,
     );
     check(
         &mut realm,
-        "let a=make.call(12),b=make.call(true),c=make.call(34n);a.next().value==='1' && a.next().value==='2' && b.next().value==='t' && c.next().value==='3' && c.next().value==='4' && make.call(new String('z')).next().value==='z'",
+        r#"
+            let a = make.call(12),
+                b = make.call(true),
+                c = make.call(34n);
+            a.next().value === '1'
+                && a.next().value === '2'
+                && b.next().value === 't'
+                && c.next().value === '3'
+                && c.next().value === '4'
+                && make.call(new String('z')).next().value === 'z';
+        "#,
     );
     check(
         &mut realm,
-        "let order='',j=make.call({toString:()=>{order+='s';return {};},valueOf:()=>{order+='v';return 'q';}});order==='sv' && j.next().value==='q'",
+        r#"
+            let order = '',
+                j = make.call({
+                    toString: () => {
+                        order += 's';
+                        return {};
+                    },
+                    valueOf: () => {
+                        order += 'v';
+                        return 'q';
+                    }
+                });
+            order === 'sv' && j.next().value === 'q';
+        "#,
     );
 }
 
@@ -67,19 +149,58 @@ fn string_iterator_prototypes_and_descriptors_are_standard() {
     let mut realm = realm_with_symbols();
     check(
         &mut realm,
-        "let S=s.constructor,key=S.iterator,make=String.prototype[key],i='x'[key](),p=Object.getPrototypeOf(i),base=Object.getPrototypeOf(p),d=Object.getOwnPropertyDescriptor(String.prototype,key);make.name==='[Symbol.iterator]' && make.length===0 && d.value===make && d.writable && !d.enumerable && d.configurable && base===Object.getPrototypeOf(Object.getPrototypeOf([].values())) && i[key]()===i",
+        r#"
+            let S = s.constructor,
+                key = S.iterator,
+                make = String.prototype[key],
+                i = 'x'[key](),
+                p = Object.getPrototypeOf(i),
+                base = Object.getPrototypeOf(p),
+                d = Object.getOwnPropertyDescriptor(String.prototype, key);
+            make.name === '[Symbol.iterator]'
+                && make.length === 0
+                && d.value === make
+                && d.writable
+                && !d.enumerable
+                && d.configurable
+                && base === Object.getPrototypeOf(Object.getPrototypeOf([].values()))
+                && i[key]() === i;
+        "#,
     );
     check(
         &mut realm,
-        "d=Object.getOwnPropertyDescriptor(p,'next');d.value===i.next && d.value.name==='next' && d.value.length===0 && d.writable && !d.enumerable && d.configurable",
+        r#"
+            d = Object.getOwnPropertyDescriptor(p, 'next');
+            d.value === i.next
+                && d.value.name === 'next'
+                && d.value.length === 0
+                && d.writable
+                && !d.enumerable
+                && d.configurable;
+        "#,
     );
     check(
         &mut realm,
-        "d=Object.getOwnPropertyDescriptor(p,S.toStringTag);d.value==='String Iterator' && !d.writable && !d.enumerable && d.configurable && Object.prototype.toString.call(i)==='[object String Iterator]'",
+        r#"
+            d = Object.getOwnPropertyDescriptor(p, S.toStringTag);
+            d.value === 'String Iterator'
+                && !d.writable
+                && !d.enumerable
+                && d.configurable
+                && Object.prototype.toString.call(i) === '[object String Iterator]';
+        "#,
     );
     check(
         &mut realm,
-        "let r=i.next();d=Object.getOwnPropertyDescriptor(r,'value');d.value==='x' && d.writable && d.enumerable && d.configurable && Object.getPrototypeOf(r)===Object.prototype",
+        r#"
+            let r = i.next();
+            d = Object.getOwnPropertyDescriptor(r, 'value');
+            d.value === 'x'
+                && d.writable
+                && d.enumerable
+                && d.configurable
+                && Object.getPrototypeOf(r) === Object.prototype;
+        "#,
     );
     check(
         &mut realm,

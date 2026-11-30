@@ -252,7 +252,21 @@ fn unicode_sets_bmp_character_script_execution() {
         let result = Realm::default().eval(source).unwrap();
         assert!(matches!(result, Value::Object(_)));
         let script = format!(
-            "JSON.stringify((()=>{{let a={source};return typeof a==='boolean'?a:{{matches:[...a],index:a.index,input:a.input,groups:a.groups}}}})())"
+            r#"
+                JSON.stringify(
+                    (() => {{
+                        let a = {source};
+                        return typeof a === 'boolean'
+                            ? a
+                            : {{
+                                  matches: [...a],
+                                  index: a.index,
+                                  input: a.input,
+                                  groups: a.groups
+                              }};
+                    }})()
+                );
+            "#
         );
         let Value::String(result) = Realm::default().eval(&script).unwrap() else {
             panic!("expected JSON")

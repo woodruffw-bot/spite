@@ -46,7 +46,33 @@ fn native_literal_results_and_lastindex_snapshot() {
         let source = JsString::from(source);
         let input = JsString::from(input);
         let script = format!(
-            "let r=new RegExp({source:?},'{flags}');r.lastIndex={initial};let m=r.exec({input:?});JSON.stringify({{match:m===null?null:{{text:m[0],length:m.length,index:m.index,input:m.input,groups:m.groups===undefined,hasGroups:Object.hasOwn(m,'groups'),indices:m.indices===undefined?null:{{pair:m.indices[0],groups:m.indices.groups===undefined}}}},lastIndex:r.lastIndex,negativeZero:Object.is(r.lastIndex,-0)}})"
+            r#"
+                let r = new RegExp({source:?}, '{flags}');
+                r.lastIndex = {initial};
+                let m = r.exec({input:?});
+                JSON.stringify({{
+                    match:
+                        m === null
+                            ? null
+                            : {{
+                                  text: m[0],
+                                  length: m.length,
+                                  index: m.index,
+                                  input: m.input,
+                                  groups: m.groups === undefined,
+                                  hasGroups: Object.hasOwn(m, 'groups'),
+                                  indices:
+                                      m.indices === undefined
+                                          ? null
+                                          : {{
+                                                pair: m.indices[0],
+                                                groups: m.indices.groups === undefined
+                                            }}
+                              }},
+                    lastIndex: r.lastIndex,
+                    negativeZero: Object.is(r.lastIndex, -0)
+                }});
+            "#
         );
         let mut realm = Realm::default();
         let Value::String(result) = realm.eval(&script).unwrap() else {

@@ -56,7 +56,14 @@ fn published_scope_probes_and_unicode_witnesses_match_the_configured_host() {
 fn non_async_helpers_can_check_completion_absence_without_enabling_missing_calls() {
     assert_eq!(
         run_with_includes(
-            "assert.sameValue(Object.hasOwn(globalThis,'$DONE'),false);assert.sameValue(Object.getOwnPropertyDescriptor(globalThis,'$DONE'),undefined);assert.throws(Test262Error,()=>asyncTest(()=>Promise.resolve()));",
+            r#"
+                assert.sameValue(Object.hasOwn(globalThis, '$DONE'), false);
+                assert.sameValue(
+                    Object.getOwnPropertyDescriptor(globalThis, '$DONE'),
+                    undefined
+                );
+                assert.throws(Test262Error, () => asyncTest(() => Promise.resolve()));
+            "#,
             "asyncHelpers.js"
         ),
         [Outcome::Passed, Outcome::Passed]
@@ -85,14 +92,66 @@ fn non_async_helpers_can_check_completion_absence_without_enabling_missing_calls
 fn original_property_helper_verifies_descriptors_restoration_and_callable_metadata() {
     assert_eq!(
         run_with_includes(
-            "let o={x:1};verifyProperty(o,'x',{value:1,writable:true,enumerable:true,configurable:true},{restore:true});assert.sameValue(o.x,1);let s=Symbol('s');Object.defineProperty(o,s,{value:2,writable:false,enumerable:true,configurable:false});verifyProperty(o,s,{value:2,writable:false,enumerable:true,configurable:false});verifyProperty(o,'missing',undefined);verifyCallableProperty(Reflect,'get','get',2,undefined,{restore:true});let a={get item(){return 7;},set item(v){}};verifyAccessorProperty(a,'item',{get:{},set:{},enumerable:true,configurable:true},{restore:true});assert.sameValue(a.item,7);verifyNotWritable(Math,'PI');",
+            r#"
+                let o = { x: 1 };
+                verifyProperty(
+                    o,
+                    'x',
+                    { value: 1, writable: true, enumerable: true, configurable: true },
+                    { restore: true }
+                );
+                assert.sameValue(o.x, 1);
+                let s = Symbol('s');
+                Object.defineProperty(o, s, {
+                    value: 2,
+                    writable: false,
+                    enumerable: true,
+                    configurable: false
+                });
+                verifyProperty(o, s, {
+                    value: 2,
+                    writable: false,
+                    enumerable: true,
+                    configurable: false
+                });
+                verifyProperty(o, 'missing', undefined);
+                verifyCallableProperty(Reflect, 'get', 'get', 2, undefined, {
+                    restore: true
+                });
+                let a = {
+                    get item() {
+                        return 7;
+                    },
+                    set item(v) {}
+                };
+                verifyAccessorProperty(
+                    a,
+                    'item',
+                    { get: {}, set: {}, enumerable: true, configurable: true },
+                    { restore: true }
+                );
+                assert.sameValue(a.item, 7);
+                verifyNotWritable(Math, 'PI');
+            "#,
             "propertyHelper.js"
         ),
         [Outcome::Passed, Outcome::Passed]
     );
     assert_eq!(
         run_with_includes(
-            "let o={x:1};Object.getOwnPropertyDescriptor=undefined;Object.getOwnPropertyNames=undefined;Array.prototype.join=undefined;verifyProperty(o,'x',{value:1,writable:true,enumerable:true,configurable:true},{restore:true});assert.sameValue(o.x,1);",
+            r#"
+                let o = { x: 1 };
+                Object.getOwnPropertyDescriptor = undefined;
+                Object.getOwnPropertyNames = undefined;
+                Array.prototype.join = undefined;
+                verifyProperty(
+                    o,
+                    'x',
+                    { value: 1, writable: true, enumerable: true, configurable: true },
+                    { restore: true }
+                );
+                assert.sameValue(o.x, 1);
+            "#,
             "propertyHelper.js"
         ),
         [Outcome::Passed, Outcome::Passed]
@@ -155,7 +214,18 @@ fn original_property_helper_rejects_wrong_descriptors_and_preserves_host_gaps() 
 fn original_byte_conversion_tables_cover_both_float_formats_and_failure_paths() {
     assert_eq!(
         run_with_includes(
-            "let values=byteConversionValues.values;assert.sameValue(values.length,56);for(let kind of ['Float16','Float32']){let expected=byteConversionValues.expected[kind],convert=kind==='Float16'?Math.f16round:Math.fround;assert.sameValue(expected.length,values.length);values.forEach((value,i)=>assert.sameValue(convert(value),expected[i]));}",
+            r#"
+                let values = byteConversionValues.values;
+                assert.sameValue(values.length, 56);
+                for (let kind of ['Float16', 'Float32']) {
+                    let expected = byteConversionValues.expected[kind],
+                        convert = kind === 'Float16' ? Math.f16round : Math.fround;
+                    assert.sameValue(expected.length, values.length);
+                    values.forEach((value, i) =>
+                        assert.sameValue(convert(value), expected[i])
+                    );
+                }
+            "#,
             "byteConversionValues.js"
         ),
         [Outcome::Passed, Outcome::Passed]
@@ -181,7 +251,26 @@ fn original_byte_conversion_tables_cover_both_float_formats_and_failure_paths() 
 fn original_constructor_helper_checks_constructibility_without_masking_host_gaps() {
     assert_eq!(
         run_with_includes(
-            "function F(){}assert.sameValue(isConstructor(F),true);assert.sameValue(isConstructor(F.bind(null)),true);assert.sameValue(isConstructor(Array),true);assert.sameValue(isConstructor(()=>{}),false);assert.sameValue(isConstructor(Reflect.apply),false);assert.sameValue(isConstructor(Reflect.construct),false);assert.throws(Test262Error,()=>isConstructor({}));let N=F.bind(null);Object.defineProperty(N,'prototype',{get(){throw new TypeError();}});assert.sameValue(isConstructor(N),false);",
+            r#"
+                function F() {}
+                assert.sameValue(isConstructor(F), true);
+                assert.sameValue(isConstructor(F.bind(null)), true);
+                assert.sameValue(isConstructor(Array), true);
+                assert.sameValue(
+                    isConstructor(() => {}),
+                    false
+                );
+                assert.sameValue(isConstructor(Reflect.apply), false);
+                assert.sameValue(isConstructor(Reflect.construct), false);
+                assert.throws(Test262Error, () => isConstructor({}));
+                let N = F.bind(null);
+                Object.defineProperty(N, 'prototype', {
+                    get() {
+                        throw new TypeError();
+                    }
+                });
+                assert.sameValue(isConstructor(N), false);
+            "#,
             "isConstructor.js"
         ),
         [Outcome::Passed, Outcome::Passed]
@@ -205,17 +294,38 @@ fn original_constructor_helper_checks_constructibility_without_masking_host_gaps
 
 #[test]
 fn original_assertions_compare_values_and_catch_test262_error_objects() {
-    let outcomes = run(
-        "assert(true);assert.sameValue(NaN,NaN);assert.notSameValue(0,-0);let o={};assert.sameValue(o,o);assert.notSameValue(o,{});assert.throws(Test262Error,()=>Test262Error.thrower('sentinel'));let caught=false;try{assert(false,'sentinel');}catch(e){caught=true;assert.sameValue(e.constructor,Test262Error);assert.sameValue(e.message,'sentinel');assert.sameValue(e.toString(),'Test262Error: sentinel');}assert(caught);",
-    );
+    let outcomes = run(r#"
+            assert(true);
+            assert.sameValue(NaN, NaN);
+            assert.notSameValue(0, -0);
+            let o = {};
+            assert.sameValue(o, o);
+            assert.notSameValue(o, {});
+            assert.throws(Test262Error, () => Test262Error.thrower('sentinel'));
+            let caught = false;
+            try {
+                assert(false, 'sentinel');
+            } catch (e) {
+                caught = true;
+                assert.sameValue(e.constructor, Test262Error);
+                assert.sameValue(e.message, 'sentinel');
+                assert.sameValue(e.toString(), 'Test262Error: sentinel');
+            }
+            assert(caught);
+        "#);
     assert_eq!(outcomes, [Outcome::Passed, Outcome::Passed]);
 }
 
 #[test]
 fn original_throws_assertions_check_native_error_constructors() {
-    let outcomes = run(
-        "assert.throws(TypeError,()=>+1n);assert.throws(ReferenceError,()=>missing);assert.throws(RangeError,()=>1n/0n);assert.throws(TypeError,()=>{throw new TypeError('explicit');});",
-    );
+    let outcomes = run(r#"
+            assert.throws(TypeError, () => +1n);
+            assert.throws(ReferenceError, () => missing);
+            assert.throws(RangeError, () => 1n / 0n);
+            assert.throws(TypeError, () => {
+                throw new TypeError('explicit');
+            });
+        "#);
     assert_eq!(outcomes, [Outcome::Passed, Outcome::Passed]);
     let outcomes = run("assert.throws(TypeError,()=>{throw new RangeError('wrong kind');});");
     assert!(
@@ -258,9 +368,13 @@ fn deliberate_assertion_failures_are_runtime_failures_in_both_modes() {
 #[test]
 fn original_array_comparisons_preserve_same_value_semantics() {
     assert_eq!(
-        run(
-            "let o={};assert.compareArray([NaN,-0,1n,o],[NaN,-0,1n,o]);assert.sameValue(compareArray([0],[-0]),false);assert.sameValue(compareArray([1],[2]),false);assert.sameValue(compareArray([],[1]),false);"
-        ),
+        run(r#"
+                let o = {};
+                assert.compareArray([NaN, -0, 1n, o], [NaN, -0, 1n, o]);
+                assert.sameValue(compareArray([0], [-0]), false);
+                assert.sameValue(compareArray([1], [2]), false);
+                assert.sameValue(compareArray([], [1]), false);
+            "#),
         [Outcome::Passed, Outcome::Passed]
     );
     let outcomes = run("assert.compareArray([1],[2],'deliberate mismatch');");
@@ -277,9 +391,20 @@ fn original_array_comparisons_preserve_same_value_semantics() {
         "{outcomes:?}"
     );
     assert_eq!(
-        run(
-            "let caught=false;try{assert.compareArray([1],[2],'deliberate mismatch');}catch(e){caught=true;assert.sameValue(e.constructor,Test262Error);assert.sameValue(e.message,'Actual [1] and expected [2] should have the same contents. deliberate mismatch');}assert(caught);"
-        ),
+        run(r#"
+                let caught = false;
+                try {
+                    assert.compareArray([1], [2], 'deliberate mismatch');
+                } catch (e) {
+                    caught = true;
+                    assert.sameValue(e.constructor, Test262Error);
+                    assert.sameValue(
+                        e.message,
+                        'Actual [1] and expected [2] should have the same contents. deliberate mismatch'
+                    );
+                }
+                assert(caught);
+            "#),
         [Outcome::Passed, Outcome::Passed]
     );
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/test262/upstream/harness");

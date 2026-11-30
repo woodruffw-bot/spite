@@ -537,7 +537,23 @@ fn reflect_metadata_collection_and_large_argument_lists_use_default_limits() {
     );
     for (method, length) in [("apply", 3), ("construct", 2)] {
         assert_true(&format!(
-            "let d=Object.getOwnPropertyDescriptor(Reflect,'{method}'),n=Object.getOwnPropertyDescriptor(d.value,'name'),l=Object.getOwnPropertyDescriptor(d.value,'length');d.writable && !d.enumerable && d.configurable && n.value==='{method}' && !n.writable && !n.enumerable && n.configurable && l.value==={length} && !l.writable && !l.enumerable && l.configurable && !Object.hasOwn(d.value,'prototype')"
+            r#"
+                let d = Object.getOwnPropertyDescriptor(Reflect, '{method}'),
+                    n = Object.getOwnPropertyDescriptor(d.value, 'name'),
+                    l = Object.getOwnPropertyDescriptor(d.value, 'length');
+                d.writable
+                    && !d.enumerable
+                    && d.configurable
+                    && n.value === '{method}'
+                    && !n.writable
+                    && !n.enumerable
+                    && n.configurable
+                    && l.value === {length}
+                    && !l.writable
+                    && !l.enumerable
+                    && l.configurable
+                    && !Object.hasOwn(d.value, 'prototype');
+            "#
         ));
         assert_true(&format!(
             "let caught=false;try{{new Reflect.{method}();}}catch(e){{caught=e instanceof TypeError;}}caught"

@@ -18,15 +18,46 @@ fn property_access_keeps_symbol_identity_and_string_names_separate() {
     );
     check(
         &mut realm,
-        "let a=[1];a[zeroKey]=2;a[lengthKey]={valueOf:()=>{throw 7;}};a.length=0;a[zeroKey]===2 && a.length===0 && typeof a[lengthKey]==='object'",
+        r#"
+            let a = [1];
+            a[zeroKey] = 2;
+            a[lengthKey] = {
+                valueOf: () => {
+                    throw 7;
+                }
+            };
+            a.length = 0;
+            a[zeroKey] === 2 && a.length === 0 && typeof a[lengthKey] === 'object';
+        "#,
     );
     check(
         &mut realm,
-        "let text=Object('a');text[zeroKey]='b';text[lengthKey]=10;text[0]==='a' && text.length===1 && text[zeroKey]==='b' && text[lengthKey]===10",
+        r#"
+            let text = Object('a');
+            text[zeroKey] = 'b';
+            text[lengthKey] = 10;
+            text[0] === 'a'
+                && text.length === 1
+                && text[zeroKey] === 'b'
+                && text[lengthKey] === 10;
+        "#,
     );
     check(
         &mut realm,
-        "function f(x){arguments[zeroKey]=4;arguments[lengthKey]=5;return x===1 && arguments[0]===1 && arguments.length===1 && arguments[zeroKey]===4 && arguments[lengthKey]===5;}f(1)",
+        r#"
+            function f(x) {
+                arguments[zeroKey] = 4;
+                arguments[lengthKey] = 5;
+                return (
+                    x === 1
+                    && arguments[0] === 1
+                    && arguments.length === 1
+                    && arguments[zeroKey] === 4
+                    && arguments[lengthKey] === 5
+                );
+            }
+            f(1);
+        "#,
     );
 }
 
@@ -59,7 +90,22 @@ fn descriptors_and_inherited_accessors_preserve_original_receivers() {
     let mut realm = realm_with_symbols();
     check(
         &mut realm,
-        "let proto={},o=Object.create(proto),seen;Object.defineProperty(proto,s,{get:function(){return this;},set:function(v){seen=this;this.x=v;},configurable:true});o[s]===o && proto[s]===proto",
+        r#"
+            let proto = {},
+                o = Object.create(proto),
+                seen;
+            Object.defineProperty(proto, s, {
+                get: function () {
+                    return this;
+                },
+                set: function (v) {
+                    seen = this;
+                    this.x = v;
+                },
+                configurable: true
+            });
+            o[s] === o && proto[s] === proto;
+        "#,
     );
     check(
         &mut realm,
@@ -67,7 +113,20 @@ fn descriptors_and_inherited_accessors_preserve_original_receivers() {
     );
     check(
         &mut realm,
-        "Object.defineProperty(o,s,{value:3,writable:true,enumerable:true,configurable:true});let d=Object.getOwnPropertyDescriptor(o,s);d.value===3 && d.writable && d.enumerable && d.configurable && o.hasOwnProperty(same)",
+        r#"
+            Object.defineProperty(o, s, {
+                value: 3,
+                writable: true,
+                enumerable: true,
+                configurable: true
+            });
+            let d = Object.getOwnPropertyDescriptor(o, s);
+            d.value === 3
+                && d.writable
+                && d.enumerable
+                && d.configurable
+                && o.hasOwnProperty(same);
+        "#,
     );
     check(
         &mut realm,
@@ -94,15 +153,79 @@ fn enumerable_copy_orders_strings_before_symbols_and_observes_live_descriptors()
     let mut realm = realm_with_symbols();
     check(
         &mut realm,
-        "let log='',source={},target={};Object.defineProperty(source,s,{get:()=>{log+='s';return 4;},enumerable:true});Object.defineProperty(source,'x',{get:()=>{log+='x';return 3;},enumerable:true});Object.defineProperty(source,'2',{get:()=>{log+='2';return 2;},enumerable:true});Object.defineProperty(source,'1',{get:()=>{log+='1';return 1;},enumerable:true});Object.defineProperty(source,other,{get:()=>{throw 8;}});Object.assign(target,source);log==='12xs' && target[s]===4 && !Object.hasOwn(target,other)",
+        r#"
+            let log = '',
+                source = {},
+                target = {};
+            Object.defineProperty(source, s, {
+                get: () => {
+                    log += 's';
+                    return 4;
+                },
+                enumerable: true
+            });
+            Object.defineProperty(source, 'x', {
+                get: () => {
+                    log += 'x';
+                    return 3;
+                },
+                enumerable: true
+            });
+            Object.defineProperty(source, '2', {
+                get: () => {
+                    log += '2';
+                    return 2;
+                },
+                enumerable: true
+            });
+            Object.defineProperty(source, '1', {
+                get: () => {
+                    log += '1';
+                    return 1;
+                },
+                enumerable: true
+            });
+            Object.defineProperty(source, other, {
+                get: () => {
+                    throw 8;
+                }
+            });
+            Object.assign(target, source);
+            log === '12xs' && target[s] === 4 && !Object.hasOwn(target, other);
+        "#,
     );
     check(
         &mut realm,
-        "let changing={x:1,[s]:2,[other]:3};Object.defineProperty(changing,'x',{get:()=>{delete changing[s];changing[empty]=4;return 5;}});let copied=Object.assign({},changing);copied.x===5 && !(s in copied) && copied[other]===3 && !(empty in copied)",
+        r#"
+            let changing = { x: 1, [s]: 2, [other]: 3 };
+            Object.defineProperty(changing, 'x', {
+                get: () => {
+                    delete changing[s];
+                    changing[empty] = 4;
+                    return 5;
+                }
+            });
+            let copied = Object.assign({}, changing);
+            copied.x === 5
+                && !(s in copied)
+                && copied[other] === 3
+                && !(empty in copied);
+        "#,
     );
     check(
         &mut realm,
-        "let setters=Object.create({});let received;Object.defineProperty(Object.getPrototypeOf(setters),s,{set:function(v){received=this;this.x=v;}});Object.assign(setters,{[s]:8});received===setters && setters.x===8 && !Object.hasOwn(setters,s)",
+        r#"
+            let setters = Object.create({});
+            let received;
+            Object.defineProperty(Object.getPrototypeOf(setters), s, {
+                set: function (v) {
+                    received = this;
+                    this.x = v;
+                }
+            });
+            Object.assign(setters, { [s]: 8 });
+            received === setters && setters.x === 8 && !Object.hasOwn(setters, s);
+        "#,
     );
 }
 
@@ -111,7 +234,15 @@ fn descriptor_collections_and_integrity_operations_include_symbols() {
     let mut realm = realm_with_symbols();
     check(
         &mut realm,
-        "let source={[s]:4,[other]:5};Object.defineProperty(source,empty,{value:6});let ds=Object.getOwnPropertyDescriptors(source);ds[s].value===4 && ds[other].enumerable && !ds[empty].enumerable && Object.hasOwn(ds,empty)",
+        r#"
+            let source = { [s]: 4, [other]: 5 };
+            Object.defineProperty(source, empty, { value: 6 });
+            let ds = Object.getOwnPropertyDescriptors(source);
+            ds[s].value === 4
+                && ds[other].enumerable
+                && !ds[empty].enumerable
+                && Object.hasOwn(ds, empty);
+        "#,
     );
     check(
         &mut realm,
@@ -127,7 +258,25 @@ fn descriptor_collections_and_integrity_operations_include_symbols() {
     );
     check(
         &mut realm,
-        "let log='',props={x:{value:1}},out={};Object.defineProperty(props,s,{get:()=>{log+='s';throw 7;},enumerable:true});let caught=false;try{Object.defineProperties(out,props);}catch(e){caught=e===7;}caught && log==='s' && !Object.hasOwn(out,'x')",
+        r#"
+            let log = '',
+                props = { x: { value: 1 } },
+                out = {};
+            Object.defineProperty(props, s, {
+                get: () => {
+                    log += 's';
+                    throw 7;
+                },
+                enumerable: true
+            });
+            let caught = false;
+            try {
+                Object.defineProperties(out, props);
+            } catch (e) {
+                caught = e === 7;
+            }
+            caught && log === 's' && !Object.hasOwn(out, 'x');
+        "#,
     );
 }
 
@@ -136,7 +285,20 @@ fn inferred_names_distinguish_undefined_empty_and_utf16_descriptions() {
     let mut realm = realm_with_symbols();
     check(
         &mut realm,
-        "let o={[s]:function(){},[unnamed]:()=>0,[empty]:()=>0,[raw]:()=>0,[other]:function explicit(){}};o[s].name==='[name]' && o[unnamed].name==='' && o[empty].name==='[]' && o[raw].name==='[\\uD800\\u0000\\uDC00]' && o[other].name==='explicit'",
+        r#"
+            let o = {
+                [s]: function () {},
+                [unnamed]: () => 0,
+                [empty]: () => 0,
+                [raw]: () => 0,
+                [other]: function explicit() {}
+            };
+            o[s].name === '[name]'
+                && o[unnamed].name === ''
+                && o[empty].name === '[]'
+                && o[raw].name === '[\uD800\u0000\uDC00]'
+                && o[other].name === 'explicit';
+        "#,
     );
     check(
         &mut realm,

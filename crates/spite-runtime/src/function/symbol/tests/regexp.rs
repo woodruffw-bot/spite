@@ -139,7 +139,18 @@ fn inherited_match_getters_keep_receiver_and_abrupt_completions() {
     let mut realm = realm_with_symbols();
     check(
         &mut realm,
-        "let seen,p={},search={__proto__:p,toString:()=> 'x'};Object.defineProperty(p,matcher,{get:function(){seen=this;return null;}});'x'.includes(search) && seen===search",
+        r#"
+            let seen,
+                p = {},
+                search = { __proto__: p, toString: () => 'x' };
+            Object.defineProperty(p, matcher, {
+                get: function () {
+                    seen = this;
+                    return null;
+                }
+            });
+            'x'.includes(search) && seen === search;
+        "#,
     );
     assert_eq!(
         realm.eval(
@@ -162,7 +173,19 @@ fn inherited_match_getters_keep_receiver_and_abrupt_completions() {
     );
     check(
         &mut realm,
-        "let matchCalls=0,searchAgain={toString:()=> 'x'};Object.defineProperty(searchAgain,matcher,{get:()=>{matchCalls++;return false;}});'x'.indexOf(searchAgain)===0 && 'x'.lastIndexOf(searchAgain)===0 && matchCalls===0",
+        r#"
+            let matchCalls = 0,
+                searchAgain = { toString: () => 'x' };
+            Object.defineProperty(searchAgain, matcher, {
+                get: () => {
+                    matchCalls++;
+                    return false;
+                }
+            });
+            'x'.indexOf(searchAgain) === 0
+                && 'x'.lastIndexOf(searchAgain) === 0
+                && matchCalls === 0;
+        "#,
     );
 }
 

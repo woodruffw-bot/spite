@@ -1178,7 +1178,19 @@ fn worker_hosts_run_reports_and_retire_busy_agents_across_source_modes() {
         },
     };
     for flags in ["[]", "[raw]", "[module]"] {
-        let body = "$262.agent.start(\"Promise.resolve().then(()=>{$262.agent.report(9);$262.agent.leaving()})\");let message;while((message=$262.agent.getReport())===null)$262.agent.sleep(1);if(message!=='9')throw 7;$262.agent.start(\"$262.agent.report('ready');Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0)\");while((message=$262.agent.getReport())===null)$262.agent.sleep(1);if(message!=='ready')throw 8;";
+        let body = r#"
+                $262.agent.start(
+                    "Promise.resolve().then(()=>{$262.agent.report(9);$262.agent.leaving()})"
+                );
+                let message;
+                while ((message = $262.agent.getReport()) === null) $262.agent.sleep(1);
+                if (message !== '9') throw 7;
+                $262.agent.start(
+                    "$262.agent.report('ready');Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0)"
+                );
+                while ((message = $262.agent.getReport()) === null) $262.agent.sleep(1);
+                if (message !== 'ready') throw 8;
+            "#;
         let cases = runner
             .run(&source(&format!("flags: {flags}"), body), None, |_| {
                 Ok("".into())

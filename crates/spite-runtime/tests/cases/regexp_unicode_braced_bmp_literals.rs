@@ -227,7 +227,21 @@ fn unicode_braced_bmp_script_execution_and_coercion_order() {
             assert_eq!(result, Value::Boolean(true));
         }
         let script = format!(
-            "JSON.stringify((()=>{{let a={source};return typeof a==='boolean'?a:{{matches:[...a],index:a.index,input:a.input,groups:a.groups}}}})())"
+            r#"
+                JSON.stringify(
+                    (() => {{
+                        let a = {source};
+                        return typeof a === 'boolean'
+                            ? a
+                            : {{
+                                  matches: [...a],
+                                  index: a.index,
+                                  input: a.input,
+                                  groups: a.groups
+                              }};
+                    }})()
+                );
+            "#
         );
         let Value::String(result) = Realm::default().eval(&script).unwrap() else {
             panic!("expected JSON")

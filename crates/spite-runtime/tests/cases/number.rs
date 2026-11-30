@@ -277,7 +277,30 @@ fn decimal_formatting_and_radix_validation_follow_specification_order() {
     ] {
         for sign in ["", "-"] {
             assert_true(&format!(
-                "let x={sign}{input},s=String(x),e=x.toExponential(),a=new Uint8Array(1);let other=s==='{sign}{lower}'?'{sign}{upper}':'{sign}{lower}';(s==='{sign}{lower}'||s==='{sign}{upper}')&&(e==='{sign}{lower_exp}'||e==='{sign}{upper_exp}')&&Number(s)===x&&Number(e)===x&&x.toPrecision()===s&&x.toFixed(1)==='{sign}{upper}'&&x.toPrecision(17)==='{sign}{upper}'&&x.toExponential(16)==='{sign}{upper_exp}'&&Reflect.defineProperty(a,s,{{value:7}})===false&&Reflect.defineProperty(a,other,{{value:9}})===true&&a[s]===undefined&&a[other]===9"
+                r#"
+                    let x = {sign}{input},
+                        s = String(x),
+                        e = x.toExponential(),
+                        a = new Uint8Array(1);
+                    let other =
+                        s === '{sign}{lower}'
+                            ? '{sign}{upper}'
+                            : '{sign}{lower}';
+                    (s === '{sign}{lower}'
+                        || s === '{sign}{upper}')
+                        && (e === '{sign}{lower_exp}'
+                            || e === '{sign}{upper_exp}')
+                        && Number(s) === x
+                        && Number(e) === x
+                        && x.toPrecision() === s
+                        && x.toFixed(1) === '{sign}{upper}'
+                        && x.toPrecision(17) === '{sign}{upper}'
+                        && x.toExponential(16) === '{sign}{upper_exp}'
+                        && Reflect.defineProperty(a, s, {{ value: 7 }}) === false
+                        && Reflect.defineProperty(a, other, {{ value: 9 }}) === true
+                        && a[s] === undefined
+                        && a[other] === 9;
+                "#
             ));
         }
     }

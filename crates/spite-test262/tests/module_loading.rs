@@ -30,7 +30,25 @@ fn json_module_cache_shares_values_and_distinguishes_module_types() {
         .run_with_json_module_loader(
             &source(
                 "flags: [module]",
-                "import data,* as ns from'data' with{type:'json'};import * as js from'number';import value,* as json from'number' with{type:'json'};const again=await import('data',{with:{type:'json'}});const againJs=await import('number');const againJson=await import('number',{with:{type:'json'}});if(again!==ns||again.default!==data||data.x!==7||value!==7||js===json||againJs!==js||againJson!==json||Object.keys(js).length!==0)throw 1",
+                r#"
+                    import data, * as ns from 'data' with { type: 'json' };
+                    import * as js from 'number';
+                    import value, * as json from 'number' with { type: 'json' };
+                    const again = await import('data', { with: { type: 'json' } });
+                    const againJs = await import('number');
+                    const againJson = await import('number', { with: { type: 'json' } });
+                    if (
+                        again !== ns
+                        || again.default !== data
+                        || data.x !== 7
+                        || value !== 7
+                        || js === json
+                        || againJs !== js
+                        || againJson !== json
+                        || Object.keys(js).length !== 0
+                    )
+                        throw 1;
+                "#,
             ),
             None,
             "root",
@@ -38,7 +56,12 @@ fn json_module_cache_shares_values_and_distinguishes_module_types() {
             |_, request| {
                 let identifier = request.specifier.to_utf8().unwrap();
                 Ok(ModuleSource {
-                    source: if identifier == "data" { r#"{"x":7}"# } else { "7" }.into(),
+                    source: if identifier == "data" {
+                        r#"{"x":7}"#
+                    } else {
+                        "7"
+                    }
+                    .into(),
                     identifier,
                 })
             },

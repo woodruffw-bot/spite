@@ -10,7 +10,18 @@ fn fresh_symbols_preserve_description_conversion_and_undefined_distinction() {
     );
     check(
         &mut realm,
-        "let a=S(),b=S(undefined),c=S(''),d=S('name');a!==b && a.description===undefined && b.description===undefined && c.description==='' && d.description==='name' && d!==S('name')",
+        r#"
+            let a = S(),
+                b = S(undefined),
+                c = S(''),
+                d = S('name');
+            a !== b
+                && a.description === undefined
+                && b.description === undefined
+                && c.description === ''
+                && d.description === 'name'
+                && d !== S('name');
+        "#,
     );
     check(
         &mut realm,
@@ -37,7 +48,21 @@ fn fresh_symbols_preserve_description_conversion_and_undefined_distinction() {
     );
     check(
         &mut realm,
-        "let converted=false,caught=false;try{new S({toString:()=>{converted=true;return 'x';}});}catch(e){caught=e instanceof TypeError;}caught && !converted",
+        r#"
+            let converted = false,
+                caught = false;
+            try {
+                new S({
+                    toString: () => {
+                        converted = true;
+                        return 'x';
+                    }
+                });
+            } catch (e) {
+                caught = e instanceof TypeError;
+            }
+            caught && !converted;
+        "#,
     );
     assert!(matches!(
         realm.eval("new (S.bind(null))()"),
@@ -53,15 +78,43 @@ fn wrappers_keep_identity_and_brand_independently_of_their_prototype() {
     let mut realm = realm_with_symbols();
     check(
         &mut realm,
-        "let S=s.constructor,box=Object(s);typeof box==='object' && box!==Object(s) && Object(box)===box && Object.getPrototypeOf(box)===S.prototype && box.valueOf()===s && box==s && s==box && box!==s && box instanceof S && !(s instanceof S)",
+        r#"
+            let S = s.constructor,
+                box = Object(s);
+            typeof box === 'object'
+                && box !== Object(s)
+                && Object(box) === box
+                && Object.getPrototypeOf(box) === S.prototype
+                && box.valueOf() === s
+                && box == s
+                && s == box
+                && box !== s
+                && box instanceof S
+                && !(s instanceof S);
+        "#,
     );
     check(
         &mut realm,
-        "box.toString()==='Symbol(name)' && s.toString()==='Symbol(name)' && s.valueOf()===s && s.description==='name' && box.description==='name'",
+        r#"
+            box.toString() === 'Symbol(name)'
+                && s.toString() === 'Symbol(name)'
+                && s.valueOf() === s
+                && s.description === 'name'
+                && box.description === 'name';
+        "#,
     );
     check(
         &mut realm,
-        "box[convert]({toString:()=>{throw 7;}})===s && s[convert]()===s && Object.prototype.toString.call(box)==='[object Symbol]' && Object.prototype.toString.call(s)==='[object Symbol]'",
+        r#"
+            box[convert]({
+                toString: () => {
+                    throw 7;
+                }
+            }) === s
+                && s[convert]() === s
+                && Object.prototype.toString.call(box) === '[object Symbol]'
+                && Object.prototype.toString.call(s) === '[object Symbol]';
+        "#,
     );
     check(
         &mut realm,
@@ -69,7 +122,12 @@ fn wrappers_keep_identity_and_brand_independently_of_their_prototype() {
     );
     check(
         &mut realm,
-        "let valueOf=S.prototype.valueOf,toString=S.prototype.toString;Object.setPrototypeOf(box,null);valueOf.call(box)===s && toString.call(box)==='Symbol(name)'",
+        r#"
+            let valueOf = S.prototype.valueOf,
+                toString = S.prototype.toString;
+            Object.setPrototypeOf(box, null);
+            valueOf.call(box) === s && toString.call(box) === 'Symbol(name)';
+        "#,
     );
     realm.collect(usize::MAX).unwrap();
     check(
@@ -115,11 +173,19 @@ fn symbol_prototype_is_ordinary_and_brand_checks_never_coerce() {
     let mut realm = realm_with_symbols();
     check(
         &mut realm,
-        "let proto=s.constructor.prototype;Object.getPrototypeOf(proto)===Object.prototype && Object.prototype.toString.call(proto)==='[object Symbol]'",
+        r#"
+            let proto = s.constructor.prototype;
+            Object.getPrototypeOf(proto) === Object.prototype
+                && Object.prototype.toString.call(proto) === '[object Symbol]';
+        "#,
     );
     check(
         &mut realm,
-        "delete proto[tag];Object.prototype.toString.call(Object(s))==='[object Object]' && Object.prototype.toString.call(s)==='[object Object]'",
+        r#"
+            delete proto[tag];
+            Object.prototype.toString.call(Object(s)) === '[object Object]'
+                && Object.prototype.toString.call(s) === '[object Object]';
+        "#,
     );
 }
 
@@ -163,15 +229,38 @@ fn symbol_intrinsic_descriptors_and_methods_have_standard_attributes() {
     let mut realm = realm_with_symbols();
     check(
         &mut realm,
-        "let S=s.constructor,p=S.prototype,d=Object.getOwnPropertyDescriptor(S,'prototype');d.value===p && !d.writable && !d.enumerable && !d.configurable",
+        r#"
+            let S = s.constructor,
+                p = S.prototype,
+                d = Object.getOwnPropertyDescriptor(S, 'prototype');
+            d.value === p && !d.writable && !d.enumerable && !d.configurable;
+        "#,
     );
     check(
         &mut realm,
-        "d=Object.getOwnPropertyDescriptor(p,'description');d.set===undefined && d.get.length===0 && d.get.name==='get description' && !d.enumerable && d.configurable && d.get.call(unnamed)===undefined && d.get.call(empty)==='' && d.get.call(raw)==='\\uD800\\u0000\\uDC00'",
+        r#"
+            d = Object.getOwnPropertyDescriptor(p, 'description');
+            d.set === undefined
+                && d.get.length === 0
+                && d.get.name === 'get description'
+                && !d.enumerable
+                && d.configurable
+                && d.get.call(unnamed) === undefined
+                && d.get.call(empty) === ''
+                && d.get.call(raw) === '\uD800\u0000\uDC00';
+        "#,
     );
     check(
         &mut realm,
-        "d=Object.getOwnPropertyDescriptor(p,convert);!d.writable && !d.enumerable && d.configurable && d.value.length===1 && d.value.name==='[Symbol.toPrimitive]' && !Object.hasOwn(d.value,'prototype')",
+        r#"
+            d = Object.getOwnPropertyDescriptor(p, convert);
+            !d.writable
+                && !d.enumerable
+                && d.configurable
+                && d.value.length === 1
+                && d.value.name === '[Symbol.toPrimitive]'
+                && !Object.hasOwn(d.value, 'prototype');
+        "#,
     );
     check(
         &mut realm,
@@ -212,7 +301,24 @@ fn symbol_primitives_keep_strict_getter_receivers_and_sloppy_methods_box() {
     let mut realm = realm_with_symbols();
     check(
         &mut realm,
-        "let p=s.constructor.prototype,seen,assigned;Object.defineProperty(p,'strictGet',{get:function(){'use strict';seen=this;return this;},set:function(v){'use strict';seen=this;assigned=v;}});s.strictGet===s && seen===s",
+        r#"
+            let p = s.constructor.prototype,
+                seen,
+                assigned;
+            Object.defineProperty(p, 'strictGet', {
+                get: function () {
+                    'use strict';
+                    seen = this;
+                    return this;
+                },
+                set: function (v) {
+                    'use strict';
+                    seen = this;
+                    assigned = v;
+                }
+            });
+            s.strictGet === s && seen === s;
+        "#,
     );
     check(&mut realm, "s.strictGet=7;seen===s && assigned===7");
     check(

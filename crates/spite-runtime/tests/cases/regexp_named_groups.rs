@@ -50,7 +50,29 @@ fn named_capture_result_snapshot() {
         let flags = JsString::from(flags);
         let text = JsString::from(text);
         let program = format!(
-            "let r=new RegExp({source:?},{flags:?}),a=r.exec({text:?});JSON.stringify(a===null?null:{{matches:[...a],index:a.index,input:a.input,groups:a.groups,indices:a.indices,indicesGroups:a.indices===undefined?undefined:a.indices.groups,keys:a.groups===undefined?[]:Object.keys(a.groups),nullPrototype:a.groups===undefined?true:Object.getPrototypeOf(a.groups)===null,lastIndex:r.lastIndex}})"
+            r#"
+                let r = new RegExp({source:?}, {flags:?}),
+                    a = r.exec({text:?});
+                JSON.stringify(
+                    a === null
+                        ? null
+                        : {{
+                              matches: [...a],
+                              index: a.index,
+                              input: a.input,
+                              groups: a.groups,
+                              indices: a.indices,
+                              indicesGroups:
+                                  a.indices === undefined ? undefined : a.indices.groups,
+                              keys: a.groups === undefined ? [] : Object.keys(a.groups),
+                              nullPrototype:
+                                  a.groups === undefined
+                                      ? true
+                                      : Object.getPrototypeOf(a.groups) === null,
+                              lastIndex: r.lastIndex
+                          }}
+                );
+            "#
         );
         let value = Realm::default().eval(&program).unwrap();
         let Value::String(value) = value else {

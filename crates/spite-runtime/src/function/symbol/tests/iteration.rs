@@ -5,19 +5,55 @@ fn iterator_aliases_and_prototype_descriptors_are_standard() {
     let mut realm = realm_with_symbols();
     check(
         &mut realm,
-        "let S=s.constructor,key=S.iterator,d=Object.getOwnPropertyDescriptor(Array.prototype,key),i=[1].values(),p=Object.getPrototypeOf(i),base=Object.getPrototypeOf(p);d.value===Array.prototype.values && d.value.name==='values' && d.writable && !d.enumerable && d.configurable && i[key]()===i && Object.getPrototypeOf(base)===Object.prototype",
+        r#"
+            let S = s.constructor,
+                key = S.iterator,
+                d = Object.getOwnPropertyDescriptor(Array.prototype, key),
+                i = [1].values(),
+                p = Object.getPrototypeOf(i),
+                base = Object.getPrototypeOf(p);
+            d.value === Array.prototype.values
+                && d.value.name === 'values'
+                && d.writable
+                && !d.enumerable
+                && d.configurable
+                && i[key]() === i
+                && Object.getPrototypeOf(base) === Object.prototype;
+        "#,
     );
     check(
         &mut realm,
-        "d=Object.getOwnPropertyDescriptor(p,'next');d.value===i.next && d.value.name==='next' && d.value.length===0 && d.writable && !d.enumerable && d.configurable",
+        r#"
+            d = Object.getOwnPropertyDescriptor(p, 'next');
+            d.value === i.next
+                && d.value.name === 'next'
+                && d.value.length === 0
+                && d.writable
+                && !d.enumerable
+                && d.configurable;
+        "#,
     );
     check(
         &mut realm,
-        "d=Object.getOwnPropertyDescriptor(p,S.toStringTag);d.value==='Array Iterator' && !d.writable && !d.enumerable && d.configurable && Object.prototype.toString.call(i)==='[object Array Iterator]'",
+        r#"
+            d = Object.getOwnPropertyDescriptor(p, S.toStringTag);
+            d.value === 'Array Iterator'
+                && !d.writable
+                && !d.enumerable
+                && d.configurable
+                && Object.prototype.toString.call(i) === '[object Array Iterator]';
+        "#,
     );
     check(
         &mut realm,
-        "let identity=base[key];identity.name==='[Symbol.iterator]' && identity.length===0 && identity.call(null)===null && identity.call(s)===s && identity.call(undefined)===undefined",
+        r#"
+            let identity = base[key];
+            identity.name === '[Symbol.iterator]'
+                && identity.length === 0
+                && identity.call(null) === null
+                && identity.call(s) === s
+                && identity.call(undefined) === undefined;
+        "#,
     );
     check(
         &mut realm,
@@ -25,7 +61,11 @@ fn iterator_aliases_and_prototype_descriptors_are_standard() {
     );
     check(
         &mut realm,
-        "Object.getOwnPropertyNames(base).join(',')==='constructor,drop,every,filter,find,flatMap,forEach,map,reduce,some,take,toArray' && Reflect.ownKeys(base).length===15",
+        r#"
+            Object.getOwnPropertyNames(base).join(',')
+                === 'constructor,drop,every,filter,find,flatMap,forEach,map,reduce,some,take,toArray'
+                && Reflect.ownKeys(base).length === 15;
+        "#,
     );
 }
 
@@ -34,11 +74,42 @@ fn mapped_and_unmapped_arguments_use_the_intrinsic_values_callable() {
     let mut realm = realm_with_symbols();
     check(
         &mut realm,
-        "let S=s.constructor,key=S.iterator,values=Array.prototype.values;Array.prototype.values=()=>{throw 7;};function f(x){let i=arguments[key]();x=2;let d=Object.getOwnPropertyDescriptor(arguments,key);return i.next().value===2 && i.next().done && d.value===values && d.writable && !d.enumerable && d.configurable;}f(1)",
+        r#"
+            let S = s.constructor,
+                key = S.iterator,
+                values = Array.prototype.values;
+            Array.prototype.values = () => {
+                throw 7;
+            };
+            function f(x) {
+                let i = arguments[key]();
+                x = 2;
+                let d = Object.getOwnPropertyDescriptor(arguments, key);
+                return (
+                    i.next().value === 2
+                    && i.next().done
+                    && d.value === values
+                    && d.writable
+                    && !d.enumerable
+                    && d.configurable
+                );
+            }
+            f(1);
+        "#,
     );
     check(
         &mut realm,
-        "function strict(x){'use strict';let i=arguments[key]();x=2;return i.next().value===1 && i.next().done && arguments[key]===values;}strict(1)",
+        r#"
+            function strict(x) {
+                'use strict';
+                let i = arguments[key]();
+                x = 2;
+                return (
+                    i.next().value === 1 && i.next().done && arguments[key] === values
+                );
+            }
+            strict(1);
+        "#,
     );
     check(
         &mut realm,

@@ -11,11 +11,31 @@ fn iterator_tag_has_generic_getter_and_standard_accessor_attributes() {
     let mut realm = realm_with_tag_accessors();
     check(
         &mut realm,
-        "!d.enumerable && d.configurable && get.length===0 && get.name==='get [Symbol.toStringTag]' && set.length===1 && set.name==='set [Symbol.toStringTag]' && !Object.hasOwn(get,'prototype') && !Object.hasOwn(set,'prototype')",
+        r#"
+            !d.enumerable
+                && d.configurable
+                && get.length === 0
+                && get.name === 'get [Symbol.toStringTag]'
+                && set.length === 1
+                && set.name === 'set [Symbol.toStringTag]'
+                && !Object.hasOwn(get, 'prototype')
+                && !Object.hasOwn(set, 'prototype');
+        "#,
     );
     check(
         &mut realm,
-        "base[key]==='Iterator' && get.call(undefined)==='Iterator' && get.call(null)==='Iterator' && get.call(s)==='Iterator' && get.call({toString:()=>{throw 7;}})==='Iterator' && Object.prototype.toString.call(base)==='[object Iterator]'",
+        r#"
+            base[key] === 'Iterator'
+                && get.call(undefined) === 'Iterator'
+                && get.call(null) === 'Iterator'
+                && get.call(s) === 'Iterator'
+                && get.call({
+                    toString: () => {
+                        throw 7;
+                    }
+                }) === 'Iterator'
+                && Object.prototype.toString.call(base) === '[object Iterator]';
+        "#,
     );
     for source in ["new get", "new set"] {
         assert!(matches!(
@@ -65,15 +85,46 @@ fn tag_setter_creates_own_data_properties_without_inherited_lookups() {
     let mut realm = realm_with_tag_accessors();
     check(
         &mut realm,
-        "let child=Object.create(base),v={toString:()=>{throw 7;}};child[key]=v;d=Object.getOwnPropertyDescriptor(child,key);d.value===v && d.writable && d.enumerable && d.configurable && base[key]==='Iterator'",
+        r#"
+            let child = Object.create(base),
+                v = {
+                    toString: () => {
+                        throw 7;
+                    }
+                };
+            child[key] = v;
+            d = Object.getOwnPropertyDescriptor(child, key);
+            d.value === v
+                && d.writable
+                && d.enumerable
+                && d.configurable
+                && base[key] === 'Iterator';
+        "#,
     );
     check(
         &mut realm,
-        "let parent={};Object.defineProperty(parent,key,{get:()=>{throw 7;},set:()=>{throw 8;}});let o=Object.create(parent);set.call(o,'x')===undefined && Object.hasOwn(o,key) && o[key]==='x'",
+        r#"
+            let parent = {};
+            Object.defineProperty(parent, key, {
+                get: () => {
+                    throw 7;
+                },
+                set: () => {
+                    throw 8;
+                }
+            });
+            let o = Object.create(parent);
+            set.call(o, 'x') === undefined && Object.hasOwn(o, key) && o[key] === 'x';
+        "#,
     );
     check(
         &mut realm,
-        "let frozen={};Object.defineProperty(frozen,key,{value:7});o=Object.create(frozen);set.call(o,'y')===undefined && o[key]==='y' && frozen[key]===7",
+        r#"
+            let frozen = {};
+            Object.defineProperty(frozen, key, { value: 7 });
+            o = Object.create(frozen);
+            set.call(o, 'y') === undefined && o[key] === 'y' && frozen[key] === 7;
+        "#,
     );
     check(
         &mut realm,
@@ -81,7 +132,12 @@ fn tag_setter_creates_own_data_properties_without_inherited_lookups() {
     );
     check(
         &mut realm,
-        "Object.defineProperty(base,key,{configurable:false});let inheritor=Object.create(base);inheritor[key]='Child';inheritor[key]==='Child' && base[key]==='Iterator'",
+        r#"
+            Object.defineProperty(base, key, { configurable: false });
+            let inheritor = Object.create(base);
+            inheritor[key] = 'Child';
+            inheritor[key] === 'Child' && base[key] === 'Iterator';
+        "#,
     );
     assert!(matches!(
         realm.eval("set.call(Object.preventExtensions({}),'x')"),
@@ -97,11 +153,39 @@ fn tag_setter_uses_strict_set_for_existing_own_properties() {
     let mut realm = realm_with_tag_accessors();
     check(
         &mut realm,
-        "let o={};Object.defineProperty(o,key,{value:'a',writable:true});Object.preventExtensions(o);set.call(o,'b');d=Object.getOwnPropertyDescriptor(o,key);d.value==='b' && d.writable && !d.enumerable && !d.configurable",
+        r#"
+            let o = {};
+            Object.defineProperty(o, key, { value: 'a', writable: true });
+            Object.preventExtensions(o);
+            set.call(o, 'b');
+            d = Object.getOwnPropertyDescriptor(o, key);
+            d.value === 'b' && d.writable && !d.enumerable && !d.configurable;
+        "#,
     );
     check(
         &mut realm,
-        "let receiver,value,count=0,a={};Object.defineProperty(a,key,{get:()=>{throw 7;},set:function(v){'use strict';receiver=this;value=v;count++;}});let v={};set.call(a,v)===undefined && receiver===a && value===v && count===1",
+        r#"
+            let receiver,
+                value,
+                count = 0,
+                a = {};
+            Object.defineProperty(a, key, {
+                get: () => {
+                    throw 7;
+                },
+                set: function (v) {
+                    'use strict';
+                    receiver = this;
+                    value = v;
+                    count++;
+                }
+            });
+            let v = {};
+            set.call(a, v) === undefined
+                && receiver === a
+                && value === v
+                && count === 1;
+        "#,
     );
     for descriptor in ["{value:7}", "{get:()=>7}"] {
         assert!(matches!(
@@ -137,7 +221,15 @@ fn inherited_iterator_tags_remain_live_after_overrides_and_collection() {
     let mut realm = realm_with_tag_accessors();
     check(
         &mut realm,
-        "let i=[].values(),p=Object.getPrototypeOf(i);delete p[key];i[key]==='Iterator' && Object.prototype.toString.call(i)==='[object Iterator]' && (i[key]='Custom',Object.prototype.toString.call(i)==='[object Custom]')",
+        r#"
+            let i = [].values(),
+                p = Object.getPrototypeOf(i);
+            delete p[key];
+            i[key] === 'Iterator'
+                && Object.prototype.toString.call(i) === '[object Iterator]'
+                && ((i[key] = 'Custom'),
+                Object.prototype.toString.call(i) === '[object Custom]');
+        "#,
     );
     realm.collect(usize::MAX).unwrap();
     check(

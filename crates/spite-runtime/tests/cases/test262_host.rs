@@ -648,7 +648,23 @@ fn worker_failures_keep_host_unsupported_and_limit_categories() {
 fn broadcasts_share_live_backing_with_receiving_intrinsics_and_full_bigint_values() {
     let mut realm = host();
     realm.eval("let buffer=new SharedArrayBuffer(8,{maxByteLength:16}),a=new Int32Array(buffer),calls=0").unwrap();
-    let source = "let Original=SharedArrayBuffer;SharedArrayBuffer=function(){throw 1};$262.agent.receiveBroadcast(function(buffer,value){if(Object.getPrototypeOf(buffer)!==Original.prototype||!(buffer instanceof Original))throw 2;Atomics.add(new Int32Array(buffer),0,1);buffer.grow(16);$262.agent.report(value.toString()+':'+buffer.byteLength);$262.agent.leaving()})";
+    let source = r#"
+            let Original = SharedArrayBuffer;
+            SharedArrayBuffer = function () {
+                throw 1;
+            };
+            $262.agent.receiveBroadcast(function (buffer, value) {
+                if (
+                    Object.getPrototypeOf(buffer) !== Original.prototype
+                    || !(buffer instanceof Original)
+                )
+                    throw 2;
+                Atomics.add(new Int32Array(buffer), 0, 1);
+                buffer.grow(16);
+                $262.agent.report(value.toString() + ':' + buffer.byteLength);
+                $262.agent.leaving();
+            });
+        "#;
     for _ in 0..2 {
         realm
             .eval(&format!("$262.agent.start({source:?})"))

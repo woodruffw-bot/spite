@@ -116,7 +116,31 @@ fn pending_and_queued_internal_reactions_trace_and_release_objects_and_symbols()
     let mut realm = Realm::default();
     let promise = object(
         &mut realm,
-        "let observed=false,state={};(()=>{let retained={},symbol=Symbol();state.fulfilled=()=>{observed=retained===state.object.deref()&&symbol===state.symbol.deref();return retained};state.object=new WeakRef(retained);state.symbol=new WeakRef(symbol)})();(()=>{let discarded={};state.rejected=()=>discarded;state.unused=new WeakRef(discarded)})();state.promise=new Promise(r=>{state.settle=r});state.promise",
+        r#"
+            let observed = false,
+                state = {};
+            (() => {
+                let retained = {},
+                    symbol = Symbol();
+                state.fulfilled = () => {
+                    observed =
+                        retained === state.object.deref()
+                        && symbol === state.symbol.deref();
+                    return retained;
+                };
+                state.object = new WeakRef(retained);
+                state.symbol = new WeakRef(symbol);
+            })();
+            (() => {
+                let discarded = {};
+                state.rejected = () => discarded;
+                state.unused = new WeakRef(discarded);
+            })();
+            state.promise = new Promise(r => {
+                state.settle = r;
+            });
+            state.promise;
+        "#,
     );
     let fulfill = realm.eval("state.fulfilled").unwrap();
     let reject = realm.eval("state.rejected").unwrap();

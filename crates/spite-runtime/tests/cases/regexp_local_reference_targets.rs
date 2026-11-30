@@ -1,8 +1,8 @@
 //! References to completed body captures use the current iteration input.
 
+use crate::common::regexp_matches::append_exec_snapshot;
 use spite_core::JsString;
 use spite_runtime::{Error, Limits, Realm, Value};
-use std::fmt::Write;
 
 use crate::common::assert_true;
 
@@ -49,13 +49,7 @@ fn local_reference_target_result_snapshot() {
         let source = JsString::from(source);
         let flags = JsString::from(flags);
         let text = JsString::from(text);
-        let program = format!(
-            "let r=new RegExp({source:?},{flags:?}),a=r.exec({text:?});JSON.stringify(a===null?{{match:null,lastIndex:r.lastIndex}}:{{matches:[...a],index:a.index,input:a.input,groups:a.groups,indices:a.indices,indicesGroups:a.indices.groups,lastIndex:r.lastIndex,source:r.source}})"
-        );
-        let Value::String(value) = Realm::default().eval(&program).unwrap() else {
-            panic!("expected JSON")
-        };
-        writeln!(rows, "{source:?} flags={flags:?} input={text:?} {value:?}").unwrap();
+        append_exec_snapshot(&mut rows, &source, &flags, &text);
     }
     insta::assert_snapshot!(rows, @r#"
         "(a)((\u005c1)\u005c3)*" flags="d" input="aaaaa" "{\u0022matches\u0022:[\u0022aaaaa\u0022,\u0022a\u0022,\u0022aa\u0022,\u0022a\u0022],\u0022index\u0022:0,\u0022input\u0022:\u0022aaaaa\u0022,\u0022indices\u0022:[[0,5],[0,1],[3,5],[3,4]],\u0022lastIndex\u0022:0,\u0022source\u0022:\u0022(a)((\u005c\u005c1)\u005c\u005c3)*\u0022}"

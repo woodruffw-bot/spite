@@ -5,7 +5,14 @@ fn registered_symbols_are_shared_by_key_and_separate_from_fresh_and_well_known_s
     let mut realm = realm_with_symbols();
     check(
         &mut realm,
-        "let S=s.constructor,a=S.for('registry.basic');a===S.for('registry.basic') && a!==S('registry.basic') && a.description==='registry.basic' && S.keyFor(a)==='registry.basic'",
+        r#"
+            let S = s.constructor,
+                a = S.for('registry.basic');
+            a === S.for('registry.basic')
+                && a !== S('registry.basic')
+                && a.description === 'registry.basic'
+                && S.keyFor(a) === 'registry.basic';
+        "#,
     );
     check(
         &mut realm,
@@ -13,7 +20,12 @@ fn registered_symbols_are_shared_by_key_and_separate_from_fresh_and_well_known_s
     );
     check(
         &mut realm,
-        "S.keyFor(s)===undefined && S.keyFor(S.iterator)===undefined && S.for('Symbol.iterator')!==S.iterator && S.keyFor(S.for('Symbol.iterator'))==='Symbol.iterator'",
+        r#"
+            S.keyFor(s) === undefined
+                && S.keyFor(S.iterator) === undefined
+                && S.for('Symbol.iterator') !== S.iterator
+                && S.keyFor(S.for('Symbol.iterator')) === 'Symbol.iterator';
+        "#,
     );
     check(
         &mut realm,
@@ -21,7 +33,14 @@ fn registered_symbols_are_shared_by_key_and_separate_from_fresh_and_well_known_s
     );
     check(
         &mut realm,
-        "let rawKey='\\uD800\\u0000\\uDC00',rawSymbol=S.for(rawKey);S.keyFor(rawSymbol)===rawKey && rawSymbol.description===rawKey && rawSymbol!==S.for('\\uFFFD\\u0000\\uFFFD') && S.for('é')!==S.for('e\\u0301')",
+        r#"
+            let rawKey = '\uD800\u0000\uDC00',
+                rawSymbol = S.for(rawKey);
+            S.keyFor(rawSymbol) === rawKey
+                && rawSymbol.description === rawKey
+                && rawSymbol !== S.for('\uFFFD\u0000\uFFFD')
+                && S.for('é') !== S.for('e\u0301');
+        "#,
     );
     realm.collect(usize::MAX).unwrap();
     check(
@@ -35,7 +54,17 @@ fn registry_conversion_is_reentrant_and_key_for_never_coerces_its_argument() {
     let mut realm = realm_with_symbols();
     check(
         &mut realm,
-        "let S=s.constructor,log='';let o={[convert]:(hint)=>{log+=hint;return S.keyFor(S.for('registry.reentrant'));}};S.for(o)===S.for('registry.reentrant') && log==='string'",
+        r#"
+            let S = s.constructor,
+                log = '';
+            let o = {
+                [convert]: hint => {
+                    log += hint;
+                    return S.keyFor(S.for('registry.reentrant'));
+                }
+            };
+            S.for(o) === S.for('registry.reentrant') && log === 'string';
+        "#,
     );
     assert_eq!(
         realm.eval("S.for({toString:()=>{throw 7;}})"),
@@ -71,7 +100,11 @@ fn registry_conversion_is_reentrant_and_key_for_never_coerces_its_argument() {
     }
     check(
         &mut realm,
-        "S.for.call(null,'registry.receiver')===S.for('registry.receiver') && S.keyFor.call({},S.for('registry.receiver'))==='registry.receiver'",
+        r#"
+            S.for.call(null, 'registry.receiver') === S.for('registry.receiver')
+                && S.keyFor.call({}, S.for('registry.receiver'))
+                    === 'registry.receiver';
+        "#,
     );
 }
 
@@ -114,7 +147,14 @@ fn registry_methods_have_standard_metadata_and_complete_constructor_enumeration(
     let mut realm = realm_with_symbols();
     check(
         &mut realm,
-        "let S=s.constructor,ds=Object.getOwnPropertyDescriptors(S);ds.for.value===S.for && ds.keyFor.value===S.keyFor && ds.iterator.value===S.iterator && ds.prototype.value===S.prototype",
+        r#"
+            let S = s.constructor,
+                ds = Object.getOwnPropertyDescriptors(S);
+            ds.for.value === S.for
+                && ds.keyFor.value === S.keyFor
+                && ds.iterator.value === S.iterator
+                && ds.prototype.value === S.prototype;
+        "#,
     );
     for name in ["for", "keyFor"] {
         check(

@@ -101,7 +101,21 @@ fn unicode_sets_bmp_names_lone_surrogates_and_matching_boundaries_are_exact() {
             assert_eq!(result, Value::Boolean(true), "{source}");
         }
         let script = format!(
-            "JSON.stringify((()=>{{let a={source};return typeof a==='boolean'?a:{{matches:[...a],index:a.index,input:a.input,groups:a.groups}}}})())"
+            r#"
+                JSON.stringify(
+                    (() => {{
+                        let a = {source};
+                        return typeof a === 'boolean'
+                            ? a
+                            : {{
+                                  matches: [...a],
+                                  index: a.index,
+                                  input: a.input,
+                                  groups: a.groups
+                              }};
+                    }})()
+                );
+            "#
         );
         let Value::String(result) = Realm::default().eval(&script).unwrap() else {
             panic!("expected JSON");

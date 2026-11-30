@@ -5,7 +5,13 @@ fn string_tags_override_internal_brands_and_preserve_utf16_units() {
     let mut realm = realm_with_symbols();
     check(
         &mut realm,
-        "let show=Object.prototype.toString;show.call({[tag]:'Custom'})==='[object Custom]' && show.call({[tag]:''})==='[object ]' && show.call({[tag]:'\\uD800\\u0000\\uDC00'})==='[object \\uD800\\u0000\\uDC00]'",
+        r#"
+            let show = Object.prototype.toString;
+            show.call({ [tag]: 'Custom' }) === '[object Custom]'
+                && show.call({ [tag]: '' }) === '[object ]'
+                && show.call({ [tag]: '\uD800\u0000\uDC00' })
+                    === '[object \uD800\u0000\uDC00]';
+        "#,
     );
     for (index, value) in [
         "{}",
@@ -33,7 +39,12 @@ fn string_tags_override_internal_brands_and_preserve_utf16_units() {
     }
     check(
         &mut realm,
-        "let p={[tag]:'Inherited'},o=Object.create(p);show.call(o)==='[object Inherited]' && (p[tag]='Changed',show.call(o)==='[object Changed]')",
+        r#"
+            let p = { [tag]: 'Inherited' },
+                o = Object.create(p);
+            show.call(o) === '[object Inherited]'
+                && ((p[tag] = 'Changed'), show.call(o) === '[object Changed]');
+        "#,
     );
 }
 
@@ -74,15 +85,59 @@ fn tag_getters_receive_objects_including_fresh_primitive_wrappers() {
     let mut realm = realm_with_symbols();
     check(
         &mut realm,
-        "let show=Object.prototype.toString,p={},o=Object.create(p),seen;Object.defineProperty(p,tag,{get:function(){'use strict';seen=this;return 'Custom';}});show.call(o)==='[object Custom]' && seen===o",
+        r#"
+            let show = Object.prototype.toString,
+                p = {},
+                o = Object.create(p),
+                seen;
+            Object.defineProperty(p, tag, {
+                get: function () {
+                    'use strict';
+                    seen = this;
+                    return 'Custom';
+                }
+            });
+            show.call(o) === '[object Custom]' && seen === o;
+        "#,
     );
     check(
         &mut realm,
-        "let first,second;Object.defineProperty(Number.prototype,tag,{get:function(){'use strict';if(first===undefined){first=this;}else{second=this;}return this.valueOf()===2?'Two':'Other';}});show.call(2)==='[object Two]' && show.call(2)==='[object Two]' && first!==second && typeof first==='object' && first.valueOf()===2 && second.valueOf()===2",
+        r#"
+            let first, second;
+            Object.defineProperty(Number.prototype, tag, {
+                get: function () {
+                    'use strict';
+                    if (first === undefined) {
+                        first = this;
+                    } else {
+                        second = this;
+                    }
+                    return this.valueOf() === 2 ? 'Two' : 'Other';
+                }
+            });
+            show.call(2) === '[object Two]'
+                && show.call(2) === '[object Two]'
+                && first !== second
+                && typeof first === 'object'
+                && first.valueOf() === 2
+                && second.valueOf() === 2;
+        "#,
     );
     check(
         &mut realm,
-        "Object.defineProperty(String.prototype,tag,{get:function(){'use strict';return typeof this==='object' && this[0]==='x' && this.length===1?'Text':'Wrong';}});show.call('x')==='[object Text]'",
+        r#"
+            Object.defineProperty(String.prototype, tag, {
+                get: function () {
+                    'use strict';
+                    return typeof this === 'object'
+                        && this[0] === 'x'
+                        && this.length === 1
+                        ? 'Text'
+                        : 'Wrong';
+                }
+            });
+            show.call('x') === '[object Text]';
+        "#,
     );
     assert_eq!(
         realm.eval(
@@ -109,7 +164,16 @@ fn nullish_tags_skip_lookup_and_array_fallback_observes_custom_tags() {
     );
     check(
         &mut realm,
-        "Object.defineProperty(Object.prototype,tag,{get:()=>{throw 7;}});show.call(null)==='[object Null]' && show.call(undefined)==='[object Undefined]' && show.call(1n)==='[object BigInt]'",
+        r#"
+            Object.defineProperty(Object.prototype, tag, {
+                get: () => {
+                    throw 7;
+                }
+            });
+            show.call(null) === '[object Null]'
+                && show.call(undefined) === '[object Undefined]'
+                && show.call(1n) === '[object BigInt]';
+        "#,
     );
 }
 

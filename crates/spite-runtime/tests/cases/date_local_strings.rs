@@ -24,7 +24,12 @@ fn check(zone: &str, source: &str) {
 fn local_strings_use_captured_calendar_fields_and_exact_historical_offsets() {
     check(
         "UTC",
-        "let d=new Date(-1);d.toDateString()==='Wed Dec 31 1969' && d.toTimeString()==='23:59:59 GMT+0000' && d.toString()==='Wed Dec 31 1969 23:59:59 GMT+0000'",
+        r#"
+            let d = new Date(-1);
+            d.toDateString() === 'Wed Dec 31 1969'
+                && d.toTimeString() === '23:59:59 GMT+0000'
+                && d.toString() === 'Wed Dec 31 1969 23:59:59 GMT+0000';
+        "#,
     );
     check(
         "America/New_York",
@@ -137,7 +142,24 @@ fn branded_string_methods_ignore_arguments_and_receiver_conversion_properties() 
 fn date_function_ignores_all_supplied_values_and_has_current_whole_second_output() {
     check(
         "UTC",
-        "let touched=0,arg={[Symbol.toPrimitive](){touched++;throw 7;}},before=Date.now(),text=Date.call(arg,arg,arg,arg),after=Date.now(),parsed=Date.parse(text);typeof text==='string' && touched===0 && parsed>=Math.floor(before/1000)*1000 && parsed<=after && typeof Date.bind(arg,arg)()==='string'",
+        r#"
+            let touched = 0,
+                arg = {
+                    [Symbol.toPrimitive]() {
+                        touched++;
+                        throw 7;
+                    }
+                },
+                before = Date.now(),
+                text = Date.call(arg, arg, arg, arg),
+                after = Date.now(),
+                parsed = Date.parse(text);
+            typeof text === 'string'
+                && touched === 0
+                && parsed >= Math.floor(before / 1000) * 1000
+                && parsed <= after
+                && typeof Date.bind(arg, arg)() === 'string';
+        "#,
     );
     check(
         "America/New_York",

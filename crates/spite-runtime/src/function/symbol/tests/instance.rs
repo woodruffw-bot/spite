@@ -5,7 +5,16 @@ fn intrinsic_has_instance_is_fixed_callable_and_ordinary() {
     let mut realm = realm_with_symbols();
     check(
         &mut realm,
-        "let fp=Object.getPrototypeOf(function(){}),method=fp[hasInstance],d=Object.getOwnPropertyDescriptor(fp,hasInstance);typeof method==='function' && d.value===method && !d.writable && !d.enumerable && !d.configurable",
+        r#"
+            let fp = Object.getPrototypeOf(function () {}),
+                method = fp[hasInstance],
+                d = Object.getOwnPropertyDescriptor(fp, hasInstance);
+            typeof method === 'function'
+                && d.value === method
+                && !d.writable
+                && !d.enumerable
+                && !d.configurable;
+        "#,
     );
     check(
         &mut realm,
@@ -46,7 +55,20 @@ fn custom_hooks_run_before_callability_and_convert_results_without_coercion() {
     let mut realm = realm_with_symbols();
     check(
         &mut realm,
-        "let seen,arg,count=0,target={[hasInstance]:function(value){seen=this;arg=value;count=arguments.length;return {};}};(s instanceof target) && seen===target && arg===s && count===1",
+        r#"
+            let seen,
+                arg,
+                count = 0,
+                target = {
+                    [hasInstance]: function (value) {
+                        seen = this;
+                        arg = value;
+                        count = arguments.length;
+                        return {};
+                    }
+                };
+            s instanceof target && seen === target && arg === s && count === 1;
+        "#,
     );
     check(
         &mut realm,
@@ -75,7 +97,25 @@ fn hook_lookup_and_abrupt_completions_precede_prototype_access() {
     let mut realm = realm_with_symbols();
     check(
         &mut realm,
-        "let log='',target={};Object.defineProperty(target,hasInstance,{get:function(){log+=this===target?'g':'bad';return function(v){log+='c';return v===3;};}});Object.defineProperty(target,'prototype',{get:()=>{throw 8;}});3 instanceof target && log==='gc'",
+        r#"
+            let log = '',
+                target = {};
+            Object.defineProperty(target, hasInstance, {
+                get: function () {
+                    log += this === target ? 'g' : 'bad';
+                    return function (v) {
+                        log += 'c';
+                        return v === 3;
+                    };
+                }
+            });
+            Object.defineProperty(target, 'prototype', {
+                get: () => {
+                    throw 8;
+                }
+            });
+            3 instanceof target && log === 'gc';
+        "#,
     );
     assert_eq!(
         realm.eval(
@@ -136,7 +176,20 @@ fn bound_functions_delegate_to_live_target_hooks_even_for_primitive_values() {
     let mut realm = realm_with_symbols();
     check(
         &mut realm,
-        "function F(){}let B=F.bind(null),C=B.bind(null),seen;Object.defineProperty(F,hasInstance,{value:function(v){seen=this;return v===s;},configurable:true});s instanceof C && seen===F && !(1 instanceof C)",
+        r#"
+            function F() {}
+            let B = F.bind(null),
+                C = B.bind(null),
+                seen;
+            Object.defineProperty(F, hasInstance, {
+                value: function (v) {
+                    seen = this;
+                    return v === s;
+                },
+                configurable: true
+            });
+            s instanceof C && seen === F && !(1 instanceof C);
+        "#,
     );
     check(
         &mut realm,

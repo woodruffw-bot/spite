@@ -5,7 +5,21 @@ fn conversion_hooks_receive_exact_hints_original_receivers_and_one_argument() {
     let mut realm = realm_with_symbols();
     check(
         &mut realm,
-        "let log='',o={[convert]:function(hint){log+=hint+',';return this===o && arguments.length===1 ? 7 : 0;}};Number(o)===7 && String(o)==='7' && o+1===8 && o==7 && o<8 && log==='number,string,default,default,number,'",
+        r#"
+            let log = '',
+                o = {
+                    [convert]: function (hint) {
+                        log += hint + ',';
+                        return this === o && arguments.length === 1 ? 7 : 0;
+                    }
+                };
+            Number(o) === 7
+                && String(o) === '7'
+                && o + 1 === 8
+                && o == 7
+                && o < 8
+                && log === 'number,string,default,default,number,';
+        "#,
     );
     check(
         &mut realm,
@@ -80,7 +94,23 @@ fn absent_hooks_fall_back_but_noncallable_and_object_results_throw() {
     let mut realm = realm_with_symbols();
     check(
         &mut realm,
-        "let fallback=false,o={[convert]:()=>({}),valueOf:()=>{fallback=true;return 1;}};let caught=false;try{Number(o);}catch(e){caught=e instanceof TypeError;}caught && !fallback",
+        r#"
+            let fallback = false,
+                o = {
+                    [convert]: () => ({}),
+                    valueOf: () => {
+                        fallback = true;
+                        return 1;
+                    }
+                };
+            let caught = false;
+            try {
+                Number(o);
+            } catch (e) {
+                caught = e instanceof TypeError;
+            }
+            caught && !fallback;
+        "#,
     );
 }
 
@@ -89,7 +119,26 @@ fn hook_getters_and_calls_preserve_abrupt_completions_and_lookup_order() {
     let mut realm = realm_with_symbols();
     check(
         &mut realm,
-        "let log='',p={},o=Object.create(p);Object.defineProperty(p,convert,{get:function(){log+=this===o?'g':'wrong';return function(hint){log+=hint;return this===o?2:0;};}});Object.defineProperty(o,'valueOf',{get:()=>{throw 8;}});+o===2 && log==='gnumber'",
+        r#"
+            let log = '',
+                p = {},
+                o = Object.create(p);
+            Object.defineProperty(p, convert, {
+                get: function () {
+                    log += this === o ? 'g' : 'wrong';
+                    return function (hint) {
+                        log += hint;
+                        return this === o ? 2 : 0;
+                    };
+                }
+            });
+            Object.defineProperty(o, 'valueOf', {
+                get: () => {
+                    throw 8;
+                }
+            });
+            +o === 2 && log === 'gnumber';
+        "#,
     );
     assert_eq!(
         realm.eval(

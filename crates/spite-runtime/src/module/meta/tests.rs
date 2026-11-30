@@ -70,7 +70,25 @@ fn metadata_is_one_lazy_null_prototype_extensible_ordinary_object_per_record() {
 #[test]
 fn imported_functions_and_class_initializers_use_the_defining_module_under_foreign_callers() {
     let mut realm = Realm::default();
-    let root = realm.create_module("import{meta,C}from'leaf';export function own(){return import.meta};export function foreign(){return meta()};export function construct(){return new C};export function klass(){return C}").unwrap();
+    let root = realm
+        .create_module(
+            r#"
+                import { meta, C } from 'leaf';
+                export function own() {
+                    return import.meta;
+                };
+                export function foreign() {
+                    return meta();
+                };
+                export function construct() {
+                    return new C();
+                };
+                export function klass() {
+                    return C;
+                }
+            "#,
+        )
+        .unwrap();
     let leaf = realm.create_module("export function meta(){return import.meta};export class C{field=import.meta;method(){return import.meta};static meta=import.meta}").unwrap();
     realm
         .load_module_graph(&root, |_, _| Ok(leaf.clone()))
@@ -89,7 +107,30 @@ fn metadata_identity_survives_top_level_await_async_calls_and_both_generator_kin
     realm
         .eval("let release;let gate=new Promise(r=>release=r)")
         .unwrap();
-    let module=realm.create_module("globalThis.first=import.meta;await gate;globalThis.second=import.meta;export function meta(){return import.meta};export async function f(){await gate;return import.meta};export function* g(){yield import.meta;return import.meta};export async function* ag(){yield import.meta;return import.meta}").unwrap();
+    let module = realm
+        .create_module(
+            r#"
+                globalThis.first = import.meta;
+                await gate;
+                globalThis.second = import.meta;
+                export function meta() {
+                    return import.meta;
+                };
+                export async function f() {
+                    await gate;
+                    return import.meta;
+                };
+                export function* g() {
+                    yield import.meta;
+                    return import.meta;
+                };
+                export async function* ag() {
+                    yield import.meta;
+                    return import.meta;
+                }
+            "#,
+        )
+        .unwrap();
     expose(&mut realm, &module);
     realm.evaluate_module_record(&module).unwrap();
     realm.eval("let a,b,c;ns.f().then(v=>a=v);let ag=ns.ag();ag.next().then(v=>b=v.value);ag.next().then(v=>c=v.value);let g=ns.g()").unwrap();

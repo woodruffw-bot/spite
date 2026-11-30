@@ -5,8 +5,42 @@
 
 use super::eval_string;
 use spite_core::JsString;
-use spite_runtime::Realm;
+use spite_runtime::{Realm, Value};
 use std::fmt::Write;
+
+/// Appends an indexed exec result from a fresh Realm at its initial lastIndex.
+#[track_caller]
+pub fn append_exec_snapshot(
+    rows: &mut String,
+    source: &JsString,
+    flags: &JsString,
+    text: &JsString,
+) {
+    let program = format!(
+        r#"
+            let regexp = new RegExp({source:?}, {flags:?});
+            let result = regexp.exec({text:?});
+            JSON.stringify(result === null ? {{
+                match: null,
+                lastIndex: regexp.lastIndex
+            }} : {{
+                matches: [...result],
+                index: result.index,
+                input: result.input,
+                groups: result.groups,
+                indices: result.indices,
+                indicesGroups: result.indices.groups,
+                lastIndex: regexp.lastIndex,
+                source: regexp.source
+            }})
+        "#
+    );
+    let result = Realm::default().eval(&program);
+    let Ok(Value::String(value)) = result else {
+        panic!("{program}\nexpected JSON, got {result:?}");
+    };
+    writeln!(rows, "{source:?} flags={flags:?} input={text:?} {value:?}").unwrap();
+}
 
 /// Records indexed exec results at each starting offset in a fresh Realm.
 ///
