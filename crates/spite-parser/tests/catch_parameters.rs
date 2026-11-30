@@ -1,4 +1,4 @@
-//! Catch binding identifiers and the non-browser early-error rules of 14.15.1.
+//! Catch binding identifiers and the early-error rules of 14.15.1.
 
 use spite_parser::parse_script;
 use spite_source::DiagnosticKind;
@@ -47,31 +47,34 @@ fn catch_parameters_have_a_separate_binding_scope() {
 }
 
 #[test]
-fn catch_conflicts_reject_nested_vars_without_the_optional_browser_exception() {
-    for body in [
-        "let e;",
-        "const e = 0;",
-        "var e;",
-        "{ var e; }",
-        "if (false) var e;",
-        "for (var e = 0; false;) {}",
-        "switch (0) { case 0: var e; }",
-        "try {} catch { var e; }",
-        "try {} finally { var e; }",
-        "label: { var e; }",
+fn catch_var_conflicts_allow_simple_parameters_with_annex_b() {
+    for (body, var) in [
+        ("let e;", false),
+        ("const e = 0;", false),
+        ("var e;", true),
+        ("{ var e; }", true),
+        ("if (false) var e;", true),
+        ("for (var e = 0; false;) {}", true),
+        ("switch (0) { case 0: var e; }", true),
+        ("try {} catch { var e; }", true),
+        ("try {} finally { var e; }", true),
+        ("label: { var e; }", true),
     ] {
         for prefix in ["", "'use strict'; "] {
-            let source = format!("{prefix}try {{}} catch (e) {{ {body} }}");
-            assert_eq!(
-                parse_script(&source).unwrap_err().kind,
-                DiagnosticKind::Syntax,
-                "{source}"
-            );
+            for parameter in ["e", "[e]"] {
+                let source = format!("{prefix}try {{}} catch ({parameter}) {{ {body} }}");
+                let result = parse_script(&source);
+                if cfg!(feature = "annex_b") && parameter == "e" && var {
+                    assert!(result.is_ok(), "{source}: {result:?}");
+                } else {
+                    assert_eq!(result.unwrap_err().kind, DiagnosticKind::Syntax, "{source}");
+                }
+            }
         }
     }
     let errors: Vec<_> = [
         "try {} catch (e) { let e; }",
-        "try {} catch (e) { { var e; } }",
+        "try {} catch ([e]) { var e; }",
         "'use strict'; try {} catch (eval) {}",
     ]
     .map(|s| parse_script(s).unwrap_err())

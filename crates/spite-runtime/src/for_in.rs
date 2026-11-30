@@ -95,6 +95,13 @@ impl Realm {
         labels: &[&str],
         span: Span,
     ) -> Result<Completion, Error> {
+        // B.3.5 resolves and initializes this var before evaluating the RHS.
+        #[cfg(feature = "annex_b")]
+        if let ForBinding::Var(binding) = binding
+            && binding.initializer.is_some()
+        {
+            self.evaluate_var_bindings(std::slice::from_ref(binding))?;
+        }
         let source = self.iteration_source(binding, expression, span)?;
         let Some(mut iterator) = self.get_for_in_iterator(source, span)? else {
             return Ok(Completion::normal(Some(Value::Undefined)));

@@ -942,6 +942,8 @@ impl Objects {
                 imports: BTreeMap::new(),
                 private_names: BTreeMap::new(),
                 binding_object: None,
+                #[cfg(feature = "annex_b")]
+                is_catch_parameter: false,
                 this: None,
                 new_target: None,
                 home_object: None,

@@ -674,6 +674,13 @@ impl Realm {
         }
         self.push_scope(bindings, handler.span)?;
         let environment = self.scopes.last().expect("catch environment").clone();
+        #[cfg(feature = "annex_b")]
+        {
+            self.objects
+                .environment_mut(&environment)
+                .expect("catch environment")
+                .is_catch_parameter = true;
+        }
         Ok(Some((environment, value)))
     }
 }

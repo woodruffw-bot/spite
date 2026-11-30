@@ -37,6 +37,8 @@ pub(crate) struct Environment {
     pub private_names: BTreeMap<String, crate::private::PrivateName>,
     // Some only for with environments; their properties are resolved live.
     pub binding_object: Option<Handle>,
+    #[cfg(feature = "annex_b")]
+    pub is_catch_parameter: bool,
     // None for declarative/arrow environments; Modules supply undefined.
     pub this: Option<ThisBinding>,
     // None means undefined for ordinary calls; declarative environments ignore it.
@@ -56,6 +58,16 @@ pub(crate) struct FunctionContext {
     pub home_object: Option<Handle>,
     pub derived_constructor: Option<Handle>,
     pub class_field_initializer: bool,
+}
+
+impl Environment {
+    pub(crate) fn checks_eval_var_conflicts(&self) -> bool {
+        #[cfg(feature = "annex_b")]
+        if self.is_catch_parameter {
+            return false;
+        }
+        self.binding_object.is_none()
+    }
 }
 
 impl Trace for Environment {

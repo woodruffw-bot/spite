@@ -177,21 +177,21 @@ impl Realm {
             if global {
                 self.check_eval_conflicts(variable, &names)?;
             }
-            // No Annex B catch exception. Object Environment Records are skipped
-            // without invoking getters, HasProperty, or Symbol.unscopables.
+            // Skip object environments without invoking property hooks. B.3.4
+            // also lets eval hoist var declarations across catch parameter records.
             let mut environment = self
                 .scopes
                 .last()
                 .expect("eval lexical environment")
                 .clone();
             while &environment != variable {
-                let (object, outer) =
+                let (check_bindings, outer) =
                     self.object_work(script.statements()[0].span, |objects, budget| {
                         budget.charge(1)?;
                         let record = objects.environment(&environment)?;
-                        Ok((record.binding_object.is_some(), record.outer.clone()))
+                        Ok((record.checks_eval_var_conflicts(), record.outer.clone()))
                     })?;
-                if !object {
+                if check_bindings {
                     self.check_eval_conflicts(&environment, &names)?;
                 }
                 environment = outer.expect("variable environment is an ancestor");

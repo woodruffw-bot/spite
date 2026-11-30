@@ -65,12 +65,6 @@ fn invalid_targets_declarations_and_lexical_conflicts_are_syntax_errors() {
         "for(x,y in {}) ;",
         "for(this in {}) ;",
         "for(var x,y in {}) ;",
-        "for(var x=1 in {}) ;",
-        "function f(){for(var x=1 in {}) ;}",
-        "(()=>{for(var x=1 in {}) ;})",
-        "function* f(){for(var x=1 in {}) ;}",
-        "async function f(){for(var x=1 in {}) ;}",
-        "async function* f(){for(var x=1 in {}) ;}",
         "for(let x,y in {}) ;",
         "for(let x=1 in {}) ;",
         "for(const x=1 in {}) ;",
@@ -107,15 +101,46 @@ fn invalid_targets_declarations_and_lexical_conflicts_are_syntax_errors() {
 }
 
 #[test]
-fn patterns_parse_and_disabled_annex_b_initializers_are_syntax_errors() {
+fn patterns_parse_and_depth_is_bounded() {
     assert!(parse_script("for({x} in {}) ;").is_ok());
-    assert_eq!(
-        parse_script("for(var x=1 in {}) ;").unwrap_err().kind,
-        DiagnosticKind::Syntax
-    );
     let source = format!("{};", "for(let x in {}) ".repeat(MAX_DEPTH * 2));
     assert_eq!(
         parse_script(&source).unwrap_err().kind,
         DiagnosticKind::Limit
     );
+}
+
+#[test]
+fn initialized_for_in_vars_require_sloppy_code_and_annex_b() {
+    for source in [
+        "for(var x=1 in {}) ;",
+        "function f(){for(var x=1 in {}) ;}",
+        "(()=>{for(var x=1 in {}) ;})",
+        "function* f(){for(var x=yield 1 in {}) ;}",
+        "async function f(){for(var x=await 1 in {}) ;}",
+        "async function* f(){for(var x=await 1 in {}) ;}",
+    ] {
+        let result = parse_script(source);
+        if cfg!(feature = "annex_b") {
+            assert!(result.is_ok(), "{source}: {result:?}");
+        } else {
+            let error = result.unwrap_err();
+            assert_eq!(error.kind, DiagnosticKind::Syntax, "{source}");
+            assert_eq!(
+                error.message,
+                "initialized for-in var declarations require Annex B"
+            );
+        }
+    }
+    for source in [
+        "function f(){'use strict'; for(var x=1 in {}) ;}",
+        "for(var [x]=[1] in {}) ;",
+        "for(var x=1 of []) ;",
+    ] {
+        assert_eq!(
+            parse_script(source).unwrap_err().kind,
+            DiagnosticKind::Syntax,
+            "{source}"
+        );
+    }
 }

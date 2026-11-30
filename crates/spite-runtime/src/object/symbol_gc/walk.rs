@@ -77,6 +77,8 @@ pub(super) fn symbols(
                 imports: _,
                 private_names,
                 binding_object: _,
+                #[cfg(feature = "annex_b")]
+                    is_catch_parameter: _,
                 this,
                 new_target: _,
                 home_object: _,

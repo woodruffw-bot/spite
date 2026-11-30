@@ -713,26 +713,32 @@ fn recursive_creation_conversions_and_fallback_methods_use_native_stack_guards()
 
 #[test]
 fn full_string_property_inventory_supports_reflection_copying_and_integrity() {
-    // All edition-17 prototype names, excluding optional Annex B additions.
-    assert_true(
-        r#"
-            Object.getOwnPropertyNames(String.prototype).sort().join(',') ===
-                'at,charAt,charCodeAt,codePointAt,concat,constructor,endsWith,includes,indexOf,isWellFormed,lastIndexOf,length,localeCompare,match,matchAll,normalize,padEnd,padStart,repeat,replace,replaceAll,search,slice,split,startsWith,substring,toLocaleLowerCase,toLocaleUpperCase,toLowerCase,toString,toUpperCase,toWellFormed,trim,trimEnd,trimStart,valueOf'
-        "#,
-    );
+    let mut names: Vec<_> = "at,charAt,charCodeAt,codePointAt,concat,constructor,endsWith,includes,indexOf,isWellFormed,lastIndexOf,length,localeCompare,match,matchAll,normalize,padEnd,padStart,repeat,replace,replaceAll,search,slice,split,startsWith,substring,toLocaleLowerCase,toLocaleUpperCase,toLowerCase,toString,toUpperCase,toWellFormed,trim,trimEnd,trimStart,valueOf"
+        .split(',')
+        .collect();
+    if cfg!(feature = "annex_b") {
+        names.extend("anchor,big,blink,bold,fixed,fontcolor,fontsize,italics,link,small,strike,sub,substr,sup,trimLeft,trimRight".split(','));
+        names.sort_unstable();
+    }
+    assert_true(&format!(
+        "Object.getOwnPropertyNames(String.prototype).sort().join(',') === {:?}",
+        names.join(",")
+    ));
     assert_true(
         r#"
             let keys = Reflect.ownKeys(String.prototype),
                 symbols = Object.getOwnPropertySymbols(String.prototype);
-            keys.length === 37 && keys[0] === 'length' && keys[1] === 'constructor' && keys[2] ===
-                'toString' && keys[3] === 'valueOf' && keys[36] === Symbol.iterator && symbols.length ===
+            keys.length === Object.getOwnPropertyNames(String.prototype).length + symbols.length &&
+                keys[0] === 'length' && keys[1] === 'constructor' && keys[2] ===
+                'toString' && keys[3] === 'valueOf' && keys.at(-1) === Symbol.iterator && symbols.length ===
                 1 && symbols[0] === Symbol.iterator && Object.keys(String.prototype).length === 0
         "#,
     );
     assert_true(
         r#"
             let descriptors = Object.getOwnPropertyDescriptors(String.prototype);
-            Reflect.ownKeys(descriptors).length === 37 && descriptors.normalize.value === String.prototype
+            Reflect.ownKeys(descriptors).length === Reflect.ownKeys(String.prototype).length &&
+                descriptors.normalize.value === String.prototype
                 .normalize && descriptors.matchAll.value === String.prototype.matchAll && !descriptors
                 .length.writable && !descriptors.length.enumerable && !descriptors.length.configurable
         "#,

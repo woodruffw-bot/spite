@@ -300,7 +300,7 @@ fn error_creation_uses_intrinsics_after_global_bindings_are_replaced() {
 fn catch_parameter_early_errors_prevent_all_execution() {
     for source in [
         "flag = 1; try {} catch (e) { let e; }",
-        "flag = 1; try {} catch (e) { var e; }",
+        "flag = 1; try {} catch ([e]) { var e; }",
         "'use strict'; flag = 1; try {} catch (eval) {}",
     ] {
         let mut realm = Realm::default();

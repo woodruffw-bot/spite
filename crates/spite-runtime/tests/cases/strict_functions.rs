@@ -298,8 +298,9 @@ fn abrupt_calls_restore_caller_state_and_host_limits_skip_finalizers() {
         Err(Error::Thrown(Value::Number(3.0)))
     ));
     assert_eq!(realm.eval("another=8"), Ok(Value::Number(8.0)));
+    let property_limit = 64 + if cfg!(feature = "annex_b") { 2 } else { 0 };
     let mut realm = Realm::new(Limits {
-        max_properties: Some(64),
+        max_properties: Some(property_limit),
         ..Limits::default()
     });
     realm
@@ -313,8 +314,8 @@ fn abrupt_calls_restore_caller_state_and_host_limits_skip_finalizers() {
             "#,
         )
         .unwrap();
-    // 63 indexed arguments plus length and callee exceed the object capacity.
-    let arguments = (0..63)
+    // Indexed arguments plus length and callee exceed the object capacity.
+    let arguments = (0..property_limit - 1)
         .map(|index| index.to_string())
         .collect::<Vec<_>>()
         .join(",");

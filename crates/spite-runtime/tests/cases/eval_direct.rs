@@ -398,7 +398,8 @@ fn lexical_conflicts_are_checked_before_declarations_and_effects() {
             function f() {
                 try {
                     throw 7;
-                } catch (x) {
+                } catch (error) {
+                    let x = error;
                     try {
                         eval('var fresh;var x;');
                     } catch (e) {
@@ -412,6 +413,37 @@ fn lexical_conflicts_are_checked_before_declarations_and_effects() {
     assert_true(
         "function f(){try{eval('var x;');}catch(e){return e instanceof SyntaxError;}let x;}f()",
     );
+}
+
+#[test]
+fn eval_var_and_function_declarations_cross_catch_parameters_with_annex_b() {
+    let mut realm = Realm::default();
+    for parameter in ["x", "[x]"] {
+        let thrown = if parameter == "x" { "1" } else { "[1]" };
+        let result = realm.eval(&format!(
+            r#"
+                (function() {{
+                    let capture;
+                    try {{
+                        try {{ throw {thrown}; }} catch ({parameter}) {{
+                            eval('var x = 2;');
+                            capture = () => x;
+                            eval('function x() {{ return 3; }}');
+                        }}
+                        return capture() === 2 && x() === 3;
+                    }} catch (error) {{
+                        if (!(error instanceof SyntaxError)) throw error;
+                        return false;
+                    }}
+                }})()
+            "#
+        ));
+        assert_eq!(
+            result,
+            Ok(Value::Boolean(cfg!(feature = "annex_b"))),
+            "{parameter}"
+        );
+    }
 }
 
 #[test]

@@ -1,9 +1,9 @@
 //! Binding, control-flow, scope and expression early errors.
 
 use crate::ast::{
-    ArrayElement, ArrowBody, BindingElement, ChainStepKind, Expr, ExprKind, ForBinding,
-    ForInitializer, Label, ObjectElement, PropertyKind, PropertyName, Statement, StatementKind,
-    UnaryOp,
+    ArrayElement, ArrowBody, BindingElement, BindingPatternKind, ChainStepKind, Expr, ExprKind,
+    ForBinding, ForInitializer, Label, ObjectElement, PropertyKind, PropertyName, Statement,
+    StatementKind, UnaryOp,
 };
 use crate::{assignment_pattern, binding, class, function, private, using};
 use spite_source::{Diagnostic, DiagnosticKind, Span};
@@ -308,8 +308,6 @@ pub(crate) fn validate_statement<'a>(
                     let StatementKind::Block(statements) = &handler.body.kind else {
                         unreachable!("catch requires a block");
                     };
-                    // ECMA-262 14.15.1. The Annex B exception allowing var to
-                    // redeclare a simple catch parameter is not enabled by this host.
                     for statement in statements {
                         for (name, span) in block_lexical_names(statement) {
                             if seen.contains(name) {
@@ -320,14 +318,19 @@ pub(crate) fn validate_statement<'a>(
                             }
                         }
                     }
-                    let mut declarations = Vec::new();
-                    handler.body.collect_var_declarations(&mut declarations);
-                    for binding in declarations {
-                        if seen.contains(binding.name) {
-                            return Err(early(
-                                binding.span,
-                                "catch parameter conflicts with var declaration",
-                            ));
+                    // ECMA-262 14.15.1 and B.3.4 exempt a BindingIdentifier.
+                    if !cfg!(feature = "annex_b")
+                        || !matches!(parameter.kind, BindingPatternKind::Identifier(_))
+                    {
+                        let mut declarations = Vec::new();
+                        handler.body.collect_var_declarations(&mut declarations);
+                        for binding in declarations {
+                            if seen.contains(binding.name) {
+                                return Err(early(
+                                    binding.span,
+                                    "catch parameter conflicts with var declaration",
+                                ));
+                            }
                         }
                     }
                 }
@@ -422,16 +425,18 @@ pub(crate) fn validate_statement<'a>(
                 ForBinding::Var(binding) => {
                     binding::validate_pattern(&binding.pattern, strict)?;
                     if let Some(initializer) = &binding.initializer {
-                        // Core ForBinding has no Initializer (14.7.5); the
-                        // optional Annex B grammar is disabled for this host.
-                        return Err(early(
-                            initializer.span,
-                            if strict {
-                                "for-in var initializer is forbidden in strict mode"
-                            } else {
-                                "initialized for-in var declarations require Annex B"
-                            },
-                        ));
+                        // B.3.5 adds this grammar only in non-strict code.
+                        if strict || !cfg!(feature = "annex_b") {
+                            return Err(early(
+                                initializer.span,
+                                if strict {
+                                    "for-in var initializer is forbidden in strict mode"
+                                } else {
+                                    "initialized for-in var declarations require Annex B"
+                                },
+                            ));
+                        }
+                        validate_expr(initializer, strict)?;
                     }
                 }
                 ForBinding::Lexical { binding, .. } | ForBinding::Using(binding) => {

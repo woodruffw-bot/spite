@@ -7,6 +7,40 @@ use crate::common::{
 use spite_runtime::{Error, Limits, PromiseJobOutcome, Realm};
 
 #[test]
+#[cfg(feature = "annex_b")]
+fn for_in_retains_the_initializer_reference_across_await() {
+    let mut realm = Realm::default();
+    realm
+        .eval(
+            r#"
+                let release, seen, result;
+                const gate = new Promise(resolve => release = resolve);
+                const object = {key: 'previous'};
+                async function f() {
+                    with (object) {
+                        for (var key = await (object[Symbol.unscopables] = {key: true}, gate)
+                             in await (seen = object.key, null)) {}
+                    }
+                    return key === undefined;
+                }
+                f().then(value => result = value);
+            "#,
+        )
+        .unwrap();
+    assert_true_in(
+        &mut realm,
+        "seen === undefined && object.key === 'previous'",
+    );
+    checkpoint_and_collect(&mut realm);
+    realm.eval("release(42)").unwrap();
+    drain_promise_jobs(&mut realm);
+    assert_true_in(
+        &mut realm,
+        "seen === 42 && object.key === 42 && result === true",
+    );
+}
+
+#[test]
 fn for_in_awaits_the_rhs_once_and_restores_lexical_tdz_before_the_body() {
     let mut realm = Realm::default();
     realm

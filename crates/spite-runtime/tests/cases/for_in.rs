@@ -5,6 +5,7 @@ use spite_runtime::{Error, Limits, Realm, Value};
 use crate::common::assert_true;
 
 #[test]
+#[cfg(not(feature = "annex_b"))]
 fn disabled_annex_b_initializers_are_catchable_syntax_errors_in_eval() {
     assert_true(
         r#"
@@ -20,6 +21,7 @@ fn disabled_annex_b_initializers_are_catchable_syntax_errors_in_eval() {
 }
 
 #[test]
+#[cfg(not(feature = "annex_b"))]
 fn dynamic_function_families_reject_disabled_for_in_initializers_during_compilation() {
     assert_true(
         r#"
@@ -35,6 +37,36 @@ fn dynamic_function_families_reject_disabled_for_in_initializers_during_compilat
                 }
             }
             caught===8&&touched===0&&typeof forInLeaked==='undefined'
+        "#,
+    );
+}
+
+#[test]
+#[cfg(feature = "annex_b")]
+fn annex_b_initializer_resolves_and_writes_before_evaluating_the_source() {
+    assert_true(
+        r#"
+            const object = {key: 'previous'};
+            var key, seen;
+            with (object) {
+                for (var key = (object[Symbol.unscopables] = {key: true}, 42)
+                     in (seen = object.key, null)) {
+                    throw 'unexpected iteration';
+                }
+            }
+            seen === 42 && key === undefined
+        "#,
+    );
+    assert_true("for (var named = function() {} in null) {} named.name === 'named'");
+    assert_true(
+        r#"
+            function* f() {
+                for (var key = yield 'initializer' in (yield key, null)) {}
+                return key;
+            }
+            const iterator = f();
+            iterator.next().value === 'initializer' && iterator.next(7).value === 7 &&
+                iterator.next().value === 7
         "#,
     );
 }

@@ -102,7 +102,11 @@ fn mandatory_methods_have_standard_metadata_and_remain_rooted() {
             })
         ));
     }
-    assert_true("String.prototype.trimLeft===undefined && String.prototype.trimRight===undefined");
+    assert_true(if cfg!(feature = "annex_b") {
+        "String.prototype.trimLeft === String.prototype.trimStart && String.prototype.trimRight === String.prototype.trimEnd"
+    } else {
+        "String.prototype.trimLeft === undefined && String.prototype.trimRight === undefined"
+    });
     let mut realm = Realm::default();
     realm.eval("delete globalThis.String").unwrap();
     realm.collect(usize::MAX).unwrap();

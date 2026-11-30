@@ -46,6 +46,17 @@ pub(super) fn iteration_pattern(
     pattern
 }
 
+pub(super) fn iteration_source_expression(data: &AsyncExecutionData) -> &Expr {
+    let Some(AsyncStatementFrame::IterationHead(head)) = data.frames.last() else {
+        unreachable!("iteration source frame");
+    };
+    match &active_statement(&data.body, Some(&head.location)).kind {
+        StatementKind::ForOf { iterable, .. } => iterable,
+        StatementKind::ForIn { object, .. } => object,
+        _ => unreachable!("iteration source"),
+    }
+}
+
 impl Realm {
     pub(super) fn enter_async_iteration(
         &mut self,
@@ -57,14 +68,10 @@ impl Realm {
             message: "async iteration continuation allocation failed".into(),
         })?;
         let location = data.statement.take().expect("iteration source location");
-        let (binding, source) = match &active_statement(&data.body, Some(&location)).kind {
-            StatementKind::ForOf {
-                binding, iterable, ..
-            } => (binding, iterable),
-            StatementKind::ForIn {
-                binding, object, ..
-            } => (binding, object),
-            _ => unreachable!("iteration source path"),
+        let (StatementKind::ForOf { binding, .. } | StatementKind::ForIn { binding, .. }) =
+            &active_statement(&data.body, Some(&location)).kind
+        else {
+            unreachable!("iteration source path");
         };
         let environment = self.prepare_iteration_head_scope(binding, span)?;
         data.frames
@@ -72,6 +79,20 @@ impl Realm {
                 location,
                 environment,
             }));
+        #[cfg(feature = "annex_b")]
+        if let ForBinding::Var(binding) = binding
+            && binding.initializer.is_some()
+        {
+            return self.async_binding_step(data, 0, None);
+        }
+        self.evaluate_async_iteration_source(data)
+    }
+
+    pub(super) fn evaluate_async_iteration_source(
+        &mut self,
+        data: &mut AsyncExecutionData,
+    ) -> Result<Step, Error> {
+        let source = iteration_source_expression(data);
         if expression::has_supported_await(source) {
             self.start_async_expression(
                 data,

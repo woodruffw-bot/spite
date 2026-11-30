@@ -5,6 +5,8 @@ use crate::object::async_binding::BindingRoot;
 use crate::object::async_execution::{AsyncForPhase, AsyncStatementFrame, StatementLocation};
 use crate::object::async_expression::ExprRoot;
 use crate::{Completion, Error, Realm, Value};
+#[cfg(feature = "annex_b")]
+use spite_parser::ast::ForBinding;
 use spite_parser::ast::{
     ArrowBody, BindingElement, BindingPatternKind, ForInitializer, StatementKind,
 };
@@ -16,6 +18,8 @@ pub(super) fn binding_location(data: &AsyncExecutionData) -> Option<&StatementLo
         {
             Some(&cursor.location)
         }
+        #[cfg(feature = "annex_b")]
+        Some(AsyncStatementFrame::IterationHead(head)) => Some(&head.location),
         _ => data.statement.as_ref(),
     }
 }
@@ -35,7 +39,7 @@ pub(super) fn binding_source<'body>(
     body: &'body ArrowBody,
     location: Option<&StatementLocation>,
 ) -> BindingSource<'body> {
-    let (elements, kind) = match &active_statement(body, location).kind {
+    let (elements, kind): (&[BindingElement], _) = match &active_statement(body, location).kind {
         StatementKind::Lexical { bindings, .. }
         | StatementKind::For {
             initializer: Some(ForInitializer::Lexical { bindings, .. }),
@@ -51,6 +55,11 @@ pub(super) fn binding_source<'body>(
             initializer: Some(ForInitializer::Var(bindings)),
             ..
         } => (bindings, BindingKind::Var),
+        #[cfg(feature = "annex_b")]
+        StatementKind::ForIn {
+            binding: ForBinding::Var(binding),
+            ..
+        } => (std::slice::from_ref(binding), BindingKind::Var),
         _ => unreachable!("declaration continuation"),
     };
     BindingSource { elements, kind }
@@ -140,6 +149,13 @@ impl Realm {
                     BindingKind::Lexical => self.initialize_bindings(one)?,
                 }
             }
+        }
+        #[cfg(feature = "annex_b")]
+        if matches!(
+            data.frames.last(),
+            Some(AsyncStatementFrame::IterationHead(_))
+        ) {
+            return self.evaluate_async_iteration_source(data);
         }
         Ok(Step::Complete(Completion::normal(None)))
     }

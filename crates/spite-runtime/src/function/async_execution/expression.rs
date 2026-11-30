@@ -132,16 +132,7 @@ fn root_expression(data: &AsyncExecutionData, root: ExprRoot) -> &Expr {
             super::iteration_head::iteration_target(data)
         }
         (ArrowBody::Block(_), ExprRoot::IterationSource) => {
-            let Some(crate::object::async_execution::AsyncStatementFrame::IterationHead(head)) =
-                data.frames.last()
-            else {
-                unreachable!("for-of source frame");
-            };
-            match &active_statement(&data.body, Some(&head.location)).kind {
-                StatementKind::ForOf { iterable, .. } => iterable,
-                StatementKind::ForIn { object, .. } => object,
-                _ => unreachable!("iteration source"),
-            }
+            super::iteration_head::iteration_source_expression(data)
         }
         (ArrowBody::Block(_), ExprRoot::ForHeader) => super::for_loop::header_expression(data),
         (ArrowBody::Block(_), ExprRoot::LoopTest) => {

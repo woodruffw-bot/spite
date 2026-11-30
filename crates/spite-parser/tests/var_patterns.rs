@@ -204,7 +204,7 @@ fn all_nested_bound_names_conflict_with_enclosing_lexical_and_catch_names() {
         "for(var [];;) ;",
         "let x;var {a:[x]}={};",
         "{let x;if(false)var [x]=[];}",
-        "try{}catch(x){var [x]=[];}",
+        "try{}catch([x]){var [x]=[];}",
         "for(let x;;)var {x}={};",
         "for(const x of [])for(var [x] in {}) ;",
         "'use strict';var [arguments]=[];",
@@ -220,10 +220,6 @@ fn all_nested_bound_names_conflict_with_enclosing_lexical_and_catch_names() {
             "{source}"
         );
     }
-    assert_eq!(
-        parse_script("for(var x=1 in {}) ;").unwrap_err().kind,
-        DiagnosticKind::Syntax
-    );
 }
 
 #[test]
