@@ -89,6 +89,8 @@ fn new_execution_data(
         root_scope,
         var_target: None,
         iteration_value: None,
+        #[cfg(feature = "annex_b")]
+        legacy_iteration_target: None,
         context: None,
         span,
     }

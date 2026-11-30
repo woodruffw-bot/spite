@@ -187,7 +187,8 @@ impl Parser {
                     && (matches!(&header_start.kind, Kind::Word(name) if name == "let")
                         || (!awaited
                             && matches!(&expression.kind, ExprKind::Identifier(name) if name == "async"))))
-                    || !validation::assignment_target(&expression)
+                    || (!validation::assignment_target(&expression)
+                        && !expression.is_legacy_call_target())
                 {
                     return Err(validation::early(expression.span, invalid_target));
                 }

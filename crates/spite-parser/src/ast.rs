@@ -1048,6 +1048,18 @@ pub struct Expr {
     pub span: Span,
 }
 
+impl Expr {
+    /// Returns whether this is a call covered by Annex B.3.9.
+    #[must_use]
+    pub fn is_legacy_call_target(&self) -> bool {
+        let mut expression = self;
+        while let ExprKind::Parenthesized(inner) = &expression.kind {
+            expression = inner;
+        }
+        cfg!(feature = "annex_b") && matches!(expression.kind, ExprKind::Call { .. })
+    }
+}
+
 /// Exact function source text retained for Function.prototype.toString.
 ///
 /// Multiple functions share the original source allocation. The selected range

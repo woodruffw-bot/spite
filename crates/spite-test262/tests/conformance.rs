@@ -14,7 +14,7 @@ fn pinned_corpus_runs_all_reviewed_variants() {
     assert!(report.is_success(), "{report:#?}");
     assert_eq!(report.revision, "7ab7fafa0003f73fc85c1b95d88094d33f7eb8bd");
     let (annex_tests, annex_variants) = if cfg!(feature = "annex_b") {
-        (1050, 1315)
+        (1057, 1322)
     } else {
         (0, 0)
     };

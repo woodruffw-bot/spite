@@ -25,6 +25,11 @@ pub(crate) fn assignment_target(expr: &Expr) -> bool {
     }
 }
 
+fn invalid_strict_assignment_target(expr: &Expr) -> bool {
+    assignment_name(expr)
+        .is_some_and(|name| strict_reserved(name) || matches!(name, "eval" | "arguments"))
+}
+
 pub(crate) fn member_base(expr: &Expr) -> bool {
     matches!(
         expr.kind,
@@ -424,11 +429,15 @@ pub(crate) fn validate_statement<'a>(
         } => {
             match binding {
                 ForBinding::Assignment(target) => {
-                    if strict
-                        && assignment_name(target).is_some_and(|name| {
-                            strict_reserved(name) || matches!(name, "eval" | "arguments")
-                        })
-                    {
+                    if strict && target.is_legacy_call_target() {
+                        let message = if matches!(statement.kind, StatementKind::ForIn { .. }) {
+                            "invalid for-in assignment target"
+                        } else {
+                            "invalid for-of assignment target"
+                        };
+                        return Err(early(target.span, message));
+                    }
+                    if strict && invalid_strict_assignment_target(target) {
                         return Err(early(target.span, "invalid assignment in strict mode"));
                     }
                     validate_expr(target, strict)?;
@@ -712,11 +721,10 @@ pub(crate) fn validate_expr(expr: &Expr, strict: bool) -> Result<(), Diagnostic>
             return Err(early(expr.span, "reserved identifier in strict mode"));
         }
         ExprKind::Assign(target, value) | ExprKind::CompoundAssign(_, target, value) => {
-            if strict
-                && assignment_name(target).is_some_and(|name| {
-                    strict_reserved(name) || matches!(name, "eval" | "arguments")
-                })
-            {
+            if strict && target.is_legacy_call_target() {
+                return Err(early(target.span, "invalid assignment target"));
+            }
+            if strict && invalid_strict_assignment_target(target) {
                 return Err(early(expr.span, "invalid assignment in strict mode"));
             }
             validate_expr(target, strict)?;
@@ -758,11 +766,10 @@ pub(crate) fn validate_expr(expr: &Expr, strict: bool) -> Result<(), Diagnostic>
             }
         }
         ExprKind::Update { argument, .. } => {
-            if strict
-                && assignment_name(argument).is_some_and(|name| {
-                    strict_reserved(name) || matches!(name, "eval" | "arguments")
-                })
-            {
+            if strict && argument.is_legacy_call_target() {
+                return Err(early(argument.span, "invalid update target"));
+            }
+            if strict && invalid_strict_assignment_target(argument) {
                 return Err(early(argument.span, "invalid update target in strict mode"));
             }
             validate_expr(argument, strict)?;

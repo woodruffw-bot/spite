@@ -8,7 +8,7 @@ are outside that scope. [ECMA-262](https://262.ecma-international.org/17.0/) · 
 
 | Feature | Choice |
 | --- | --- |
-| Annex B extensions | Default `annex_b` Cargo feature. Currently provides HTML-like comments, `escape`, `unescape`, and the legacy String and Date methods, legacy RegExp patterns and methods, labelled and block function declarations, catch parameter redeclarations, the Test262 IsHTMLDDA object, and initialized sloppy `for-in` bindings. |
+| Annex B extensions | Enabled by the default `annex_b` Cargo feature |
 | `Object.prototype.__proto__` accessor and legacy accessor helpers | Disabled |
 | Optional function `caller` and `arguments` reflection | Disabled |
 | `WeakRef.prototype.constructor` | Enabled |
@@ -17,8 +17,12 @@ Object-literal prototype initializers, the required throwing function
 accessors, and legacy numeric literals and string escapes in non-strict code are
 part of the core language.
 
-Use `default-features = false` on the `spite` dependency to select the core
-language. Build the CLI with `cargo build --release -p spite --no-default-features`.
+Use `default-features = false` on the `spite` dependency to disable Annex B.
+Build the CLI with `cargo build --release -p spite --no-default-features`.
+[Annex B](https://262.ecma-international.org/17.0/#sec-additional-ecmascript-features-for-web-browsers)
+
+Spite uses the standard job-callback and private-element hooks. The Test262
+host supplies an object with the `[[IsHTMLDDA]]` slot when Annex B is enabled.
 
 ## Host behavior
 

@@ -524,7 +524,11 @@ impl Realm {
             current: None,
             delegation: None,
         };
-        let task = if matches!(root, ExprRoot::IterationTarget) {
+        let capture_iteration_reference = matches!(root, ExprRoot::IterationTarget);
+        #[cfg(feature = "annex_b")]
+        let capture_iteration_reference =
+            capture_iteration_reference && data.legacy_iteration_target.is_none();
+        let task = if capture_iteration_reference {
             ExprTask::IterationTarget(Vec::new())
         } else {
             let name = match root {
@@ -614,6 +618,10 @@ impl Realm {
                     path,
                     MemberAction::IterationAssignment,
                 )?,
+                #[cfg(feature = "annex_b")]
+                ExprTask::RejectCallTarget(span) => {
+                    return Err(Self::legacy_call_target_error(span));
+                }
                 ExprTask::Evaluate(path) => {
                     let expression = expression_at(data, state.root, &path);
                     let span = expression.span;

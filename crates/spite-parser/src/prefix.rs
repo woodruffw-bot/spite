@@ -112,7 +112,7 @@ impl Parser {
     fn prefix_update(&mut self, token: Token) -> Result<Expr, Diagnostic> {
         let span = token.span;
         let argument = self.expression(15)?;
-        if !validation::assignment_target(&argument) {
+        if !validation::assignment_target(&argument) && !argument.is_legacy_call_target() {
             return Err(validation::early(argument.span, "invalid update target"));
         }
         let op = if token.kind == Kind::Punct("++") {

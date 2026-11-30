@@ -2,7 +2,8 @@
 
 Spite is a JavaScript parser and interpreter written in safe Rust. It provides a
 command-line runner and a Rust embedding library. Its language target is the
-published 17th edition of ECMA-262 (ECMAScript 2026). [Compatibility and limits](docs/compatibility.md)
+published 17th edition of ECMA-262 (ECMAScript 2026), with Annex B enabled by
+default. [Compatibility and limits](docs/compatibility.md)
 
 ## Run JavaScript
 

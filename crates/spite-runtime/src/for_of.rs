@@ -32,6 +32,8 @@ impl Realm {
             let Some(next) = self.iterator_step_value(&mut iterator, span)? else {
                 return Ok(Completion::normal(Some(value)));
             };
+            #[cfg(feature = "annex_b")]
+            self.reject_legacy_iteration_target(binding)?;
             let result = self.iteration_body(binding, next, body, span);
             let result = match result {
                 Ok(result) => result.update_empty(Some(value)),
@@ -43,6 +45,26 @@ impl Realm {
             }
             value = result.value.expect("loop UpdateEmpty supplies a value");
         }
+    }
+
+    #[cfg(feature = "annex_b")]
+    pub(super) fn reject_legacy_iteration_target(
+        &mut self,
+        binding: &ForBinding,
+    ) -> Result<(), Error> {
+        if let ForBinding::Assignment(target) = binding
+            && target.is_legacy_call_target()
+        {
+            // 14.7.5.7 throws immediately after evaluating this grammar form,
+            // before processing its completion or closing the iterator.
+            if let Err(error) = self.expression(target)
+                && !error.is_language_exception()
+            {
+                return Err(error);
+            }
+            return Err(Self::legacy_call_target_error(target.span));
+        }
+        Ok(())
     }
 
     pub(super) fn iteration_source(

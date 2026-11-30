@@ -166,6 +166,17 @@ impl Realm {
         span: Span,
     ) -> Result<Step, Error> {
         let binding = iteration_binding(&data.body, &data.frames);
+        #[cfg(feature = "annex_b")]
+        if let ForBinding::Assignment(target) = binding
+            && target.is_legacy_call_target()
+        {
+            data.legacy_iteration_target = Some(target.span);
+            return self.start_async_expression(
+                data,
+                ExprRoot::IterationTarget,
+                AsyncAwaitAction::Discard,
+            );
+        }
         if let ForBinding::Pattern(pattern) = binding
             && expression::has_assignment_await(pattern)
         {

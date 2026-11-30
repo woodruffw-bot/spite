@@ -60,6 +60,11 @@ impl Realm {
             ExprKind::Identifier(name) => self.resolve(name, target.span),
             ExprKind::OptionalChain { base, steps } => self.optional_chain_reference(base, steps),
             ExprKind::Parenthesized(inner) => self.reference(inner),
+            #[cfg(feature = "annex_b")]
+            ExprKind::Call { .. } => {
+                self.expression(target)?;
+                Err(Self::legacy_call_target_error(target.span))
+            }
             ExprKind::SuperProperty(name) => self.super_property_reference(name, target.span),
             ExprKind::Member(base, name) => {
                 let base = self.expression(base)?;
@@ -76,6 +81,16 @@ impl Realm {
             _ => unreachable!("parser validated reference target"),
         }
     }
+
+    #[cfg(feature = "annex_b")]
+    pub(crate) fn legacy_call_target_error(span: Span) -> Error {
+        Self::exception(
+            ExceptionKind::ReferenceError,
+            span,
+            "function call is not a reference",
+        )
+    }
+
     pub(crate) fn get(
         &mut self,
         reference: &mut Reference<'_>,

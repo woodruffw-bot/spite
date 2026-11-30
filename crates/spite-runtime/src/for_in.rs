@@ -108,6 +108,8 @@ impl Realm {
         };
         let mut value = Value::Undefined;
         while let Some(key) = self.for_in_next(&mut iterator, span)? {
+            #[cfg(feature = "annex_b")]
+            self.reject_legacy_iteration_target(binding)?;
             let result = self
                 .iteration_body(binding, Value::String(key), body, span)?
                 .update_empty(Some(value));

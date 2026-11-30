@@ -1049,3 +1049,10 @@ test/annexB/language/global-code/switch-dflt-global-skip-early-err-try.js	-	-	-
 test/annexB/language/global-code/switch-dflt-global-skip-early-err.js	-	-	-
 test/annexB/language/global-code/switch-dflt-global-update.js	-	-	-
 test/annexB/language/statements/labeled/function-declaration.js	-	-	-
+test/annexB/language/expressions/assignmenttargettype/callexpression-as-for-in-lhs.js	-	-	-
+test/annexB/language/expressions/assignmenttargettype/callexpression-as-for-of-lhs.js	-	-	-
+test/annexB/language/expressions/assignmenttargettype/callexpression-in-compound-assignment.js	-	-	-
+test/annexB/language/expressions/assignmenttargettype/callexpression-in-postfix-update.js	-	-	-
+test/annexB/language/expressions/assignmenttargettype/callexpression-in-prefix-update.js	-	-	-
+test/annexB/language/expressions/assignmenttargettype/callexpression.js	-	-	-
+test/annexB/language/expressions/assignmenttargettype/cover-callexpression-and-asyncarrowhead.js	-	-	-

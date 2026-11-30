@@ -172,7 +172,7 @@ impl Parser {
             }
             // ECMA-262 13.4: a postfix update cannot cross a line terminator.
             if minimum <= 16 && !self.current().newline && (self.at("++") || self.at("--")) {
-                if !validation::assignment_target(&left) {
+                if !validation::assignment_target(&left) && !left.is_legacy_call_target() {
                     return Err(validation::early(left.span, "invalid update target"));
                 }
                 let token = self.bump();
@@ -226,7 +226,12 @@ impl Parser {
         assignment_op: Option<BinaryOp>,
     ) -> Result<Expr, Diagnostic> {
         self.bump();
-        if !validation::assignment_target(&left) {
+        let legacy_call = left.is_legacy_call_target()
+            && !matches!(
+                assignment_op,
+                Some(BinaryOp::And | BinaryOp::Or | BinaryOp::Nullish)
+            );
+        if !validation::assignment_target(&left) && !legacy_call {
             return Err(validation::early(left.span, "invalid assignment target"));
         }
         let right = self.expression(2)?;

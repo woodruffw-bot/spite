@@ -40,6 +40,19 @@ impl Realm {
         {
             result = self.close_async_pattern_binding(data, result);
         }
+        #[cfg(feature = "annex_b")]
+        if let Some(span) = data.legacy_iteration_target.take()
+            && !matches!(&result, Err(error) if !error.is_language_exception())
+        {
+            let cursor = data.frames.pop().expect("iteration assignment frame");
+            debug_assert!(matches!(
+                cursor,
+                AsyncStatementFrame::ForIn(_)
+                    | AsyncStatementFrame::ForOf(_)
+                    | AsyncStatementFrame::ForAwait(_)
+            ));
+            result = Err(Self::legacy_call_target_error(span));
+        }
         loop {
             result = match result {
                 Err(error) if !error.is_language_exception() => return Err(error),

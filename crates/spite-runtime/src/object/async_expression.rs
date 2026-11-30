@@ -192,6 +192,8 @@ pub(crate) enum ExprTask {
         element: usize,
     },
     IterationTarget(ExprPath),
+    #[cfg(feature = "annex_b")]
+    RejectCallTarget(Span),
     Unary {
         op: UnaryOp,
         span: Span,

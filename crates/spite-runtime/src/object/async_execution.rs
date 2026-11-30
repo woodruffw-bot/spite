@@ -327,6 +327,8 @@ pub(crate) struct AsyncExecutionData {
     pub root_scope: Option<EnvironmentHandle>,
     pub var_target: Option<Reference<'static>>,
     pub iteration_value: Option<Value>,
+    #[cfg(feature = "annex_b")]
+    pub legacy_iteration_target: Option<Span>,
     pub context: Option<SourceExecutionContext>,
     pub span: Span,
 }

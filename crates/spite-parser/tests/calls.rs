@@ -70,9 +70,6 @@ fn malformed_arguments_and_call_targets_are_rejected() {
         "f(a,,b)",
         "f(a b)",
         "f(a; b)",
-        "f() = 1",
-        "f()++",
-        "++f()",
         "'use strict'; f(eval = 1)",
         "'use strict'; f(yield)",
         "f(...)",
@@ -81,6 +78,49 @@ fn malformed_arguments_and_call_targets_are_rejected() {
         "f(...x ...y)",
         "'use strict'; f(...eval=1)",
         "'use strict'; f(...yield)",
+    ] {
+        assert_eq!(
+            parse_script(source).unwrap_err().kind,
+            DiagnosticKind::Syntax,
+            "{source}"
+        );
+    }
+}
+
+#[test]
+fn call_targets_follow_annex_b_grammar() {
+    for source in [
+        "f() = 1",
+        "f() += 1",
+        "(f()) **= 1",
+        "f()()--",
+        "++f()",
+        "for (f() in {}) {}",
+        "for (f() of []) {}",
+        "async function g() { for await (f(await 0) of []) {} }",
+    ] {
+        assert_eq!(
+            parse_script(source).is_ok(),
+            cfg!(feature = "annex_b"),
+            "{source}"
+        );
+        assert_eq!(
+            parse_script(&format!("'use strict';{source}"))
+                .unwrap_err()
+                .kind,
+            DiagnosticKind::Syntax,
+            "{source}"
+        );
+    }
+    for source in [
+        "f() &&= 1",
+        "f() ||= 1",
+        "f() ??= 1",
+        "f?.() = 1",
+        "new F() = 1",
+        "([f()] = [1])",
+        "({x: f()} = {})",
+        "import('x') = 1",
     ] {
         assert_eq!(
             parse_script(source).unwrap_err().kind,

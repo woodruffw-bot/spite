@@ -14,6 +14,68 @@ fn result(source: &str, expected: Value) {
 }
 
 #[test]
+#[cfg(feature = "annex_b")]
+fn call_assignment_targets_evaluate_before_rejecting_the_target() {
+    crate::common::assert_true(
+        r#"
+            let calls = 0, conversions = 0, rhs = 0;
+            function target() {
+                calls++;
+                return { valueOf() { conversions++; return 1; } };
+            }
+            for (const code of [
+                '(target()) = ++rhs', 'target() += ++rhs', '++target()', 'target()--'
+            ]) {
+                try { eval(code); throw 'unreachable'; }
+                catch (error) { if (!(error instanceof ReferenceError)) throw error; }
+            }
+            let thrown;
+            const abrupt = () => { throw 7; };
+            try { abrupt() += ++rhs; } catch (error) { thrown = error; }
+            calls === 4 && conversions === 0 && rhs === 0 && thrown === 7
+        "#,
+    );
+}
+
+#[test]
+#[cfg(feature = "annex_b")]
+fn iteration_call_targets_reject_after_the_call_without_closing_the_iterator() {
+    let mut realm = Realm::default();
+    realm
+        .eval(
+            r#"
+            let steps = '', result;
+            const iterable = {
+                [Symbol.iterator]() { return this; },
+                next() { steps += 'n'; return { value: 0, done: false }; },
+                return() { steps += 'r'; return {}; }
+            };
+            function target() { steps += 'c'; throw 7; }
+            try { for (target() of iterable) {} } catch (e) {
+                if (!(e instanceof ReferenceError)) throw e;
+                steps += 'e';
+            }
+            async function run() {
+                try { target(await 1) = (steps += 'rhs'); } catch (e) {
+                    if (e !== 7) throw e;
+                    steps += 'a';
+                }
+                try { for await (target(await 2) of iterable) {} } catch (e) {
+                    if (!(e instanceof ReferenceError)) throw e;
+                    steps += 'e';
+                }
+                return true;
+            }
+            run().then(value => result = value);
+        "#,
+        )
+        .unwrap();
+    crate::common::assert_true_in(&mut realm, "steps === 'nce'");
+    crate::common::drain_promise_jobs(&mut realm);
+    crate::common::assert_true_in(&mut realm, "result === true && steps === 'ncecance'");
+}
+
+#[test]
 fn compound_assignments_use_the_underlying_numeric_operator() {
     for (initial, op, rhs, expected) in [
         ("7", "+=", "3", 10.0),

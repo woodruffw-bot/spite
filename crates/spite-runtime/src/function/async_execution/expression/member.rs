@@ -17,6 +17,15 @@ impl Realm {
         action: MemberAction,
     ) -> Result<(), Error> {
         let span = expression_at(data, state.root, &path).span;
+        #[cfg(feature = "annex_b")]
+        if expression_at(data, state.root, &path).is_legacy_call_target() {
+            debug_assert!(matches!(
+                action,
+                MemberAction::Assignment { .. } | MemberAction::Update { .. }
+            ));
+            push(state, ExprTask::RejectCallTarget(span), span)?;
+            return push(state, ExprTask::Evaluate(path), span);
+        }
         while matches!(
             expression_at(data, state.root, &path).kind,
             ExprKind::Parenthesized(_)

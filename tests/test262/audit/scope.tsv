@@ -25,13 +25,6 @@ outside-edition17:legacy-regexp	test/annexB/built-ins/RegExp/legacy-accessors/ri
 outside-edition17:legacy-regexp	test/annexB/built-ins/RegExp/legacy-accessors/rightContext/this-subclass-constructor.js
 outside-edition17:legacy-regexp	test/annexB/built-ins/RegExp/prototype/compile/this-cross-realm-instance.js
 outside-edition17:legacy-regexp	test/annexB/built-ins/RegExp/prototype/compile/this-subclass-instance.js
-optional-annex-b	test/annexB/language/expressions/assignmenttargettype/callexpression-as-for-in-lhs.js
-optional-annex-b	test/annexB/language/expressions/assignmenttargettype/callexpression-as-for-of-lhs.js
-optional-annex-b	test/annexB/language/expressions/assignmenttargettype/callexpression-in-compound-assignment.js
-optional-annex-b	test/annexB/language/expressions/assignmenttargettype/callexpression-in-postfix-update.js
-optional-annex-b	test/annexB/language/expressions/assignmenttargettype/callexpression-in-prefix-update.js
-optional-annex-b	test/annexB/language/expressions/assignmenttargettype/callexpression.js
-optional-annex-b	test/annexB/language/expressions/assignmenttargettype/cover-callexpression-and-asyncarrowhead.js
 optional-annex-b	test/annexB/language/expressions/template-literal/legacy-octal-escape-sequence-non-strict.js
 optional-annex-b	test/annexB/language/expressions/template-literal/legacy-octal-escape-sequence-strict.js
 edition17-arguments-binding	test/annexB/language/function-code/block-decl-func-skip-arguments.js
