@@ -20,6 +20,7 @@ use std::rc::{Rc, Weak};
 /// Store unrooted handles in object fields, never roots: roots belong to host and
 /// interpreter lifetimes outside the heap graph. The token owns only a handle;
 /// it neither owns object data nor prevents the owning heap from being dropped.
+#[must_use = "keep the token for as long as the object needs to stay rooted"]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Root {
     handle: Rc<Handle>,

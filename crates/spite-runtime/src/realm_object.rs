@@ -17,6 +17,7 @@ pub(super) enum Hint {
 }
 
 /// An embedding value whose object, if any, remains rooted while this token lives.
+#[must_use = "keep the token across garbage collection to retain the rooted value"]
 #[derive(Clone, Debug)]
 pub struct RootedValue {
     value: Value,
