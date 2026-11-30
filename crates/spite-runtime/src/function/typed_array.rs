@@ -111,16 +111,11 @@ impl Realm {
     }
 
     fn typed_array_to_index(&mut self, value: Value, span: Span) -> Result<u64, Error> {
-        let number = self.number(value, span)?;
-        let integer = if number.is_nan() { 0.0 } else { number.trunc() };
-        if !(0.0..=MAX_BYTE_LENGTH as f64).contains(&integer) {
-            return Err(Self::exception(
-                ExceptionKind::RangeError,
-                span,
-                "TypedArray index is outside the safe index range",
-            ));
-        }
-        Ok(integer as u64)
+        self.index_from_value(
+            value,
+            span,
+            "TypedArray index is outside the safe index range",
+        )
     }
 
     fn typed_array_byte_length(

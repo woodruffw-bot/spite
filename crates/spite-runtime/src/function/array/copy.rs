@@ -16,15 +16,11 @@ impl Realm {
         let length = self.length_of_array_like(&object, span)?;
         let start = arguments.next();
         let has_start = start.is_some();
-        let start = self.array_relative_index(start.unwrap_or(Value::Undefined), length, span)?;
+        let start = self.relative_index(start.unwrap_or(Value::Undefined), length, span)?;
         let skip = match arguments.next() {
             Some(value) => {
-                let number = self.number(value, span)?;
-                if number.is_nan() {
-                    0
-                } else {
-                    number.trunc().max(0.0).min((length - start) as f64) as u64
-                }
+                let count = self.integer_or_infinity(value, span)?;
+                count.clamp(0.0, (length - start) as f64) as u64
             }
             None if has_start => length - start,
             None => 0,
@@ -96,8 +92,7 @@ impl Realm {
             unreachable!("ToObject");
         };
         let length = self.length_of_array_like(&object, span)?;
-        let number = self.number(index, span)?;
-        let relative = if number.is_nan() { 0.0 } else { number.trunc() };
+        let relative = self.integer_or_infinity(index, span)?;
         let actual = if relative >= 0.0 {
             relative
         } else {

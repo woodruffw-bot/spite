@@ -15,11 +15,11 @@ impl Realm {
             unreachable!("ToObject");
         };
         let length = self.length_of_array_like(&source, span)?;
-        let start = self.array_relative_index(start, length, span)?;
+        let start = self.relative_index(start, length, span)?;
         let end = if matches!(end, Value::Undefined) {
             length
         } else {
-            self.array_relative_index(end, length, span)?
+            self.relative_index(end, length, span)?
         };
         // Conversion may mutate the source. The snapshotted bounds determine
         // the result length, while each presence check and Get remain live.

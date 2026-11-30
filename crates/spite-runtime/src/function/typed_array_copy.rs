@@ -50,33 +50,6 @@ impl Realm {
         Ok(Value::Object(result))
     }
 
-    fn typed_array_copy_integer(&mut self, value: Value, span: Span) -> Result<f64, Error> {
-        let number = self.number(value, span)?;
-        let integer = number.trunc();
-        // ToIntegerOrInfinity returns mathematical +0 for NaN and either zero,
-        // including negative fractions that truncate to negative-zero bits.
-        Ok(if number.is_nan() || integer == 0.0 {
-            0.0
-        } else {
-            integer
-        })
-    }
-
-    fn typed_array_copy_relative(
-        &mut self,
-        value: Value,
-        length: u64,
-        span: Span,
-    ) -> Result<u64, Error> {
-        let integer = self.typed_array_copy_integer(value, span)?;
-        // Clamp infinities before narrowing to an exact safe-integer index.
-        Ok(if integer < 0.0 {
-            (length as f64 + integer).max(0.0) as u64
-        } else {
-            integer.min(length as f64) as u64
-        })
-    }
-
     fn typed_array_copy_layout(
         &mut self,
         object: &ObjectHandle,
@@ -118,11 +91,11 @@ impl Realm {
         end: Value,
         span: Span,
     ) -> Result<ObjectHandle, Error> {
-        let start = self.typed_array_copy_relative(start, witness.length, span)?;
+        let start = self.relative_index(start, witness.length, span)?;
         let end = if matches!(end, Value::Undefined) {
             witness.length
         } else {
-            self.typed_array_copy_relative(end, witness.length, span)?
+            self.relative_index(end, witness.length, span)?
         };
         let requested = end.saturating_sub(start);
         let result =
@@ -231,7 +204,7 @@ impl Realm {
             )))
         })?;
         let (element, length) = initial.ok_or_else(invalid)?;
-        let start = self.typed_array_copy_relative(start, length, span)?;
+        let start = self.relative_index(start, length, span)?;
         let layout = self.typed_array_copy_layout(&object, span)?;
         let offset = Self::typed_array_copy_byte_index(&layout, start, span)?;
         let arguments = if layout.auto_length && matches!(end, Value::Undefined) {
@@ -240,7 +213,7 @@ impl Realm {
             let end = if matches!(end, Value::Undefined) {
                 length
             } else {
-                self.typed_array_copy_relative(end, length, span)?
+                self.relative_index(end, length, span)?
             };
             vec![
                 Value::Object(layout.buffer),
@@ -280,7 +253,7 @@ impl Realm {
         value: Value,
         span: Span,
     ) -> Result<ObjectHandle, Error> {
-        let relative = self.typed_array_copy_integer(index, span)?;
+        let relative = self.integer_or_infinity(index, span)?;
         let actual = if relative >= 0.0 {
             relative
         } else {

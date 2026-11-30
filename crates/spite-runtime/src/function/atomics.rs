@@ -17,7 +17,8 @@ impl Realm {
         span: Span,
     ) -> Result<Value, Error> {
         if matches!(method, Member::AtomicsIsLockFree) {
-            let size = self.atomics_integer(arguments.next().unwrap_or(Value::Undefined), span)?;
+            let size =
+                self.integer_or_infinity(arguments.next().unwrap_or(Value::Undefined), span)?;
             // Agent Record flags (9.7): use the target's native atomic widths.
             // Four bytes are required to be lock-free on every supported target.
             return Ok(Value::Boolean(
@@ -67,7 +68,7 @@ impl Realm {
             let count = if matches!(count, Value::Undefined) {
                 f64::INFINITY
             } else {
-                self.atomics_integer(count, span)?.max(0.0)
+                self.integer_or_infinity(count, span)?.max(0.0)
             };
             if !shared {
                 return Ok(Value::Number(0.0));
@@ -468,15 +469,6 @@ impl Realm {
         Ok(witness)
     }
 
-    fn atomics_integer(&mut self, value: Value, span: Span) -> Result<f64, Error> {
-        let integer = self.number(value, span)?.trunc();
-        Ok(if integer.is_nan() || integer == 0.0 {
-            0.0
-        } else {
-            integer
-        })
-    }
-
     fn atomics_numeric(
         &mut self,
         element: ElementType,
@@ -486,7 +478,7 @@ impl Realm {
         if element.is_bigint() {
             self.bigint(value, span).map(Value::BigInt)
         } else {
-            self.atomics_integer(value, span).map(Value::Number)
+            self.integer_or_infinity(value, span).map(Value::Number)
         }
     }
 
@@ -498,7 +490,7 @@ impl Realm {
     ) -> Result<u64, Error> {
         // ToIndex (7.1.22) and ValidateAtomicAccess (25.4.3.2) use the
         // initially captured length, including when coercion grows the view.
-        let index = self.atomics_integer(value, span)?;
+        let index = self.integer_or_infinity(value, span)?;
         if index < 0.0 || index >= witness.length as f64 {
             return Err(Self::atomics_range(span));
         }

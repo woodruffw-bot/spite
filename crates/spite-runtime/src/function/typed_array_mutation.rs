@@ -113,34 +113,6 @@ impl Realm {
         })
     }
 
-    fn typed_array_mutation_integer(&mut self, value: Value, span: Span) -> Result<f64, Error> {
-        let number = self.number(value, span)?;
-        let integer = number.trunc();
-        // ToIntegerOrInfinity returns mathematical zero, including for a
-        // negative fraction whose truncation has Rust's negative-zero bits.
-        Ok(if number.is_nan() || integer == 0.0 {
-            0.0
-        } else {
-            integer
-        })
-    }
-
-    fn typed_array_mutation_relative(
-        &mut self,
-        value: Value,
-        length: u64,
-        span: Span,
-    ) -> Result<u64, Error> {
-        let integer = self.typed_array_mutation_integer(value, span)?;
-        // Clamp infinities and large finite values before narrowing. The
-        // result is an exact integral index within the safe captured length.
-        Ok(if integer < 0.0 {
-            (length as f64 + integer).max(0.0) as u64
-        } else {
-            integer.min(length as f64) as u64
-        })
-    }
-
     fn typed_array_mutation_bytes(
         element: ElementType,
         count: u64,
@@ -174,12 +146,12 @@ impl Realm {
         [target, start, end]: [Value; 3],
         span: Span,
     ) -> Result<(), Error> {
-        let target = self.typed_array_mutation_relative(target, length, span)?;
-        let start = self.typed_array_mutation_relative(start, length, span)?;
+        let target = self.relative_index(target, length, span)?;
+        let start = self.relative_index(start, length, span)?;
         let end = if matches!(end, Value::Undefined) {
             length
         } else {
-            self.typed_array_mutation_relative(end, length, span)?
+            self.relative_index(end, length, span)?
         };
         let count = end.saturating_sub(start).min(length - target);
         if count == 0 {
@@ -218,11 +190,11 @@ impl Realm {
         } else {
             Value::Number(self.number(value, span)?)
         };
-        let start = self.typed_array_mutation_relative(start, length, span)?;
+        let start = self.relative_index(start, length, span)?;
         let end = if matches!(end, Value::Undefined) {
             length
         } else {
-            self.typed_array_mutation_relative(end, length, span)?
+            self.relative_index(end, length, span)?
         };
         // Unlike copyWithin, this witness is unconditional, including for an
         // empty old range. Growth does not extend the original end.
@@ -267,7 +239,7 @@ impl Realm {
     ) -> Result<Value, Error> {
         // 23.2.3.26 converts offset after the brand, but before either live
         // witness. Negative offsets reject even detached targets immediately.
-        let offset = self.typed_array_mutation_integer(offset, span)?;
+        let offset = self.integer_or_infinity(offset, span)?;
         if offset < 0.0 {
             return Err(Self::typed_array_set_range_error(span));
         }

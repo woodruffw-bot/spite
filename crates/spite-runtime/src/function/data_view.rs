@@ -187,17 +187,11 @@ impl Realm {
     }
 
     fn data_view_index(&mut self, value: Value, span: Span) -> Result<u64, Error> {
-        // ToIndex (7.1.22) truncates before checking the safe-index range.
-        let number = self.number(value, span)?;
-        let integer = if number.is_nan() { 0.0 } else { number.trunc() };
-        if !(0.0..=9_007_199_254_740_991.0).contains(&integer) {
-            return Err(Self::exception(
-                ExceptionKind::RangeError,
-                span,
-                "DataView index is outside the safe index range",
-            ));
-        }
-        Ok(integer as u64)
+        self.index_from_value(
+            value,
+            span,
+            "DataView index is outside the safe index range",
+        )
     }
 
     fn data_view_buffer_state(

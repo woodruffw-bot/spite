@@ -22,11 +22,11 @@ impl Realm {
         let (original_length, _) = data
             .metadata()
             .map_err(|error| Self::shared_buffer_error(error, span))?;
-        let first = self.array_buffer_relative_index(start, original_length, span)?;
+        let first = self.relative_index(start, original_length, span)?;
         let end = if matches!(end, Value::Undefined) {
             original_length
         } else {
-            self.array_buffer_relative_index(end, original_length, span)?
+            self.relative_index(end, original_length, span)?
         };
         let length = end.saturating_sub(first);
         let default = self

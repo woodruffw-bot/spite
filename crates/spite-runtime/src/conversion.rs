@@ -138,6 +138,51 @@ impl Realm {
         self.conversion_work(span, |budget| value.to_number_with_budget(budget))
     }
 
+    // ToIntegerOrInfinity (7.1.5). Mathematical zero has a single value.
+    pub(crate) fn integer_or_infinity(&mut self, value: Value, span: Span) -> Result<f64, Error> {
+        let integer = self.number(value, span)?.trunc();
+        Ok(if integer.is_nan() || integer == 0.0 {
+            0.0
+        } else {
+            integer
+        })
+    }
+
+    // ToIndex (7.1.22) truncates before checking the safe-integer range.
+    pub(crate) fn index_from_value(
+        &mut self,
+        value: Value,
+        span: Span,
+        range_message: &'static str,
+    ) -> Result<u64, Error> {
+        let index = self.integer_or_infinity(value, span)?;
+        if !(0.0..=9_007_199_254_740_991.0).contains(&index) {
+            return Err(Self::exception(
+                ExceptionKind::RangeError,
+                span,
+                range_message,
+            ));
+        }
+        Ok(index as u64)
+    }
+
+    /// Resolves an end-relative index and clamps it to the captured length.
+    pub(crate) fn relative_index(
+        &mut self,
+        value: Value,
+        length: u64,
+        span: Span,
+    ) -> Result<u64, Error> {
+        let integer = self.integer_or_infinity(value, span)?;
+        let length = length as f64;
+        let index = if integer < 0.0 {
+            (length + integer).max(0.0)
+        } else {
+            integer.min(length)
+        };
+        Ok(index as u64)
+    }
+
     pub(crate) fn numeric(&mut self, value: Value, span: Span) -> Result<Value, Error> {
         match self.primitive(value, Hint::Number, span)? {
             value @ (Value::BigInt(_) | Value::Number(_)) => Ok(value),

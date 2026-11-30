@@ -191,18 +191,12 @@ impl Realm {
         })
     }
 
-    // ToIndex (7.1.22) truncates before checking the inclusive safe-index range.
     pub(super) fn array_buffer_index(&mut self, value: Value, span: Span) -> Result<u64, Error> {
-        let number = self.number(value, span)?;
-        let integer = if number.is_nan() { 0.0 } else { number.trunc() };
-        if !(0.0..=9_007_199_254_740_991.0).contains(&integer) {
-            return Err(Self::exception(
-                ExceptionKind::RangeError,
-                span,
-                "ArrayBuffer length is outside the safe index range",
-            ));
-        }
-        Ok(integer as u64)
+        self.index_from_value(
+            value,
+            span,
+            "ArrayBuffer length is outside the safe index range",
+        )
     }
 
     // GetArrayBufferMaxByteLengthOption (25.1.3.7), shared by both buffer kinds.
@@ -378,21 +372,6 @@ impl Realm {
         Ok(species)
     }
 
-    pub(super) fn array_buffer_relative_index(
-        &mut self,
-        value: Value,
-        length: u64,
-        span: Span,
-    ) -> Result<u64, Error> {
-        let number = self.number(value, span)?;
-        let integer = if number.is_nan() { 0.0 } else { number.trunc() };
-        Ok(if integer < 0.0 {
-            (length as f64 + integer).max(0.0)
-        } else {
-            integer.min(length as f64)
-        } as u64)
-    }
-
     fn array_buffer_slice(
         &mut self,
         source: ObjectHandle,
@@ -402,11 +381,11 @@ impl Realm {
         span: Span,
     ) -> Result<Value, Error> {
         Self::array_buffer_attached(original, span)?;
-        let first = self.array_buffer_relative_index(start, original.byte_length, span)?;
+        let first = self.relative_index(start, original.byte_length, span)?;
         let end = if matches!(end, Value::Undefined) {
             original.byte_length
         } else {
-            self.array_buffer_relative_index(end, original.byte_length, span)?
+            self.relative_index(end, original.byte_length, span)?
         };
         let length = end.saturating_sub(first);
         let default = self

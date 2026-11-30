@@ -44,6 +44,7 @@ mod error;
 mod finalization_registry;
 mod global_metadata;
 mod import_call;
+mod indexed_search;
 mod instance;
 mod iterator;
 pub(crate) use iterator::IteratorRecord;

@@ -16,11 +16,11 @@ impl Realm {
             unreachable!("ToObject");
         };
         let length = self.length_of_array_like(&object, span)?;
-        let start = self.array_relative_index(start, length, span)?;
+        let start = self.relative_index(start, length, span)?;
         let end = if matches!(end, Value::Undefined) {
             length
         } else {
-            self.array_relative_index(end, length, span)?
+            self.relative_index(end, length, span)?
         };
         for index in start..end {
             self.tick(span)?;
@@ -42,12 +42,12 @@ impl Realm {
             unreachable!("ToObject");
         };
         let length = self.length_of_array_like(&object, span)?;
-        let target = self.array_relative_index(target, length, span)?;
-        let start = self.array_relative_index(start, length, span)?;
+        let target = self.relative_index(target, length, span)?;
+        let start = self.relative_index(start, length, span)?;
         let end = if matches!(end, Value::Undefined) {
             length
         } else {
-            self.array_relative_index(end, length, span)?
+            self.relative_index(end, length, span)?
         };
         // A negative specification count performs no iterations. Saturation
         // represents it as zero without narrowing the ToLength index range.
@@ -64,20 +64,5 @@ impl Realm {
             self.copy_array_element(&object, start + offset, target + offset, span)?;
         }
         Ok(Value::Object(object))
-    }
-
-    pub(super) fn array_relative_index(
-        &mut self,
-        value: Value,
-        length: u64,
-        span: Span,
-    ) -> Result<u64, Error> {
-        let number = self.number(value, span)?;
-        let integer = if number.is_nan() { 0.0 } else { number.trunc() };
-        Ok(if integer < 0.0 {
-            (length as f64 + integer).max(0.0)
-        } else {
-            integer.min(length as f64)
-        } as u64)
     }
 }

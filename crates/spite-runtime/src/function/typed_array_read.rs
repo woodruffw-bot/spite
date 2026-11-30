@@ -1,5 +1,6 @@
 //! TypedArray indexed access, searches, reductions, and strings (23.2.3).
 
+use super::indexed_search::IndexedSearch;
 use super::typed_array_methods::Method;
 use crate::{Error, ExceptionKind, ObjectHandle, Realm, Value};
 use spite_core::{JsString, Span};
@@ -22,15 +23,22 @@ impl Realm {
                 arguments.next().unwrap_or(Value::Undefined),
                 span,
             ),
-            Method::Includes | Method::IndexOf | Method::LastIndexOf => self
-                .typed_array_read_search(
-                    method,
+            Method::Includes | Method::IndexOf | Method::LastIndexOf => {
+                let kind = match method {
+                    Method::Includes => IndexedSearch::Includes,
+                    Method::IndexOf => IndexedSearch::IndexOf,
+                    Method::LastIndexOf => IndexedSearch::LastIndexOf,
+                    _ => unreachable!("only TypedArray search methods reach this dispatch"),
+                };
+                self.indexed_search(
                     &witness.object,
                     witness.length,
+                    kind,
                     arguments.next().unwrap_or(Value::Undefined),
                     arguments.next(),
                     span,
-                ),
+                )
+            }
             Method::Reduce | Method::ReduceRight => self.typed_array_read_reduce(
                 &witness.object,
                 witness.length,
@@ -74,8 +82,7 @@ impl Realm {
         span: Span,
     ) -> Result<Value, Error> {
         // 23.2.3.1: use the captured length, then Get the live indexed value.
-        let number = self.number(index, span)?;
-        let relative = if number.is_nan() { 0.0 } else { number.trunc() };
+        let relative = self.integer_or_infinity(index, span)?;
         let index = if relative >= 0.0 {
             relative
         } else {
@@ -86,84 +93,6 @@ impl Realm {
         }
         // The witness bounds finite integral indices below 2^53 - 1.
         self.get_property(object, &JsString::from_index(index as u64), span)
-    }
-
-    fn typed_array_read_search(
-        &mut self,
-        method: Method,
-        object: &ObjectHandle,
-        length: u64,
-        search: Value,
-        from: Option<Value>,
-        span: Span,
-    ) -> Result<Value, Error> {
-        // 23.2.3.16/.17/.20 differ in equality, presence, and direction.
-        let includes = matches!(method, Method::Includes);
-        let backwards = matches!(method, Method::LastIndexOf);
-        let missing = if includes {
-            Value::Boolean(false)
-        } else {
-            Value::Number(-1.0)
-        };
-        if length == 0 {
-            // All three skip fromIndex conversion for an initially empty view.
-            return Ok(missing);
-        }
-        let number = match from {
-            None if backwards => (length - 1) as f64,
-            value => self.number(value.unwrap_or(Value::Undefined), span)?,
-        };
-        let integer = if number.is_nan() { 0.0 } else { number.trunc() };
-        let start = if integer >= 0.0 {
-            if backwards {
-                integer.min((length - 1) as f64)
-            } else {
-                integer
-            }
-        } else if backwards {
-            length as f64 + integer
-        } else {
-            (length as f64 + integer).max(0.0)
-        };
-        // This handles both infinities before narrowing to an unsigned index.
-        if start < 0.0 || start >= length as f64 {
-            return Ok(missing);
-        }
-        let start = start as u64;
-        let count = if backwards { start + 1 } else { length - start };
-        for offset in 0..count {
-            self.tick(span)?;
-            let index = if backwards {
-                start - offset
-            } else {
-                start + offset
-            };
-            let key = JsString::from_index(index);
-            // Invalidated indices remain terminal at the exotic object.
-            // includes reads undefined; strict searches skip the absent index.
-            if !includes && !self.has_property(object, &key, span)? {
-                continue;
-            }
-            let element = self.get_property(object, &key, span)?;
-            let equal = self.object_work(span, |_, budget| {
-                budget.value(&search)?;
-                budget.value(&element)?;
-                Ok(match (&search, &element) {
-                    (Value::Number(a), Value::Number(b)) if includes => {
-                        a == b || (a.is_nan() && b.is_nan())
-                    }
-                    _ => search.strictly_equal(&element),
-                })
-            })?;
-            if equal {
-                return Ok(if includes {
-                    Value::Boolean(true)
-                } else {
-                    Value::Number(index as f64)
-                });
-            }
-        }
-        Ok(missing)
     }
 
     fn typed_array_read_reduce(

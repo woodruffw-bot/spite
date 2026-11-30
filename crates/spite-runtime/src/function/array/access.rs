@@ -14,8 +14,7 @@ impl Realm {
             unreachable!("ToObject");
         };
         let length = self.length_of_array_like(&object, span)?;
-        let number = self.number(index, span)?;
-        let relative = if number.is_nan() { 0.0 } else { number.trunc() };
+        let relative = self.integer_or_infinity(index, span)?;
         let index = if relative >= 0.0 {
             relative
         } else {
