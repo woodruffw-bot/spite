@@ -296,6 +296,19 @@ impl Realm {
                 arguments.next().unwrap_or(Value::Undefined),
                 span,
             ),
+            // Revivers, replacers and toJSON hooks can synchronously invoke
+            // these built-ins again. Bypass the general native frame.
+            Builtin::JsonParse => self.json_parse(
+                arguments.next().unwrap_or(Value::Undefined),
+                arguments.next().unwrap_or(Value::Undefined),
+                span,
+            ),
+            Builtin::JsonStringify => self.json_stringify(
+                arguments.next().unwrap_or(Value::Undefined),
+                arguments.next().unwrap_or(Value::Undefined),
+                arguments.next().unwrap_or(Value::Undefined),
+                span,
+            ),
             Builtin::FunctionCall => {
                 // 20.2.3.3 is a tail call. Transfer ownership of the receiver and
                 // advance the argument iterator without Rust stack recursion.

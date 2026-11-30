@@ -642,21 +642,13 @@ impl Realm {
                     _ => unreachable!("global numeric predicate"),
                 }))
             }
-            Builtin::JsonParse => self.json_parse(
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                span,
-            ),
+            Builtin::JsonParse | Builtin::JsonStringify => {
+                unreachable!("JSON callbacks are handled by callable dispatch")
+            }
             Builtin::JsonRaw => self.json_raw(arguments.next().unwrap_or(Value::Undefined), span),
             Builtin::JsonIsRaw => {
                 self.json_is_raw(arguments.next().unwrap_or(Value::Undefined), span)
             }
-            Builtin::JsonStringify => self.json_stringify(
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                span,
-            ),
             Builtin::ParseFloat => self
                 .parse_float(arguments.next().unwrap_or(Value::Undefined), span)
                 .map(Value::Number),

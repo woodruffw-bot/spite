@@ -84,6 +84,9 @@ separate native frame before executing the body. A shared call context restores
 the caller's scopes, variable environment, strictness, and module on completion
 or failure. Source invocations dispatch separately from native algorithms so
 their bodies do not retain the native dispatch frame.
+JSON parsing and serialization enter their own algorithms directly when called
+as built-ins, so nested reviver, replacer, and `toJSON` calls avoid the general
+native dispatch frame.
 Calls and construction expressions use dedicated evaluation frames to reduce
 native stack use during recursion.
 Construction follows ordinary explicit class links iteratively when a same-realm

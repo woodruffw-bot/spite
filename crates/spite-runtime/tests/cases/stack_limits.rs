@@ -77,6 +77,24 @@ fn recursion_limits_work_on_a_two_mebibyte_thread_stack() {
             "let o={name:{toString:()=>Error.prototype.toString.call(o)}};",
             "Error.prototype.toString.call(o)",
         ),
+        (
+            r#"
+                function revive(key, value) {
+                    if (key) return JSON.parse('{"x":0}', revive).x;
+                    return value;
+                }
+            "#,
+            r#"JSON.parse('{"x":0}', revive)"#,
+        ),
+        (
+            r#"
+                function replace(key, value) {
+                    if (key) return JSON.stringify({ x: 0 }, replace);
+                    return value;
+                }
+            "#,
+            "JSON.stringify({ x: 0 }, replace)",
+        ),
     ]
     .into_iter()
     .enumerate()
