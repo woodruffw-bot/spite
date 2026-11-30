@@ -42888,6 +42888,8 @@ test/staging/sm/syntax/yield-as-identifier.js	-	-	-
 test/staging/sm/types/8.12.5-01.js	-	-	-
 test/staging/top-level-await/tla-hang-entry.js	-	-	-
 
+test/annexB/language/expressions/template-literal/legacy-octal-escape-sequence-non-strict.js	-	-	-
+test/annexB/language/expressions/template-literal/legacy-octal-escape-sequence-strict.js	475	480	legacy numeric literals and escapes are forbidden in strict code
 # serial
 test/staging/sm/TypedArray/sort_large_countingsort.js	-	-	-
 test/staging/sm/Array/toSpliced-dense.js	-	-	-

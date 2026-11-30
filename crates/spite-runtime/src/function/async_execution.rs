@@ -467,9 +467,7 @@ impl Realm {
         let statement = active_statement(&data.body, data.statement.as_ref());
         self.tick(statement.span)?;
         let value = match &statement.kind {
-            StatementKind::Function(_function) => {
-                #[cfg(feature = "annex_b")]
-                self.evaluate_annex_b_function_alias(_function)?;
+            StatementKind::Function(_) => {
                 return Ok(Step::Complete(Completion::normal(None)));
             }
             StatementKind::Class(class) => {

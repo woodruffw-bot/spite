@@ -162,7 +162,9 @@ impl Realm {
         &mut self,
         function: &Function,
     ) -> Result<(), Error> {
-        let name = function.name.as_ref().expect("named declaration");
+        let Some(name) = &function.name else {
+            return Ok(());
+        };
         if !self.block_function_aliases.contains(name.span) {
             return Ok(());
         }

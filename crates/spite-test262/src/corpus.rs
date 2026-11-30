@@ -191,8 +191,8 @@ fn read_manifest(root: &Path) -> io::Result<(String, String)> {
 fn append_annex_b_inventory(root: &Path, manifest: String) -> io::Result<String> {
     match fs::read_to_string(root.join("runner-annex-b.tsv")) {
         Ok(annex_b) => {
-            // The base inventory reserves a serial tail for resource-intensive
-            // cases. Keep the Annex B inventory in the parallel prefix.
+            // Insert the Annex B cases before the base inventory's serial tail.
+            // The Annex B inventory can start that tail with its own marker.
             let serial = manifest
                 .split_inclusive('\n')
                 .take_while(|line| line.trim_end_matches(['\r', '\n']) != "# serial")

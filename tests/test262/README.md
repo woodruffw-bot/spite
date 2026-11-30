@@ -15,8 +15,14 @@ cargo xtask test262
 This uses the optimized conformance profile with debug assertions and overflow
 checks. Each original runs with the harness, modes, and phases in its frontmatter. Each variant starts in a fresh realm with runtime quotas
 disabled. The gate uses three workers and preserves manifest order in its report.
-Rows after `# serial` in `runner.tsv` run one at a time after the workers finish.
 The default `annex_b` feature adds the cases in `runner-annex-b.tsv`.
+The runner executes each inventory's serial tail after its parallel cases.
+
+Run the same gate with Annex B disabled.
+
+```sh
+cargo test -p spite-test262 --profile conformance --test conformance --locked --no-default-features
+```
 
 Use the serial CLI to print a report for each variant.
 

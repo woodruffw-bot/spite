@@ -12,6 +12,7 @@ use std::sync::atomic::Ordering;
 
 const RETAINED: &str = "test/built-ins/retained.js";
 const PENDING: &str = "test/built-ins/RegExp/property-escapes/pending.js";
+const LEGACY_REGEXP: &str = "test/annexB/built-ins/RegExp/legacy-accessors/example.js";
 const STAGING: &str = "test/staging/pending.js";
 
 struct Corpus(PathBuf);
@@ -30,7 +31,7 @@ impl Corpus {
             (RETAINED, "retained;\n", true),
             (PENDING, "pending;\n", false),
             ("test/built-ins/helper_FIXTURE.js", "helper;\n", true),
-            ("test/annexB/optional.js", "optional;\n", false),
+            (LEGACY_REGEXP, "optional;\n", false),
             (STAGING, "pending;\n", false),
             ("harness/assert.js", "assert;\n", true),
         ] {
@@ -62,7 +63,12 @@ impl Corpus {
         );
         corpus.write("manifest.tsv", &manifest);
         corpus.write("runner.tsv", &format!("{RETAINED}\t-\t-\t-\n"));
-        corpus.write("audit/scope.tsv", &format!("baseline-review\t{PENDING}\noptional-annex-b\ttest/annexB/optional.js\nstaging-review\t{STAGING}\n"));
+        corpus.write(
+            "audit/scope.tsv",
+            &format!(
+                "baseline-review\t{PENDING}\noutside-edition17:legacy-regexp\t{LEGACY_REGEXP}\nstaging-review\t{STAGING}\n"
+            ),
+        );
         corpus
     }
 
@@ -144,7 +150,7 @@ fn every_unretained_original_needs_an_explicit_entry() {
     let corpus = Corpus::new();
     corpus.write(
         "audit/scope.tsv",
-        "optional-annex-b\ttest/annexB/optional.js\n",
+        &format!("outside-edition17:legacy-regexp\t{LEGACY_REGEXP}\n"),
     );
     corpus.rejects("account for every unretained");
 }
@@ -176,7 +182,7 @@ fn scope_duplicates_and_inappropriate_categories_fail() {
             "duplicate scope",
         ),
         (
-            original.replace("baseline-review", "optional-annex-b"),
+            original.replace("baseline-review", "outside-edition17:legacy-regexp"),
             "invalid scope",
         ),
         (

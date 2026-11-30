@@ -183,14 +183,18 @@ fn retained(root: &Path, entries: &Entries) -> Result<BTreeSet<String>> {
 
 fn valid_disposition(reason: &str, path: &str) -> bool {
     let prefixes: &[&str] = match reason {
-        "optional-annex-b" => &["test/annexB/"],
         "edition17-arguments-binding" => {
             &["test/annexB/language/function-code/block-decl-func-skip-arguments.js"]
         }
+        "edition17-block-function-scope" => &[
+            "test/staging/sm/lexical-environment/block-scoped-functions-annex-b-label.js",
+            "test/staging/sm/lexical-environment/block-scoped-functions-deprecated-redecl.js",
+        ],
         "outside-edition17:legacy-regexp" => &[
             "test/annexB/built-ins/RegExp/legacy-accessors/",
             "test/annexB/built-ins/RegExp/prototype/compile/this-cross-realm-instance.js",
             "test/annexB/built-ins/RegExp/prototype/compile/this-subclass-instance.js",
+            "test/staging/sm/statements/regress-642975.js",
         ],
         "outside-ecma262" => &["test/intl402/"],
         "harness-self-test" => &["test/harness/"],
@@ -206,7 +210,6 @@ fn valid_disposition(reason: &str, path: &str) -> bool {
             "test/language/statements/class/",
             "test/staging/",
         ],
-        "optional-annex-b-dependent" => &["test/built-ins/", "test/language/", "test/staging/"],
         "optional-function-introspection" => &[
             "test/built-ins/Function/",
             "test/language/arguments-object/",

@@ -30,6 +30,7 @@ implementation constraints.
 The adapter compiles ordinary Pattern input as UTF-16 code units, Unicode
 Pattern input as decoded code points. Group IdentifierNames retain Unicode
 decoding in both modes, including surrogate pairs and braced escapes.
+Braced code-point escapes in Pattern atoms require Unicode mode.
 
 Unicode tables and their generated property tests were regenerated with the
 upstream `gen-unicode` tool from Unicode 18.0.0. Exact source URLs and SHA-256

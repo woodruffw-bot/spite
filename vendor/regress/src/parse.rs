@@ -1874,8 +1874,8 @@ where
     fn try_escape_unicode_sequence(&mut self) -> Option<u32> {
         let mut orig_input = self.input.clone();
 
-        // Support \u{X..X} (Unicode CodePoint)
-        if self.try_consume('{') {
+        // RegExpUnicodeEscapeSequence allows braced code points in Unicode mode.
+        if self.flags.unicode && self.try_consume('{') {
             let mut s = String::new();
             loop {
                 match self.next().and_then(char::from_u32) {

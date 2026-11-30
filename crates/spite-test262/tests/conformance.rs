@@ -14,12 +14,12 @@ fn pinned_corpus_runs_all_reviewed_variants() {
     assert!(report.is_success(), "{report:#?}");
     assert_eq!(report.revision, "7ab7fafa0003f73fc85c1b95d88094d33f7eb8bd");
     let (annex_tests, annex_variants) = if cfg!(feature = "annex_b") {
-        (1057, 1322)
+        (1092, 1380)
     } else {
         (0, 0)
     };
-    assert_eq!(report.tests.len(), 42892 + annex_tests);
-    assert_eq!(report.counts()["passed"], 82580 + annex_variants);
+    assert_eq!(report.tests.len(), 42894 + annex_tests);
+    assert_eq!(report.counts()["passed"], 82582 + annex_variants);
     assert!(
         report
             .counts()

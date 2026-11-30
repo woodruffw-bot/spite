@@ -20,8 +20,20 @@ fn labelled_functions_follow_their_statement_list_scope() {
             const first = outer();
             label: other: function outer() { return 1; }
             let middle;
-            { middle = inner(); label: function inner() { return 2; } }
-            first === 1 && middle === 2 && typeof inner === 'undefined'
+            {
+                middle = inner();
+                label: function inner() { return 2; }
+                label: other: function nested() { return 3; }
+                if (typeof nested !== 'undefined') throw new Error('nested label');
+            }
+            let last;
+            {
+                last = duplicate();
+                function duplicate() { return 4; }
+                function duplicate() { return 5; }
+            }
+            first === 1 && middle === 2 && last === 5 &&
+                typeof inner === 'undefined' && typeof duplicate === 'undefined'
         "#,
     );
 }
