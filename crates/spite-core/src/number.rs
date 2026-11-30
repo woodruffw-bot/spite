@@ -4,6 +4,7 @@
 ///
 /// Accepts ASCII digits only; rejects empty or invalid input. Rounds once,
 /// with ties to even.
+#[must_use]
 pub fn parse_radix_integer(digits: &str, radix: u32) -> Option<f64> {
     if !matches!(radix, 2 | 8 | 16)
         || digits.is_empty()

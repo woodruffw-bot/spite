@@ -63,6 +63,7 @@ impl TransitionRule {
     /// native `i32` years and offsets are representable in the `i128` result.
     /// Invalid rule fields return `None`; transitions are never clamped to the
     /// given year or clipped to Date's range. No leap seconds are represented.
+    #[must_use]
     pub fn epoch_milliseconds(
         self,
         year: i32,

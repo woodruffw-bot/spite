@@ -13,6 +13,7 @@ pub const MAX_TIME_VALUE: i64 = 8_640_000_000_000_000;
 /// Finite values truncate toward zero and both zero signs become positive zero.
 /// This is the Date domain prescribed by
 /// [TimeClip](https://262.ecma-international.org/17.0/#sec-timeclip).
+#[must_use]
 pub fn time_clip(time: f64) -> f64 {
     if !time.is_finite() || time.abs() > MAX_TIME_VALUE as f64 {
         return f64::NAN;
@@ -30,6 +31,7 @@ fn integer(value: f64) -> f64 {
 /// NaN remains NaN; other inputs truncate toward zero, including signed zero.
 /// Infinities remain infinite. Interchange string years do not use this operation.
 /// See [MakeFullYear](https://262.ecma-international.org/17.0/#sec-makefullyear).
+#[must_use]
 pub fn make_full_year(year: f64) -> f64 {
     let year = integer(year);
     if (0.0..=99.0).contains(&year) {
@@ -44,6 +46,7 @@ pub fn make_full_year(year: f64) -> f64 {
 /// Non-finite inputs yield NaN. Finite inputs are truncated individually before
 /// computing hours, minutes, seconds, and milliseconds in that order
 /// ([MakeTime](https://262.ecma-international.org/17.0/#sec-maketime)).
+#[must_use]
 pub fn make_time(hour: f64, minute: f64, second: f64, millisecond: f64) -> f64 {
     if [hour, minute, second, millisecond]
         .into_iter()
@@ -59,6 +62,7 @@ pub fn make_time(hour: f64, minute: f64, second: f64, millisecond: f64) -> f64 {
 ///
 /// Finite results can exceed TimeClip's domain; clipping is a separate step
 /// ([MakeDate](https://262.ecma-international.org/17.0/#sec-makedate)).
+#[must_use]
 pub fn make_date(day: f64, time: f64) -> f64 {
     if !day.is_finite() || !time.is_finite() {
         return f64::NAN;
@@ -73,6 +77,7 @@ pub fn make_date(day: f64, time: f64) -> f64 {
 /// other years use a sign and six digits. Output always includes seconds, three
 /// millisecond digits, and Z, matching the finite branch of
 /// [Date.prototype.toISOString](https://262.ecma-international.org/17.0/#sec-date.prototype.toisostring).
+#[must_use]
 pub fn format_iso_date_time(time: i64) -> Option<JsString> {
     let date = UtcDateTime::from_time_value(time)?;
     let mut text = String::with_capacity(27);
@@ -125,6 +130,7 @@ impl UtcDateTime {
     /// YearFromTime using a fixed calendar interval containing the complete
     /// TimeClip domain, without scanning years or allocating
     /// ([YearFromTime](https://262.ecma-international.org/17.0/#sec-yearfromtime)).
+    #[must_use]
     pub fn from_time_value(time: i64) -> Option<Self> {
         if !(-MAX_TIME_VALUE..=MAX_TIME_VALUE).contains(&time) {
             return None;
@@ -139,6 +145,7 @@ impl UtcDateTime {
     /// `i64` input has a Gregorian year representable by `i32`. Inputs outside
     /// the clipped Number domain use mathematical integer day division; this
     /// does not replace wide Number arithmetic in MakeDay's witness checks.
+    #[must_use]
     pub fn from_epoch_milliseconds(time: i64) -> Self {
         let day = time.div_euclid(MS_PER_DAY);
         let (mut lower, mut upper) = if (-MAX_TIME_VALUE..=MAX_TIME_VALUE).contains(&time) {

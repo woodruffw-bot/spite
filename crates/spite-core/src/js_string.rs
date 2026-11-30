@@ -12,6 +12,7 @@ pub struct JsString(Arc<[u16]>);
 
 impl JsString {
     /// Creates a string without validating surrogate pairing.
+    #[must_use]
     pub fn from_code_units(units: Vec<u16>) -> Self {
         Self(units.into())
     }
@@ -19,6 +20,7 @@ impl JsString {
     /// Creates the exact decimal representation of an unsigned property index.
     ///
     /// Formats the integer directly, without converting it to an ECMAScript Number.
+    #[must_use]
     pub fn from_index(mut index: u64) -> Self {
         let mut units = [0u16; 20];
         let mut start = units.len();
@@ -33,16 +35,19 @@ impl JsString {
     }
 
     /// Returns the underlying UTF-16 code units.
+    #[must_use]
     pub fn code_units(&self) -> &[u16] {
         &self.0
     }
 
     /// Returns the number of code units, as used by JavaScript string lengths.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.0.len()
     }
 
     /// Returns whether this string is empty.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -53,6 +58,10 @@ impl JsString {
     }
 
     /// Concatenates two strings without interpreting surrogate pairs.
+    ///
+    /// # Panics
+    /// Panics if the combined code units exceed the platform’s maximum allocation size.
+    #[must_use]
     pub fn concat(&self, other: &Self) -> Self {
         if self.is_empty() {
             return other.clone();

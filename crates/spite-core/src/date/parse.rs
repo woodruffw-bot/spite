@@ -47,6 +47,7 @@ impl DateTimeString {
     /// before the range check, including at TimeClip endpoints. Integer work
     /// stays exact until the final conversion of an in-range time value.
     /// See [Date.parse](https://262.ecma-international.org/17.0/#sec-date.parse).
+    #[must_use]
     pub fn utc_time_value(&self) -> Option<f64> {
         let Some(nominal) = self.nominal_epoch_milliseconds() else {
             return Some(f64::NAN);
@@ -111,6 +112,7 @@ impl DateTimeString {
 /// clipping instants, or applying implementation-specific fallback formats.
 /// See [Date Time String Format](https://262.ecma-international.org/17.0/#sec-date-time-string-format)
 /// and [Date.parse](https://262.ecma-international.org/17.0/#sec-date.parse).
+#[must_use]
 pub fn parse_date_time_string(source: &JsString) -> Option<DateTimeString> {
     let mut input = Input {
         units: source.code_units(),

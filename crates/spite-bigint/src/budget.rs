@@ -11,17 +11,20 @@ pub struct Budget {
 
 impl Budget {
     /// Sets the maximum result magnitude in bits and available work units.
+    #[must_use]
     pub fn new(max_bits: usize, work: usize) -> Self {
         Self::with_work_limit(max_bits, Some(work))
     }
 
     /// Sets the maximum result magnitude and an optional work limit.
     /// `None` disables work accounting while retaining the result size limit.
+    #[must_use]
     pub fn with_work_limit(max_bits: usize, work: Option<usize>) -> Self {
         Self::with_limits(Some(max_bits), work)
     }
 
     /// Sets optional result-magnitude and work limits. `None` disables a quota.
+    #[must_use]
     pub fn with_limits(max_bits: Option<usize>, work: Option<usize>) -> Self {
         Self {
             max_bits,
@@ -30,6 +33,7 @@ impl Budget {
     }
 
     /// Returns the unspent work units, or `None` when work is unlimited.
+    #[must_use]
     pub fn remaining_work(&self) -> Option<usize> {
         self.remaining_work
     }

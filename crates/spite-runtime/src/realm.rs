@@ -53,6 +53,7 @@ impl Default for Realm {
 
 impl Realm {
     /// Creates a realm with explicit host limits.
+    #[must_use]
     pub fn new(limits: Limits) -> Self {
         Self {
             record: realm_record::RealmRecord::default(),
@@ -83,6 +84,7 @@ impl Realm {
     /// The policy is fixed for this Realm. Notifications can arrive from other
     /// agents sharing its native backing. This constructor starts no thread;
     /// [`Self::new`] and [`Self::default`] create nonsuspending agents.
+    #[must_use]
     pub fn new_suspending(limits: Limits) -> Self {
         let mut realm = Self::new(limits);
         realm.can_suspend = true;

@@ -168,6 +168,7 @@ impl Realm {
     /// Queued notifications return zero; unnotified infinite waits have no deadline.
     /// This query does not initialize a Realm
     /// or run JavaScript; evaluation never sleeps or starts background timers.
+    #[must_use]
     pub fn next_atomics_wait_delay(&self) -> Option<Duration> {
         let now = Instant::now();
         let waits = self.atomic_waits.as_ref()?;

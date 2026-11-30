@@ -7,6 +7,7 @@ use std::cmp::Ordering;
 ///
 /// Implements IdentifierStartChar from ECMA-262 section 12.7 using the pinned
 /// Unicode ID_Start property plus `$` and `_`.
+#[must_use]
 pub fn is_identifier_start(c: char) -> bool {
     if c.is_ascii() {
         c.is_ascii_alphabetic() || matches!(c, '$' | '_')
@@ -19,6 +20,7 @@ pub fn is_identifier_start(c: char) -> bool {
 ///
 /// Implements IdentifierPartChar from ECMA-262 section 12.7 using the pinned
 /// Unicode ID_Continue property plus `$`. ID_Continue includes `_` and joiners.
+#[must_use]
 pub fn is_identifier_part(c: char) -> bool {
     if c.is_ascii() {
         c.is_ascii_alphanumeric() || matches!(c, '$' | '_')

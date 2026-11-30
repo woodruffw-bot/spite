@@ -25,6 +25,7 @@ pub enum PropertyKeyRef<'key> {
 
 impl<'key> PropertyKeyRef<'key> {
     /// Borrows a string key, or returns `None` for a symbol key.
+    #[must_use]
     pub fn as_string(self) -> Option<&'key JsString> {
         match self {
             Self::String(value) => Some(value),
@@ -62,6 +63,7 @@ impl<'key> From<&PropertyKeyRef<'key>> for PropertyKeyRef<'key> {
 
 impl PropertyKey {
     /// Borrows a string key, or returns `None` for a symbol key.
+    #[must_use]
     pub fn as_string(&self) -> Option<&JsString> {
         match self {
             Self::String(value) => Some(value),
@@ -70,6 +72,7 @@ impl PropertyKey {
     }
 
     /// Borrows a symbol key, or returns `None` for a string key.
+    #[must_use]
     pub fn as_symbol(&self) -> Option<&JsSymbol> {
         match self {
             Self::Symbol(value) => Some(value),

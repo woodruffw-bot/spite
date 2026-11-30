@@ -14,6 +14,7 @@ pub struct Span {
 
 impl Span {
     /// Creates a source range.
+    #[must_use]
     pub const fn new(start: usize, end: usize) -> Self {
         Self { start, end }
     }

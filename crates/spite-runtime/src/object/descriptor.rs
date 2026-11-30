@@ -40,6 +40,7 @@ pub enum Property {
 
 impl Property {
     /// Borrows data attributes, or returns None for an accessor.
+    #[must_use]
     pub fn as_data(&self) -> Option<&DataProperty> {
         match self {
             Self::Data(data) => Some(data),
@@ -48,6 +49,7 @@ impl Property {
     }
 
     /// Returns the enumerable attribute regardless of property kind.
+    #[must_use]
     pub fn enumerable(&self) -> bool {
         match self {
             Self::Data(data) => data.enumerable,
@@ -56,6 +58,7 @@ impl Property {
     }
 
     /// Returns the configurable attribute regardless of property kind.
+    #[must_use]
     pub fn configurable(&self) -> bool {
         match self {
             Self::Data(data) => data.configurable,

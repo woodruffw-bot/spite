@@ -37,6 +37,7 @@ impl Mode {
     /// Applies only the strict-mode transformation specified by INTERPRETING.md.
     /// Raw and module sources remain unchanged because their planned modes do not
     /// request an injected directive.
+    #[must_use]
     pub fn prepare_source<'a>(self, source: &'a str) -> Cow<'a, str> {
         if self == Self::StrictScript {
             Cow::Owned(format!("\"use strict\";\n{source}"))
@@ -246,11 +247,13 @@ impl Metadata {
     }
 
     /// Returns whether a known execution flag was present.
+    #[must_use]
     pub fn has_flag(&self, flag: &str) -> bool {
         self.flags.contains(flag)
     }
 
     /// Plans all required variants, including the default pair of Script modes.
+    #[must_use]
     pub fn modes(&self) -> Vec<Mode> {
         if self.has_flag("module") {
             vec![Mode::Module]
@@ -264,6 +267,7 @@ impl Metadata {
     }
 
     /// Lists harness files in execution order; raw tests have no harness.
+    #[must_use]
     pub fn harness_files(&self) -> Vec<&str> {
         if self.has_flag("raw") {
             return Vec::new();

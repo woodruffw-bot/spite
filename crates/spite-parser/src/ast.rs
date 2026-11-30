@@ -17,16 +17,19 @@ pub struct Module {
 
 impl Module {
     /// Returns static export declarations in source order.
+    #[must_use]
     pub fn exports(&self) -> &[ExportDeclaration] {
         &self.exports
     }
 
     /// Returns static import declarations in source order.
+    #[must_use]
     pub fn imports(&self) -> &[ImportDeclaration] {
         &self.imports
     }
 
     /// Returns retained top-level statements in source order.
+    #[must_use]
     pub fn statements(&self) -> &[Statement] {
         &self.statements
     }
@@ -35,6 +38,7 @@ impl Module {
     ///
     /// Function and class static-block bodies share this statement-list storage.
     /// The Module parser has already applied the Module grammar and early errors.
+    #[must_use]
     pub fn body(&self) -> FunctionBody {
         FunctionBody {
             statements: self.statements.clone().into(),
@@ -209,18 +213,22 @@ pub struct Script {
 
 impl Script {
     /// Returns top-level statements in source order.
+    #[must_use]
     pub fn statements(&self) -> &[Statement] {
         &self.statements
     }
     /// Returns whether a Use Strict Directive enables strict mode.
+    #[must_use]
     pub fn is_strict(&self) -> bool {
         self.strict
     }
     /// Returns direct function declarations in source order, including repeats.
+    #[must_use]
     pub fn function_declarations(&self) -> Vec<&Function> {
         functions_in(&self.statements)
     }
     /// Returns Script-scoped var names in source order, including repeats.
+    #[must_use]
     pub fn var_declarations(&self) -> Vec<BoundName<'_>> {
         let mut declarations = Vec::new();
         for statement in &self.statements {
@@ -288,6 +296,7 @@ pub enum ClassElement {
 
 impl ClassElement {
     /// Whether this element belongs to the constructor rather than instances.
+    #[must_use]
     pub fn is_static(&self) -> bool {
         match self {
             Self::Method { is_static, .. } | Self::Field { is_static, .. } => *is_static,
@@ -296,6 +305,7 @@ impl ClassElement {
     }
 
     /// Element name, or `None` for a static initialization block.
+    #[must_use]
     pub fn name(&self) -> Option<&PropertyName> {
         match self {
             Self::Method { property, .. } => Some(&property.name),
@@ -305,6 +315,7 @@ impl ClassElement {
     }
 
     /// Complete element range.
+    #[must_use]
     pub fn span(&self) -> Span {
         match self {
             Self::Method { property, .. } => property.span,
@@ -361,18 +372,22 @@ pub struct FunctionBody {
 
 impl FunctionBody {
     /// Returns the function's top-level statements.
+    #[must_use]
     pub fn statements(&self) -> &[Statement] {
         &self.statements
     }
     /// Returns the strictness recorded for this statement list.
+    #[must_use]
     pub fn is_strict(&self) -> bool {
         self.strict
     }
     /// Returns direct function declarations, excluding nested blocks/functions.
+    #[must_use]
     pub fn function_declarations(&self) -> Vec<&Function> {
         functions_in(&self.statements)
     }
     /// Returns function-scoped var names, excluding nested functions.
+    #[must_use]
     pub fn var_declarations(&self) -> Vec<BoundName<'_>> {
         let mut declarations = Vec::new();
         for statement in self.statements.iter() {
@@ -623,6 +638,7 @@ pub struct BindingPattern {
 
 impl BindingPattern {
     /// Collects bound identifier names and their source ranges in source order.
+    #[must_use]
     pub fn bound_names(&self) -> Vec<(&str, Span)> {
         if let BindingPatternKind::Identifier(name) = &self.kind {
             return vec![(name.as_str(), self.span)];
@@ -774,6 +790,7 @@ pub enum AssignmentTarget {
 
 impl AssignmentTarget {
     /// Source range of the reference or nested pattern.
+    #[must_use]
     pub fn span(&self) -> Span {
         match self {
             Self::Reference(expression) => expression.span,
@@ -944,6 +961,7 @@ pub enum Parameter {
 
 impl Parameter {
     /// Returns the parameter's binding target and any top-level initializer.
+    #[must_use]
     pub fn binding(&self) -> &BindingElement {
         match self {
             Self::Ordinary(binding) | Self::Rest(binding) => binding,
@@ -951,17 +969,20 @@ impl Parameter {
     }
 
     /// Whether this is an ordinary identifier without a default initializer.
+    #[must_use]
     pub fn is_simple(&self) -> bool {
         matches!(self, Self::Ordinary(binding) if binding.initializer.is_none()
             && matches!(binding.pattern.kind, BindingPatternKind::Identifier(_)))
     }
 
     /// Whether this parameter has a default or computed key anywhere in its pattern.
+    #[must_use]
     pub fn contains_expression(&self) -> bool {
         self.expression_depth() != 0
     }
 
     /// Whether this parameter contributes to length before the first default or rest.
+    #[must_use]
     pub fn counts_toward_length(&self) -> bool {
         matches!(self, Self::Ordinary(binding) if binding.initializer.is_none())
     }
@@ -999,21 +1020,25 @@ pub struct FunctionSource {
 
 impl FunctionSource {
     /// Returns the original encoded byte range of this definition.
+    #[must_use]
     pub fn span(&self) -> Span {
         self.span
     }
 
     /// Returns original UTF-8 source, or `None` if it contains lone surrogates.
+    #[must_use]
     pub fn as_str(&self) -> Option<&str> {
         self.text.as_utf8(self.span.start..self.span.end)
     }
 
     /// Returns the exact original UTF-16 source, including lone surrogates.
+    #[must_use]
     pub fn to_js_string(&self) -> JsString {
         self.text.to_js_string(self.span.start..self.span.end)
     }
 
     /// Returns the encoded byte length; each lone surrogate occupies three bytes.
+    #[must_use]
     pub fn byte_len(&self) -> usize {
         self.span.end - self.span.start
     }
@@ -1043,6 +1068,7 @@ pub enum ArrayElement {
 
 impl ArrayElement {
     /// Returns the expression evaluated for this element, absent for an elision.
+    #[must_use]
     pub fn expression(&self) -> Option<&Expr> {
         match self {
             Self::Elision => None,
@@ -1062,6 +1088,7 @@ pub enum Argument {
 
 impl Argument {
     /// Returns the expression evaluated for this argument.
+    #[must_use]
     pub fn expression(&self) -> &Expr {
         match self {
             Self::Expression(expression) | Self::Spread(expression) => expression,

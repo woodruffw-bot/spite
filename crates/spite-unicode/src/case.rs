@@ -7,6 +7,7 @@ use crate::unicode;
 ///
 /// Returns `None` for unchanged scalars. Lowercase callers must additionally apply
 /// Unicode's Final_Sigma context rule to U+03A3 using the original input text.
+#[must_use]
 pub fn unicode_case_mapping(point: char, uppercase: bool) -> Option<&'static [u16]> {
     let table = if uppercase { UPPERCASE } else { LOWERCASE };
     table
@@ -16,6 +17,7 @@ pub fn unicode_case_mapping(point: char, uppercase: bool) -> Option<&'static [u1
 }
 
 /// Returns the pinned Unicode Cased property used in default contextual casing.
+#[must_use]
 pub fn is_unicode_cased(point: char) -> bool {
     if point.is_ascii() {
         point.is_ascii_alphabetic()
@@ -27,6 +29,7 @@ pub fn is_unicode_cased(point: char) -> bool {
 /// Returns the pinned Unicode Case_Ignorable property used in contextual casing.
 ///
 /// A scalar may be both Cased and Case_Ignorable. Context scans ignore it first.
+#[must_use]
 pub fn is_unicode_case_ignorable(point: char) -> bool {
     if point.is_ascii() {
         // The five ASCII Case_Ignorable points in the pinned Unicode data.

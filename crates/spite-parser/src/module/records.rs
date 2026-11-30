@@ -13,6 +13,7 @@ impl Module {
     /// specifiers plus canonical attributes. ParseModule rewrites exports of
     /// imported bindings, including namespace imports, as indirect exports.
     /// This performs no host resolution, linking or evaluation.
+    #[must_use]
     pub fn entries(&self) -> ModuleEntries {
         let import_entries: Vec<_> = self
             .imports
@@ -111,6 +112,7 @@ impl Module {
     /// Returns distinct requests in first source occurrence order.
     ///
     /// Equality compares decoded specifiers and canonical import attributes.
+    #[must_use]
     pub fn requested_modules(&self) -> Vec<ModuleRequest> {
         let mut requests: Vec<_> = self
             .imports

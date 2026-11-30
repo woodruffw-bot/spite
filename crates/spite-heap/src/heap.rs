@@ -167,12 +167,14 @@ pub struct Heap<T> {
 
 impl<T> Heap<T> {
     /// Creates an empty heap with an explicit maximum number of storage slots.
+    #[must_use]
     pub fn new(max_slots: usize) -> Self {
         Self::with_capacity_limit(Some(max_slots))
     }
 
     /// Creates an empty heap with an optional storage-slot limit.
     /// `None` leaves capacity to the allocator and platform address space.
+    #[must_use]
     pub fn with_capacity_limit(max_slots: Option<usize>) -> Self {
         Self {
             owner: Rc::new(Identity),
@@ -184,16 +186,19 @@ impl<T> Heap<T> {
     }
 
     /// Returns the number of occupied slots.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.live
     }
 
     /// Returns whether there are no live values.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.live == 0
     }
 
     /// Returns the number of allocated slots, including reusable and retired slots.
+    #[must_use]
     pub fn allocated_slots(&self) -> usize {
         self.slots.len()
     }
@@ -435,11 +440,13 @@ impl<T> Heap<T> {
 
 impl<T> SweepSession<'_, T> {
     /// Returns the fixed slot count, including empty or retired slots.
+    #[must_use]
     pub fn slot_count(&self) -> usize {
         self.marked.len()
     }
 
     /// Borrows an occupied slot without exposing insertion or generation edits.
+    #[must_use]
     pub fn entry(&self, index: usize) -> Option<&T> {
         self.heap.slots.get(index)?.value()
     }
@@ -468,6 +475,7 @@ impl<T> SweepSession<'_, T> {
     }
 
     /// Returns whether a slot is currently marked; invalid indices are false.
+    #[must_use]
     pub fn is_marked(&self, index: usize) -> bool {
         self.marked.contains(index)
     }

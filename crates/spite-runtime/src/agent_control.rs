@@ -24,6 +24,7 @@ impl AgentControl {
     }
 
     /// Returns whether the host has requested this agent's termination.
+    #[must_use]
     pub fn is_terminated(&self) -> bool {
         self.owner.is_terminated()
     }

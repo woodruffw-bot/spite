@@ -280,16 +280,19 @@ impl BigInt {
     }
 
     /// Returns whether the integer is zero.
+    #[must_use]
     pub fn is_zero(&self) -> bool {
         self.words.is_empty()
     }
 
     /// Returns whether the integer is less than zero.
+    #[must_use]
     pub fn is_negative(&self) -> bool {
         self.negative
     }
 
     /// Returns the number of bits in the magnitude, or zero for zero.
+    #[must_use]
     pub fn bit_length(&self) -> usize {
         self.words.last().map_or(0, |word| {
             (self.words.len() - 1) * 32 + (32 - word.leading_zeros()) as usize
@@ -297,11 +300,13 @@ impl BigInt {
     }
 
     /// Returns whether the integer is odd, regardless of its sign.
+    #[must_use]
     pub fn is_odd(&self) -> bool {
         self.words.first().is_some_and(|word| word & 1 != 0)
     }
 
     /// Converts a non-negative integer to a host index when it fits exactly.
+    #[must_use]
     pub fn to_usize(&self) -> Option<usize> {
         (!self.negative)
             .then(|| self.magnitude_to_usize())

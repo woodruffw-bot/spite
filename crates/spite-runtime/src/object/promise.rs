@@ -69,6 +69,7 @@ impl PromiseData {
 
 impl OrdinaryObject {
     /// Borrows the native Promise state; returns None for other object brands.
+    #[must_use]
     pub fn promise_state(&self) -> Option<&PromiseState> {
         self.promise.as_ref().map(|data| &data.state)
     }

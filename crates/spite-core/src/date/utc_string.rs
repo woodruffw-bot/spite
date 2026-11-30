@@ -14,6 +14,7 @@ pub(super) const MONTHS: [&str; 12] = [
 /// Years use a minimum of four digits, with a minus sign only for negative
 /// years. Milliseconds are omitted. Returns `None` outside the TimeClip domain.
 /// See [toUTCString](https://262.ecma-international.org/17.0/#sec-date.prototype.toutcstring).
+#[must_use]
 pub fn format_utc_date_string(time: i64) -> Option<JsString> {
     let date = UtcDateTime::from_time_value(time)?;
     let mut text = String::with_capacity(32);
@@ -39,6 +40,7 @@ pub fn format_utc_date_string(time: i64) -> Option<JsString> {
 /// [Date.parse](https://262.ecma-international.org/17.0/#sec-date.parse).
 /// It borrows UTF-16 without allocating, validates the calendar and weekday,
 /// and treats years 0–99 literally. Other legacy formats are not recognized.
+#[must_use]
 pub fn parse_utc_date_string(source: &JsString) -> Option<i64> {
     let units = source.code_units();
     // Every clipped year has at most six digits. These bounds describe the

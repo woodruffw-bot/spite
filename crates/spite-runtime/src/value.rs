@@ -81,6 +81,7 @@ impl Trace for Value {
 
 impl Value {
     /// Applies ToBoolean; every object is truthy in this non-browser host.
+    #[must_use]
     pub fn to_boolean(&self) -> bool {
         match self {
             Self::Undefined | Self::Null => false,
@@ -133,6 +134,7 @@ impl Value {
     }
 
     /// Implements IsStrictlyEqual for the supported values.
+    #[must_use]
     pub fn strictly_equal(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Undefined, Self::Undefined) | (Self::Null, Self::Null) => true,
@@ -160,6 +162,7 @@ impl Value {
     }
 
     /// Implements SameValue, distinguishing signed zeros and equating NaNs.
+    #[must_use]
     pub fn same_value(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Number(a), Self::Number(b)) => {

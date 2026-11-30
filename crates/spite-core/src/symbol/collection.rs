@@ -9,6 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 static UPGRADE_GATE: AtomicBool = AtomicBool::new(false);
 
+#[must_use = "dropping the guard releases the Symbol gate"]
 pub(super) struct GateGuard {
     _thread_bound: PhantomData<Rc<()>>,
 }
@@ -44,6 +45,7 @@ pub(super) fn lock() -> GateGuard {
 /// upgrade weak symbols, invoke user code, or acquire other locks while held.
 /// Prepare all fallible work before acquiring it and release it before cleanup.
 #[doc(hidden)]
+#[must_use = "dropping the guard releases the Symbol gate"]
 pub struct SymbolCollectionGuard {
     _guard: GateGuard,
 }
@@ -55,11 +57,13 @@ impl SymbolCollectionGuard {
     }
 
     /// Reads a collector pin's physical strong count without upgrading it.
+    #[must_use]
     pub fn strong_count(&self, pin: &SymbolCollectionPin) -> usize {
         Arc::strong_count(&pin.0.0)
     }
 
     /// Tests whether the pinned identity has already been retired.
+    #[must_use]
     pub fn is_live(&self, pin: &SymbolCollectionPin) -> bool {
         !pin.0.0.retired.load(Ordering::Acquire)
     }
@@ -80,10 +84,12 @@ impl SymbolCollectionGuard {
 /// pins outside the gate, subtract each pin once in ownership accounting, and
 /// release all pins outside the gate even when collection fails.
 #[doc(hidden)]
+#[must_use = "dropping the pin releases its strong Symbol reference"]
 pub struct SymbolCollectionPin(JsSymbol);
 
 impl SymbolCollectionPin {
     /// Pins a currently live identity, without reviving a retired one.
+    #[must_use]
     pub fn acquire(symbol: &WeakJsSymbol) -> Option<Self> {
         symbol.upgrade().map(Self)
     }

@@ -59,6 +59,7 @@ impl WellKnownSymbol {
     ];
 
     /// The corresponding property name on the Symbol constructor.
+    #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
             Self::AsyncDispose => "asyncDispose",

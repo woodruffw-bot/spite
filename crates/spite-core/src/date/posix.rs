@@ -36,6 +36,7 @@ pub struct PosixDaylightTime<'a> {
 /// Empty strings and malformed names, offsets, rules or trailing input return
 /// `None`. Names are borrowed without allocation or an arbitrary length limit.
 /// Parsing does not load a zone or resolve an offset at an instant.
+#[must_use]
 pub fn parse_posix_time_zone(text: &str) -> Option<PosixTimeZone<'_>> {
     parse_with_syntax(text, true)
 }

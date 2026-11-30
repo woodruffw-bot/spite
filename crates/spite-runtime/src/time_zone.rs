@@ -83,6 +83,7 @@ impl std::error::Error for TimeZoneError {
 
 impl TimeZone {
     /// Creates the UTC time zone without consulting host configuration.
+    #[must_use]
     pub fn utc() -> Self {
         Self::new(Some(Cow::Borrowed("UTC")), History::Fixed(0))
     }
@@ -91,6 +92,7 @@ impl TimeZone {
     ///
     /// Every native i32 offset is accepted. No Date clipping or host quota is
     /// applied to an offset or to a query's intermediate calendar value.
+    #[must_use]
     pub fn fixed(seconds_east: i32) -> Self {
         Self::new(None, History::Fixed(seconds_east))
     }
@@ -168,11 +170,13 @@ impl TimeZone {
     }
 
     /// Returns the IANA spelling when this history has a named identifier.
+    #[must_use]
     pub fn name(&self) -> Option<&str> {
         self.0.name.as_deref()
     }
 
     /// Returns whole seconds east of UTC at an exact native epoch millisecond.
+    #[must_use]
     pub fn offset_at(&self, epoch_milliseconds: i128) -> i32 {
         match &self.0.history {
             History::Fixed(offset) => *offset,

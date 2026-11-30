@@ -206,6 +206,7 @@ impl TzifTimeZone {
     /// or to all times in a history without transitions. Without a footer, the
     /// last historical offset persists. Lookup allocates nothing and never clips
     /// its input to a calendar or Date range.
+    #[must_use]
     pub fn offset_at(&self, epoch_milliseconds: i128) -> i32 {
         let seconds = epoch_milliseconds.div_euclid(1000);
         let position = self

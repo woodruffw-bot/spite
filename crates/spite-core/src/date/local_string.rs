@@ -12,6 +12,7 @@ mod tests;
 ///
 /// Years have at least four digits, with a minus sign only for negative years.
 /// See [DateString](https://262.ecma-international.org/17.0/#sec-datestring).
+#[must_use]
 pub fn format_local_date_string(local: i64) -> JsString {
     let mut text = String::with_capacity(22);
     write_date(&mut text, UtcDateTime::from_epoch_milliseconds(local));
@@ -25,6 +26,7 @@ pub fn format_local_date_string(local: i64) -> JsString {
 /// implementation-defined timezone name, `(UTC+HH:MM:SS)` or its negative form.
 /// Other offsets use the empty timezone name. See
 /// [TimeZoneString](https://262.ecma-international.org/17.0/#sec-timezoneestring).
+#[must_use]
 pub fn format_local_time_string(local: i64, offset: i32) -> JsString {
     let mut text = String::with_capacity(36);
     write_time(
@@ -40,6 +42,7 @@ pub fn format_local_time_string(local: i64, offset: i32) -> JsString {
 /// Implements the finite branch of
 /// [ToDateString](https://262.ecma-international.org/17.0/#sec-todatestring).
 /// Local calendar fields are never clipped; milliseconds are omitted.
+#[must_use]
 pub fn format_date_string(time: i64, offset: i32) -> Option<JsString> {
     if !(-MAX_TIME_VALUE..=MAX_TIME_VALUE).contains(&time) {
         return None;
@@ -102,6 +105,7 @@ fn needs_exact_name(offset: i32) -> bool {
 /// [Date.parse](https://262.ecma-international.org/17.0/#sec-date.parse) round trip
 /// for historical seconds and every native offset, independently of host data.
 /// Other legacy formats and timezone names are not recognized.
+#[must_use]
 pub fn parse_local_date_string(source: &JsString) -> Option<i64> {
     let units = source.code_units();
     // These lengths bound our clipped Date output for every native i32 offset,

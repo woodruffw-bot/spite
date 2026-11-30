@@ -27,6 +27,7 @@ pub struct CorpusReport {
 
 impl CorpusReport {
     /// Returns whether a nonempty corpus ran with every variant passing.
+    #[must_use]
     pub fn is_success(&self) -> bool {
         !self.tests.is_empty()
             && self.tests.iter().all(|test| {
@@ -37,6 +38,7 @@ impl CorpusReport {
     }
 
     /// Counts execution variants and metadata failures in separate categories.
+    #[must_use]
     pub fn counts(&self) -> BTreeMap<&'static str, usize> {
         let mut counts: BTreeMap<_, _> = [
             "passed",

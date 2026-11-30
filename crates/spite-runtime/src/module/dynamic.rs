@@ -23,11 +23,13 @@ mod tests;
 
 impl ModuleImportRequest {
     /// The converted specifier and canonical string-valued import attributes.
+    #[must_use]
     pub fn request(&self) -> &ModuleRequest {
         &self.request
     }
 
     /// The defining Module, or None for Script-originated imports.
+    #[must_use]
     pub fn referrer(&self) -> Option<&ModuleHandle> {
         self.referrer.as_ref()
     }

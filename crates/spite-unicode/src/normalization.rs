@@ -18,6 +18,7 @@ const S_COUNT: u32 = L_COUNT * N_COUNT;
 /// Canonical mappings are always included. Compatibility mappings are included
 /// only when requested. Unmapped values, including surrogate code points, return
 /// `None`. Callers recursively decompose the returned points before reordering.
+#[must_use]
 pub fn unicode_decomposition(point: u32, compatibility: bool) -> Option<&'static [u32]> {
     let index = DECOMPOSITIONS
         .binary_search_by_key(&point, |&(cp, _, _)| cp)
@@ -27,6 +28,7 @@ pub fn unicode_decomposition(point: u32, compatibility: bool) -> Option<&'static
 }
 
 /// Returns an algorithmic Hangul decomposition and its length (two or three).
+#[must_use]
 pub fn hangul_decomposition(point: u32) -> Option<([u32; 3], usize)> {
     let index = point.checked_sub(S_BASE).filter(|&index| index < S_COUNT)?;
     let trailing = index % T_COUNT;
@@ -41,6 +43,7 @@ pub fn hangul_decomposition(point: u32) -> Option<([u32; 3], usize)> {
 }
 
 /// Returns the pinned Unicode canonical combining class, or zero for other values.
+#[must_use]
 pub fn canonical_combining_class(point: u32) -> u8 {
     COMBINING_CLASSES
         .binary_search_by(|&(start, end, _)| {
@@ -58,6 +61,7 @@ pub fn canonical_combining_class(point: u32) -> u8 {
 /// Returns a canonical composite, applying composition exclusions and Hangul rules.
 ///
 /// Callers apply the canonical blocking rule before composing these points.
+#[must_use]
 pub fn canonical_composition(first: u32, second: u32) -> Option<u32> {
     if (L_BASE..L_BASE + L_COUNT).contains(&first) && (V_BASE..V_BASE + V_COUNT).contains(&second) {
         return Some(S_BASE + ((first - L_BASE) * V_COUNT + second - V_BASE) * T_COUNT);

@@ -90,10 +90,10 @@ fn an_unwound_guard_does_not_poison_or_leave_the_gate_locked() {
     let weak = internal.downgrade();
     // Precreate the payload and bypass the arbitrary process panic hook.
     let payload = Box::new(());
-    let result = std::panic::catch_unwind(move || {
+    let worker = std::thread::spawn(move || {
         let _guard = SymbolCollectionGuard::acquire();
         std::panic::resume_unwind(payload);
     });
-    assert!(result.is_err());
+    assert!(worker.join().is_err());
     assert_eq!(weak.upgrade(), Some(internal));
 }

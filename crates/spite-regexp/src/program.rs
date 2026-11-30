@@ -57,6 +57,7 @@ impl RegExpProgram {
     }
 
     /// Returns the complete lexical capture count.
+    #[must_use]
     pub fn capture_count(&self) -> usize {
         self.compiled.capture_count()
     }
@@ -67,6 +68,7 @@ impl RegExpProgram {
     /// starts inside a valid pair rewind to its leading boundary, following the
     /// documented edition-17 RegExpBuiltinExec resolution. No limit is imposed
     /// when `work_limit` is `None`. The second result is consumed host work.
+    #[must_use]
     pub fn find(
         &self,
         input: &JsString,

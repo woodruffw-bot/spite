@@ -28,6 +28,7 @@ pub struct JsSymbol(Arc<SymbolData>);
 
 impl JsSymbol {
     /// Creates a fresh symbol, distinct from every other live symbol.
+    #[must_use]
     pub fn new(description: Option<JsString>) -> Self {
         Self(Arc::new(SymbolData {
             description,
@@ -36,11 +37,13 @@ impl JsSymbol {
     }
 
     /// Borrows the description without copying its UTF-16 code units.
+    #[must_use]
     pub fn description(&self) -> Option<&JsString> {
         self.0.description.as_ref()
     }
 
     /// Creates an identity reference that does not keep this symbol alive.
+    #[must_use]
     pub fn downgrade(&self) -> WeakJsSymbol {
         WeakJsSymbol(Arc::downgrade(&self.0))
     }
@@ -60,6 +63,7 @@ impl WeakJsSymbol {
     /// Host-owned strong symbols keep their identity alive. A collector may
     /// retire an unreachable identity before releasing its internal storage;
     /// this weak handle cannot resurrect that retired identity.
+    #[must_use]
     pub fn upgrade(&self) -> Option<JsSymbol> {
         let (data, live) = {
             let _guard = collection::lock();

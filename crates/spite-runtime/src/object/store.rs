@@ -28,6 +28,7 @@ pub struct Root {
 
 impl Root {
     /// Borrows the rooted object's handle.
+    #[must_use]
     pub fn handle(&self) -> &Handle {
         &self.handle
     }
@@ -99,17 +100,20 @@ pub struct Budget {
 
 impl Budget {
     /// Creates an object-operation budget.
+    #[must_use]
     pub fn new(work: usize) -> Self {
         Self::with_work_limit(Some(work))
     }
 
     /// Creates an object-operation budget with an optional work limit.
     /// `None` disables work accounting; storage and identity checks still apply.
+    #[must_use]
     pub fn with_work_limit(work: Option<usize>) -> Self {
         Self::with_limits(None, work)
     }
 
     /// Creates a budget sharing optional integer-magnitude and object-work limits.
+    #[must_use]
     pub fn with_limits(max_bigint_bits: Option<usize>, work: Option<usize>) -> Self {
         Self {
             remaining: work,
@@ -118,6 +122,7 @@ impl Budget {
     }
 
     /// Returns the unconsumed work units, or `None` when work is unlimited.
+    #[must_use]
     pub fn remaining_work(&self) -> Option<usize> {
         self.remaining
     }
@@ -231,11 +236,13 @@ pub struct Objects {
 
 impl Objects {
     /// Creates an empty heap with slot and per-object property limits.
+    #[must_use]
     pub fn new(max_entries: usize, max_properties: usize) -> Self {
         Self::with_limits(Some(max_entries), Some(max_properties))
     }
 
     /// Creates an empty heap with optional slot and per-object property limits.
+    #[must_use]
     pub fn with_limits(max_entries: Option<usize>, max_properties: Option<usize>) -> Self {
         Self {
             heap: Heap::with_capacity_limit(max_entries),

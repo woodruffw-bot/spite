@@ -27,6 +27,7 @@ pub struct Diagnostic {
 
 impl Diagnostic {
     /// Creates a diagnostic.
+    #[must_use]
     pub fn new(kind: DiagnosticKind, span: Span, message: impl Into<String>) -> Self {
         Self {
             kind,

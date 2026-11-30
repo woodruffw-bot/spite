@@ -9,6 +9,7 @@ use crate::case_data::SIMPLE_CASE_FOLD;
 /// points in that mode and UTF-16 code units otherwise. Surrogates retain their
 /// values. Unicode ignore-case uses simple/common folding; ordinary ignore-case
 /// uses single-unit uppercase conversion and preserves non-ASCII-to-ASCII cases.
+#[must_use]
 pub fn regexp_canonicalize_character(point: u32, ignore_case: bool, unicode_mode: bool) -> u32 {
     if !ignore_case {
         return point;

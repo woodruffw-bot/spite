@@ -114,6 +114,7 @@ impl RecurringTimeZone {
     /// A fixed zone repeats its single offset. A recurring zone can expose an
     /// offset with no occurrence, such as standard time under perpetual daylight
     /// rules. Local-time candidates must be checked against `offset_at`.
+    #[must_use]
     pub fn possible_offsets(&self) -> [i32; 2] {
         self.offsets
     }
@@ -124,6 +125,7 @@ impl RecurringTimeZone {
     /// maps negative and positive times into the mathematically identical
     /// Gregorian cycle, without clipping, rounding or a calendar-year bound.
     /// Lookup allocates nothing and handles every native `i128` input.
+    #[must_use]
     pub fn offset_at(&self, epoch_milliseconds: i128) -> i32 {
         if self.transitions.is_empty() {
             return self.constant_offset;

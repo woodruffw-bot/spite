@@ -48,6 +48,7 @@ impl Realm {
     }
 
     /// Reports pending collection requests from the explicitly installed host.
+    #[must_use]
     pub fn has_requested_gc(&self) -> bool {
         !self.gc_requests.is_empty()
     }

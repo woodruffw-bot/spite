@@ -179,11 +179,13 @@ impl OrdinaryObject {
     /// Creates an extensible object with no own properties.
     ///
     /// The caller must supply a prototype from the intended owning heap.
+    #[must_use]
     pub fn new(prototype: Option<Handle>, max_properties: usize) -> Self {
         Self::with_property_limit(prototype, Some(max_properties))
     }
 
     /// Creates an extensible object with an optional own-property limit.
+    #[must_use]
     pub fn with_property_limit(prototype: Option<Handle>, max_properties: Option<usize>) -> Self {
         Self {
             prototype,
@@ -231,11 +233,13 @@ impl OrdinaryObject {
 
     /// Returns the unrooted prototype handle, or `None` for a null prototype.
     /// This is physical inspection, not a Proxy's `[[GetPrototypeOf]]` operation.
+    #[must_use]
     pub fn prototype(&self) -> Option<&Handle> {
         self.prototype.as_ref()
     }
 
     /// Returns whether the object has a `[[Call]]` internal method.
+    #[must_use]
     pub fn is_callable(&self) -> bool {
         self.callable.is_some() || self.proxy.as_ref().is_some_and(|proxy| proxy.callable)
     }
@@ -257,6 +261,7 @@ impl OrdinaryObject {
     }
 
     /// Returns whether the object has a `[[Construct]]` internal method.
+    #[must_use]
     pub fn is_constructor(&self) -> bool {
         self.constructible
     }
@@ -266,6 +271,7 @@ impl OrdinaryObject {
     }
 
     /// Returns whether the object has the ErrorData internal slot.
+    #[must_use]
     pub fn is_error(&self) -> bool {
         self.error_data
     }
@@ -283,6 +289,7 @@ impl OrdinaryObject {
     }
 
     /// Returns whether this record has Array exotic internal methods.
+    #[must_use]
     pub fn is_array(&self) -> bool {
         self.array
     }
@@ -424,6 +431,7 @@ impl OrdinaryObject {
 
     /// Returns the physical record's extensibility bit.
     /// Proxy `[[IsExtensible]]` requires the Realm rather than this inspection.
+    #[must_use]
     pub fn is_extensible(&self) -> bool {
         self.extensible
     }
@@ -435,6 +443,7 @@ impl OrdinaryObject {
 
     /// Returns the number of physically stored ordinary properties.
     /// Virtual TypedArray elements and namespace exports use [`Objects::own_keys`].
+    #[must_use]
     pub fn property_count(&self) -> usize {
         self.properties.len()
     }
@@ -515,6 +524,7 @@ impl OrdinaryObject {
     /// Array indices precede other strings and sort numerically. Other strings
     /// retain creation order, followed by symbols in their creation order.
     /// Non-enumerable properties are included in each group.
+    #[must_use]
     pub fn own_keys(&self) -> Vec<PropertyKey> {
         let mut indices = Vec::new();
         let mut strings = Vec::new();

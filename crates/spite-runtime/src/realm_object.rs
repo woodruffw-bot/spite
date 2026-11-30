@@ -27,6 +27,7 @@ pub struct RootedValue {
 
 impl RootedValue {
     /// Borrows the value. Cloning this value alone does not clone its root token.
+    #[must_use]
     pub fn value(&self) -> &Value {
         &self.value
     }
