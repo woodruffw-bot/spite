@@ -1,7 +1,7 @@
 //! Ordinary global object and the object half of the global environment (9.1.1.4).
 
 use crate::object::{DataDescriptor, Property};
-use crate::{Error, ExceptionKind, ObjectHandle, Realm, Reference, Value};
+use crate::{Error, ObjectHandle, Realm, Reference, Value};
 use spite_core::{JsString, Span};
 use std::collections::BTreeMap;
 
@@ -457,15 +457,10 @@ impl Realm {
         key: &JsString,
         span: Span,
     ) -> Result<Value, Error> {
-        let object = self.global_object();
-        if !self.has_property(&object, key, span)? && self.strict {
-            return Err(Self::exception(
-                ExceptionKind::ReferenceError,
-                span,
-                format!("{name} is not defined"),
-            ));
+        if let Some(mut reference) = self.global_declarative_reference(name) {
+            return self.get(&mut reference, span);
         }
-        self.get_property(&object, key, span)
+        self.get_object_binding(&self.global_object(), name, key, span)
     }
 
     pub(super) fn put_global(
@@ -475,23 +470,22 @@ impl Realm {
         value: Value,
         span: Span,
     ) -> Result<(), Error> {
-        // 9.1.1.4.5 selects the live binding. A reentrant Script can introduce
+        if let Some(reference) = self.global_declarative_reference(name) {
+            return self.put(reference, value, span);
+        }
+        self.set_object_binding(&self.global_object(), name, key, value, span)
+    }
+
+    fn global_declarative_reference<'a>(&self, name: &'a str) -> Option<Reference<'a>> {
+        // 9.1.1.4.5–6 select the live binding. A reentrant Script can introduce
         // a lexical declaration after resolution or Annex B var instantiation.
         let environment = self.scopes.first().expect("global environment");
-        if self
-            .objects
+        self.objects
             .environment(environment)
             .expect("global environment")
             .bindings
             .contains_key(name)
-        {
-            return self.put(
-                Reference::Lexical(environment.clone(), name.into()),
-                value,
-                span,
-            );
-        }
-        self.set_object_binding(&self.global_object(), name, key, value, span)
+            .then(|| Reference::Lexical(environment.clone(), name.into()))
     }
 
     pub(super) fn missing_global_property(
@@ -621,7 +615,7 @@ impl Realm {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Reference;
+    use crate::ExceptionKind;
     use crate::object::{Budget, DescriptorKind, PropertyDescriptor};
 
     fn define(realm: &mut Realm, name: &str, descriptor: impl Into<PropertyDescriptor>) {

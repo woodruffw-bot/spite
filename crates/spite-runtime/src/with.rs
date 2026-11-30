@@ -1,7 +1,7 @@
 //! WithStatement and its Object Environment Record (14.11, 9.1.1.2).
 
 use crate::environment::EnvironmentHandle;
-use crate::{Completion, Error, ExceptionKind, ObjectHandle, Realm, Value};
+use crate::{Completion, Error, ObjectHandle, Realm, Value};
 use spite_core::{JsString, Span, WellKnownSymbol};
 use spite_parser::ast::{Expr, Statement};
 
@@ -58,27 +58,5 @@ impl Realm {
             }
         }
         Ok(true)
-    }
-
-    pub(super) fn with_get_binding(
-        &mut self,
-        object: &ObjectHandle,
-        name: &str,
-        span: Span,
-    ) -> Result<Value, Error> {
-        // 9.1.1.2.6 rechecks HasProperty after resolving the reference: a
-        // getter for unscopables can have removed the binding in the meantime.
-        let key = JsString::from(name);
-        if !self.has_property(object, &key, span)? {
-            if self.strict {
-                return Err(Self::exception(
-                    ExceptionKind::ReferenceError,
-                    span,
-                    format!("{name} is not defined"),
-                ));
-            }
-            return Ok(Value::Undefined);
-        }
-        self.get_property(object, &key, span)
     }
 }

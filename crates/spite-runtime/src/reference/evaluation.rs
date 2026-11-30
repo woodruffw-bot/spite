@@ -120,7 +120,10 @@ impl Realm {
                 };
                 self.get_property_with_receiver(base, &key, this_value.clone(), span)
             }
-            Reference::ObjectBinding { object, name } => self.with_get_binding(object, name, span),
+            Reference::ObjectBinding { object, name } => {
+                let key = JsString::from(name.as_ref());
+                self.get_object_binding(object, name, &key, span)
+            }
             Reference::Lexical(handle, name) => self
                 .objects
                 .environment(handle)
@@ -266,6 +269,27 @@ impl Realm {
             }
         }
         Ok(())
+    }
+
+    pub(crate) fn get_object_binding(
+        &mut self,
+        object: &ObjectHandle,
+        name: &str,
+        key: &JsString,
+        span: Span,
+    ) -> Result<Value, Error> {
+        // 9.1.1.2.6 rechecks HasProperty after resolving the reference.
+        if !self.has_property(object, key, span)? {
+            if self.strict {
+                return Err(Self::exception(
+                    ExceptionKind::ReferenceError,
+                    span,
+                    format!("{name} is not defined"),
+                ));
+            }
+            return Ok(Value::Undefined);
+        }
+        self.get_property(object, key, span)
     }
 
     pub(crate) fn set_object_binding(

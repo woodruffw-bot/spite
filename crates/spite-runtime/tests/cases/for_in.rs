@@ -72,6 +72,65 @@ fn annex_b_initializer_resolves_and_writes_before_evaluating_the_source() {
 }
 
 #[test]
+#[cfg(feature = "annex_b")]
+fn annex_b_initializer_skips_get_after_global_binding_disappears() {
+    assert_true(
+        r#"
+            const original = Object.getPrototypeOf(globalThis);
+            let checks = 0, gets = 0;
+            const prototype = new Proxy(Object.create(original), {
+                has(object, key) {
+                    if (key === 'input') return ++checks === 1;
+                    return Reflect.has(object, key);
+                },
+                get(object, key, receiver) {
+                    if (key === 'input') { gets++; return 42; }
+                    return Reflect.get(object, key, receiver);
+                }
+            });
+            try {
+                Object.setPrototypeOf(globalThis, prototype);
+                for (var observed = input in null) {}
+            } finally {
+                Object.setPrototypeOf(globalThis, original);
+            }
+            checks === 2 && gets === 0 && observed === undefined
+        "#,
+    );
+}
+
+#[test]
+#[cfg(feature = "annex_b")]
+fn annex_b_initializer_reads_lexical_binding_added_during_resolution() {
+    let mut realm = Realm::default();
+    realm.install_test262_host().unwrap();
+    crate::common::assert_true_in(
+        &mut realm,
+        r#"
+            const original = Object.getPrototypeOf(globalThis);
+            let checks = 0;
+            const prototype = new Proxy(Object.create(original), {
+                has(object, key) {
+                    if (key === 'liveInput') {
+                        checks++;
+                        $262.evalScript('let liveInput = 7;');
+                        return true;
+                    }
+                    return Reflect.has(object, key);
+                }
+            });
+            try {
+                Object.setPrototypeOf(globalThis, prototype);
+                for (var observed = liveInput in null) {}
+            } finally {
+                Object.setPrototypeOf(globalThis, original);
+            }
+            checks === 1 && observed === 7
+        "#,
+    );
+}
+
+#[test]
 fn own_and_inherited_strings_are_ordered_and_symbols_are_skipped() {
     assert_true(
         r#"
