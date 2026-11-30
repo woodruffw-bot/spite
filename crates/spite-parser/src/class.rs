@@ -3,9 +3,9 @@
 use super::{
     AwaitContext, BTreeSet, Class, ClassElement, Diagnostic, Expr, ExprKind, Function,
     FunctionBody, FunctionKind, FunctionName, FunctionSource, JsString, Kind, Literal,
-    ObjectProperty, Parser, PropertyKind, PropertyName, Span, YieldContext, early, function,
-    has_use_strict, reject_legacy_tokens, reserved, validate_binding_name, validate_expr,
+    ObjectProperty, Parser, PropertyKind, PropertyName, Span, YieldContext, function,
 };
+use crate::{directive, validation};
 use std::rc::Rc;
 
 impl Parser {
@@ -38,15 +38,21 @@ impl Parser {
         } else {
             let token = self.bump();
             let Kind::Word(name) = token.kind else {
-                return Err(early(token.span, "expected a class binding identifier"));
+                return Err(validation::early(
+                    token.span,
+                    "expected a class binding identifier",
+                ));
             };
-            if reserved(&name)
+            if validation::reserved(&name)
                 || (name == "await" && !self.await_identifier_allowed())
                 || (name == "yield" && !matches!(self.yield_context, YieldContext::None))
             {
-                return Err(early(token.span, "invalid class binding identifier"));
+                return Err(validation::early(
+                    token.span,
+                    "invalid class binding identifier",
+                ));
             }
-            validate_binding_name(&name, token.span, true)?;
+            validation::validate_binding_name(&name, token.span, true)?;
             Some(FunctionName {
                 name,
                 span: token.span,
@@ -58,7 +64,7 @@ impl Parser {
                 expression.kind,
                 ExprKind::Unary(..) | ExprKind::Await(_) | ExprKind::Update { .. }
             ) {
-                return Err(early(
+                return Err(validation::early(
                     expression.span,
                     "class heritage requires a left-hand-side expression",
                 ));
@@ -151,7 +157,7 @@ impl Parser {
                 }
                 if matches!(&property_name, PropertyName::Literal(Literal::String(name)) if name == &JsString::from("constructor") || (is_static && name == &JsString::from("prototype")))
                 {
-                    return Err(early(name_span, "invalid class field name"));
+                    return Err(validation::early(name_span, "invalid class field name"));
                 }
                 let initializer = if self.eat("=") {
                     Some(Rc::new(self.class_field_initializer()?))
@@ -175,18 +181,27 @@ impl Parser {
             let is_constructor = !is_static
                 && matches!(&property_name, PropertyName::Literal(Literal::String(name)) if name == &JsString::from("constructor"));
             if is_constructor && function_kind.is_generator() {
-                return Err(early(name_span, "class constructor cannot be a generator"));
+                return Err(validation::early(
+                    name_span,
+                    "class constructor cannot be a generator",
+                ));
             }
             if is_constructor && function_kind.is_async() {
-                return Err(early(name_span, "class constructor cannot be async"));
+                return Err(validation::early(
+                    name_span,
+                    "class constructor cannot be async",
+                ));
             }
             if is_constructor && (kind != PropertyKind::Method || constructor.is_some()) {
-                return Err(early(name_span, "invalid or duplicate class constructor"));
+                return Err(validation::early(
+                    name_span,
+                    "invalid or duplicate class constructor",
+                ));
             }
             if is_static
                 && matches!(&property_name, PropertyName::Literal(Literal::String(name)) if name == &JsString::from("prototype"))
             {
-                return Err(early(
+                return Err(validation::early(
                     name_span,
                     "static class method cannot be named prototype",
                 ));
@@ -217,7 +232,7 @@ impl Parser {
         self.expect("}")?;
         // All ClassDefinition code, including computed names and nested code,
         // is strict, independently of the surrounding Script's strictness.
-        reject_legacy_tokens(&self.tokens[first..self.index])?;
+        directive::reject_legacy_tokens(&self.tokens[first..self.index])?;
         let source = FunctionSource {
             text: self.source.clone(),
             span: Span::new(start, self.tokens[self.index - 1].span.end),
@@ -313,7 +328,7 @@ impl Parser {
                 statements.push(self.statement(true)?);
             }
             self.expect("}")?;
-            let strict = has_use_strict(&statements, self.source.lexical_text());
+            let strict = directive::has_use_strict(&statements, self.source.lexical_text());
             Ok(FunctionBody {
                 statements: statements.into(),
                 strict,
@@ -369,15 +384,15 @@ impl Parser {
 
 pub(super) fn validate_class(class: &Class) -> Result<(), Diagnostic> {
     if let Some(heritage) = &class.heritage {
-        validate_expr(heritage, true)?;
+        validation::validate_expr(heritage, true)?;
     }
     if let Some(name) = &class.name {
-        validate_binding_name(&name.name, name.span, true)?;
+        validation::validate_binding_name(&name.name, name.span, true)?;
     }
     function::validate_method(&class.constructor, true)?;
     for element in &class.elements {
         if let Some(PropertyName::Computed(key)) = element.name() {
-            validate_expr(key, true)?;
+            validation::validate_expr(key, true)?;
         }
         match element {
             ClassElement::Method { property, .. } => {
@@ -389,7 +404,7 @@ pub(super) fn validate_class(class: &Class) -> Result<(), Diagnostic> {
             ClassElement::Field {
                 initializer: Some(initializer),
                 ..
-            } => validate_expr(initializer, true)?,
+            } => validation::validate_expr(initializer, true)?,
             ClassElement::Field {
                 initializer: None, ..
             } => {}

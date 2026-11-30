@@ -1,8 +1,9 @@
 //! Three-clause, for-in, and synchronous/asynchronous for-of headers (14.7.4–5).
 
+use crate::validation;
 use crate::{
     AwaitContext, BindingPatternKind, Diagnostic, Expr, ExprKind, ForBinding, ForInitializer, Kind,
-    Parser, Statement, StatementKind, Token, assignment_target, early,
+    Parser, Statement, StatementKind, Token,
 };
 
 pub(super) enum ForHeader {
@@ -70,7 +71,10 @@ impl Parser {
         if let Some(span) = await_span
             && !matches!(header.as_ref(), ForHeader::Of { .. })
         {
-            return Err(early(span, "for-await-of requires an of header"));
+            return Err(validation::early(
+                span,
+                "for-await-of requires an of header",
+            ));
         }
         Ok(header)
     }
@@ -183,37 +187,37 @@ impl Parser {
                     && (matches!(&header_start.kind, Kind::Word(name) if name == "let")
                         || (!awaited
                             && matches!(&expression.kind, ExprKind::Identifier(name) if name == "async"))))
-                    || !assignment_target(&expression)
+                    || !validation::assignment_target(&expression)
                 {
-                    return Err(early(expression.span, invalid_target));
+                    return Err(validation::early(expression.span, invalid_target));
                 }
                 Ok(ForBinding::Assignment(expression))
             }
             ForInitializer::Var(mut bindings) => {
                 if bindings.len() != 1 {
-                    return Err(early(bindings[1].pattern.span, invalid_binding));
+                    return Err(validation::early(bindings[1].pattern.span, invalid_binding));
                 }
                 if let Some(initializer) = &bindings[0].initializer
                     && (is_of
                         || !matches!(bindings[0].pattern.kind, BindingPatternKind::Identifier(_)))
                 {
-                    return Err(early(initializer.span, invalid_binding));
+                    return Err(validation::early(initializer.span, invalid_binding));
                 }
                 let binding = bindings.pop().expect("one binding");
                 Ok(ForBinding::Var(binding))
             }
             ForInitializer::Using(mut bindings) => {
                 if !is_of {
-                    return Err(early(
+                    return Err(validation::early(
                         header_start.span,
                         "using declaration is not allowed in for-in",
                     ));
                 }
                 if bindings.len() != 1 {
-                    return Err(early(bindings[1].pattern.span, invalid_binding));
+                    return Err(validation::early(bindings[1].pattern.span, invalid_binding));
                 }
                 if let Some(initializer) = &bindings[0].initializer {
-                    return Err(early(initializer.span, invalid_binding));
+                    return Err(validation::early(initializer.span, invalid_binding));
                 }
                 Ok(ForBinding::Using(
                     bindings.pop().expect("one binding").pattern,
@@ -224,10 +228,10 @@ impl Parser {
                 mut bindings,
             } => {
                 if bindings.len() != 1 {
-                    return Err(early(bindings[1].pattern.span, invalid_binding));
+                    return Err(validation::early(bindings[1].pattern.span, invalid_binding));
                 }
                 if let Some(initializer) = &bindings[0].initializer {
-                    return Err(early(initializer.span, invalid_binding));
+                    return Err(validation::early(initializer.span, invalid_binding));
                 }
                 let binding = bindings.pop().expect("one binding").pattern;
                 Ok(ForBinding::Lexical { mutable, binding })

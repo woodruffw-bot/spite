@@ -3,9 +3,9 @@
 use super::{
     AssignmentElement, AssignmentPattern, AssignmentPatternKind, AssignmentProperty,
     AssignmentTarget, Diagnostic, DiagnosticKind, Expr, ExprKind, Kind, Literal, Parser,
-    PropertyKind, PropertyName, Span, Token, assignment_name, assignment_target, cover, early,
-    reserved, strict_reserved, validate_expr,
+    PropertyKind, PropertyName, Span, Token, cover,
 };
+use crate::validation;
 
 pub(super) type Cover = std::rc::Rc<cover::Probe<AssignmentPattern>>;
 
@@ -66,7 +66,7 @@ impl Parser {
                 let reference = match target {
                     AssignmentTarget::Reference(reference) => reference,
                     AssignmentTarget::Pattern(pattern) => {
-                        self.defer_cover_error(early(
+                        self.defer_cover_error(validation::early(
                             pattern.span,
                             "object assignment rest requires a reference",
                         ))?;
@@ -110,10 +110,16 @@ impl Parser {
             self.assignment_element()?
         } else {
             let Kind::Word(name) = token.kind else {
-                return Err(early(token.span, "expected assignment identifier"));
+                return Err(validation::early(
+                    token.span,
+                    "expected assignment identifier",
+                ));
             };
-            if reserved(&name) {
-                self.defer_cover_error(early(token.span, "invalid assignment identifier"))?;
+            if validation::reserved(&name) {
+                self.defer_cover_error(validation::early(
+                    token.span,
+                    "invalid assignment identifier",
+                ))?;
             }
             let target = AssignmentTarget::Reference(Box::new(
                 self.make_expr(ExprKind::Identifier(name), token.span)?,
@@ -135,7 +141,7 @@ impl Parser {
         let error = if matches!(token.kind, Kind::Word(_)) {
             self.error("expected }")
         } else {
-            early(token.span, "expected assignment identifier")
+            validation::early(token.span, "expected assignment identifier")
         };
         self.defer_cover_error(error)?;
         self.object_method(token.span.start, PropertyKind::Method)?;
@@ -214,8 +220,8 @@ impl Parser {
             }
         }
         let reference = self.expression_with_in(3, true)?;
-        if !assignment_target(&reference) {
-            self.defer_cover_error(early(
+        if !validation::assignment_target(&reference) {
+            self.defer_cover_error(validation::early(
                 reference.span,
                 "invalid destructuring assignment target",
             ))?;
@@ -248,7 +254,7 @@ pub(super) fn validate_pattern(
         AssignmentPatternKind::Object { properties, rest } => {
             for property in properties {
                 if let PropertyName::Computed(key) = &property.key {
-                    validate_expr(key, strict)?;
+                    validation::validate_expr(key, strict)?;
                 }
                 validate_element(&property.element, strict)?;
             }
@@ -271,7 +277,7 @@ pub(super) fn validate_pattern(
 fn validate_element(element: &AssignmentElement, strict: bool) -> Result<(), Diagnostic> {
     validate_target(&element.target, strict)?;
     if let Some(initializer) = &element.initializer {
-        validate_expr(initializer, strict)?;
+        validation::validate_expr(initializer, strict)?;
     }
     Ok(())
 }
@@ -285,10 +291,14 @@ fn validate_target(target: &AssignmentTarget, strict: bool) -> Result<(), Diagno
 
 fn validate_reference(reference: &Expr, strict: bool) -> Result<(), Diagnostic> {
     if strict
-        && assignment_name(reference)
-            .is_some_and(|name| strict_reserved(name) || matches!(name, "eval" | "arguments"))
+        && validation::assignment_name(reference).is_some_and(|name| {
+            validation::strict_reserved(name) || matches!(name, "eval" | "arguments")
+        })
     {
-        return Err(early(reference.span, "invalid assignment in strict mode"));
+        return Err(validation::early(
+            reference.span,
+            "invalid assignment in strict mode",
+        ));
     }
-    validate_expr(reference, strict)
+    validation::validate_expr(reference, strict)
 }

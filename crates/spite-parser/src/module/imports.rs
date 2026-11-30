@@ -2,9 +2,9 @@
 
 use super::{
     BTreeSet, BindingPatternKind, Diagnostic, ImportAttribute, ImportBinding, ImportDeclaration,
-    ImportName, JsString, Kind, Literal, ModuleExportName, ModuleRequest, Parser, Span, early,
-    validate_binding_name,
+    ImportName, JsString, Kind, Literal, ModuleExportName, ModuleRequest, Parser, Span,
 };
+use crate::validation;
 
 impl Parser {
     pub(super) fn import_declaration(&mut self) -> Result<ImportDeclaration, Diagnostic> {
@@ -62,7 +62,7 @@ impl Parser {
                 let BindingPatternKind::Identifier(local) = pattern.kind else {
                     unreachable!("imported binding identifier")
                 };
-                validate_binding_name(&local, pattern.span, true)?;
+                validation::validate_binding_name(&local, pattern.span, true)?;
                 bindings.push(ImportBinding {
                     imported: ImportName::Name(JsString::from(local.as_str())),
                     local,
@@ -82,7 +82,7 @@ impl Parser {
         let BindingPatternKind::Identifier(local) = pattern.kind else {
             unreachable!("imported binding identifier")
         };
-        validate_binding_name(&local, pattern.span, true)?;
+        validation::validate_binding_name(&local, pattern.span, true)?;
         Ok(ImportBinding {
             imported,
             local,
@@ -95,7 +95,10 @@ impl Parser {
         if let Kind::Literal(Literal::String(value)) = token.kind {
             Ok(value)
         } else {
-            Err(early(token.span, "expected module string literal"))
+            Err(validation::early(
+                token.span,
+                "expected module string literal",
+            ))
         }
     }
 
@@ -103,7 +106,10 @@ impl Parser {
         let quoted = matches!(self.current().kind, Kind::Literal(Literal::String(_)));
         let (value, span) = self.module_name()?;
         if std::char::decode_utf16(value.code_units().iter().copied()).any(|unit| unit.is_err()) {
-            return Err(early(span, "module export name is not well-formed Unicode"));
+            return Err(validation::early(
+                span,
+                "module export name is not well-formed Unicode",
+            ));
         }
         Ok(ModuleExportName {
             value,
@@ -123,7 +129,12 @@ impl Parser {
             Kind::Literal(Literal::Boolean(value)) => {
                 JsString::from(if value { "true" } else { "false" })
             }
-            _ => return Err(early(token.span, "expected module name or string literal")),
+            _ => {
+                return Err(validation::early(
+                    token.span,
+                    "expected module name or string literal",
+                ));
+            }
         };
         Ok((value, token.span))
     }
@@ -138,7 +149,7 @@ impl Parser {
         while !self.at("}") {
             let (key, span) = self.module_name()?;
             if !keys.insert(key.clone()) {
-                return Err(early(span, "duplicate import attribute key"));
+                return Err(validation::early(span, "duplicate import attribute key"));
             }
             self.expect(":")?;
             let value = self.import_string()?;

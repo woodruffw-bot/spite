@@ -2,8 +2,8 @@
 
 use super::{
     BindingElement, BindingPatternKind, Diagnostic, Kind, Parser, Span, Statement, StatementKind,
-    early,
 };
+use crate::validation;
 
 impl Parser {
     pub(super) fn at_using_declaration(&mut self, for_header: bool) -> bool {
@@ -42,7 +42,10 @@ impl Parser {
         loop {
             let pattern = self.binding_identifier()?;
             if matches!(&pattern.kind, BindingPatternKind::Identifier(name) if name == "let") {
-                return Err(early(pattern.span, "invalid binding identifier"));
+                return Err(validation::early(
+                    pattern.span,
+                    "invalid binding identifier",
+                ));
             }
             let initializer = if self.eat("=") {
                 Some(self.expression_with_in(2, !for_header)?)
@@ -72,7 +75,7 @@ pub(super) fn reject_direct_using(
         .iter()
         .find(|statement| matches!(statement.kind, StatementKind::Using(_)))
     {
-        return Err(early(
+        return Err(validation::early(
             Span::new(statement.span.start, statement.span.start + 5),
             message,
         ));

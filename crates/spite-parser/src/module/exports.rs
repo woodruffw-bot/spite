@@ -3,8 +3,8 @@
 use super::{
     BTreeSet, Diagnostic, ExportDeclaration, ExportKind, ExportSpecifier, ImportDeclaration,
     JsString, ModuleExportName, ModuleRequest, Parser, Span, Statement, StatementKind,
-    block_lexical_names, early, reserved, strict_reserved,
 };
+use crate::validation;
 
 impl Parser {
     pub(super) fn export_declaration(
@@ -43,15 +43,21 @@ impl Parser {
             if request.is_none() {
                 for entry in &specifiers {
                     if entry.name.quoted {
-                        return Err(early(
+                        return Err(validation::early(
                             entry.name.span,
                             "local export name must be an IdentifierName",
                         ));
                     }
                     let name = String::from_utf16(entry.name.value.code_units())
                         .expect("well-formed module name");
-                    if reserved(&name) || strict_reserved(&name) || name == "await" {
-                        return Err(early(entry.name.span, "invalid local export name"));
+                    if validation::reserved(&name)
+                        || validation::strict_reserved(&name)
+                        || name == "await"
+                    {
+                        return Err(validation::early(
+                            entry.name.span,
+                            "invalid local export name",
+                        ));
                     }
                 }
             }
@@ -76,9 +82,12 @@ impl Parser {
                     | StatementKind::Function(_)
                     | StatementKind::Class(_)
             ) {
-                return Err(early(statement.span, "expected an export declaration"));
+                return Err(validation::early(
+                    statement.span,
+                    "expected an export declaration",
+                ));
             }
-            let mut names: Vec<_> = block_lexical_names(&statement)
+            let mut names: Vec<_> = validation::block_lexical_names(&statement)
                 .map(|(name, span)| ModuleExportName {
                     value: JsString::from(name),
                     span,
@@ -135,7 +144,7 @@ impl Parser {
             kind,
             span: Span::new(body_start, end),
         };
-        let local = block_lexical_names(&statement)
+        let local = validation::block_lexical_names(&statement)
             .next()
             .map(|(name, span)| ModuleExportName {
                 value: JsString::from(name),
@@ -205,7 +214,9 @@ pub(super) fn validate(
     }
     let mut variables = Vec::new();
     for statement in statements {
-        declared.extend(block_lexical_names(statement).map(|(name, _)| JsString::from(name)));
+        declared.extend(
+            validation::block_lexical_names(statement).map(|(name, _)| JsString::from(name)),
+        );
         variables.clear();
         statement.collect_var_declarations(&mut variables);
         declared.extend(variables.iter().map(|binding| JsString::from(binding.name)));
@@ -218,7 +229,7 @@ pub(super) fn validate(
         {
             for entry in specifiers {
                 if !declared.contains(&entry.name.value) {
-                    return Err(early(
+                    return Err(validation::early(
                         entry.name.span,
                         "exported binding is not declared in the module",
                     ));
@@ -231,7 +242,7 @@ pub(super) fn validate(
 
 fn insert(names: &mut BTreeSet<JsString>, name: &ModuleExportName) -> Result<(), Diagnostic> {
     if !names.insert(name.value.clone()) {
-        return Err(early(name.span, "duplicate exported name"));
+        return Err(validation::early(name.span, "duplicate exported name"));
     }
     Ok(())
 }

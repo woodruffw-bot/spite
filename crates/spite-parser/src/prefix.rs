@@ -2,8 +2,9 @@
 
 use super::{
     AwaitContext, Diagnostic, DiagnosticKind, Expr, ExprKind, Kind, Literal, Parser, Span, Token,
-    UnaryOp, UpdateOp, assignment_target, early, reserved,
+    UnaryOp, UpdateOp,
 };
+use crate::validation;
 
 impl Parser {
     #[inline(never)]
@@ -111,8 +112,8 @@ impl Parser {
     fn prefix_update(&mut self, token: Token) -> Result<Expr, Diagnostic> {
         let span = token.span;
         let argument = self.expression(15)?;
-        if !assignment_target(&argument) {
-            return Err(early(argument.span, "invalid update target"));
+        if !validation::assignment_target(&argument) {
+            return Err(validation::early(argument.span, "invalid update target"));
         }
         let op = if token.kind == Kind::Punct("++") {
             UpdateOp::Increment
@@ -152,7 +153,7 @@ impl Parser {
             }
             Kind::Punct("{") => self.object_literal(span.start),
             Kind::Punct("[") => self.array_literal(span.start),
-            Kind::Word(name) if !reserved(&name) => {
+            Kind::Word(name) if !validation::reserved(&name) => {
                 self.make_expr(ExprKind::Identifier(name), span)
             }
             Kind::Punct("(") => {
@@ -170,7 +171,7 @@ impl Parser {
                 Diagnostic::new(DiagnosticKind::Syntax, span, "unexpected catch or finally"),
             ),
             Kind::Word(name) if name == "instanceof" => {
-                Err(early(span, "unexpected binary operator"))
+                Err(validation::early(span, "unexpected binary operator"))
             }
             Kind::Word(name) if name == "super" => {
                 // 19.2.1.1 and 15.2/15.4: arrows inherit the enclosing method
@@ -186,7 +187,7 @@ impl Parser {
                                 .token_at(self.index + 1)
                                 .is_some_and(|token| token.kind == Kind::Punct("#"))
                         {
-                            return Err(early(
+                            return Err(validation::early(
                                 self.tokens[self.index + 1].span,
                                 "super cannot access private properties",
                             ));
@@ -195,15 +196,24 @@ impl Parser {
                         let span = Span::new(span.start, self.tokens[self.index - 1].span.end);
                         self.make_expr(ExprKind::SuperProperty(name), span)
                     } else {
-                        Err(early(span, "super property access outside a method"))
+                        Err(validation::early(
+                            span,
+                            "super property access outside a method",
+                        ))
                     }
                 } else {
-                    Err(early(span, "super call requires a derived constructor"))
+                    Err(validation::early(
+                        span,
+                        "super call requires a derived constructor",
+                    ))
                 }
             }
             Kind::Word(name) if !token.escaped && name == "import" && self.at(".") => {
                 if !self.module_goal {
-                    return Err(early(span, "import.meta is only allowed in Modules"));
+                    return Err(validation::early(
+                        span,
+                        "import.meta is only allowed in Modules",
+                    ));
                 }
                 self.bump();
                 if !self.at("meta") || self.current().escaped {
@@ -212,7 +222,10 @@ impl Parser {
                 let end = self.bump().span.end;
                 self.make_expr(ExprKind::ImportMeta, Span::new(span.start, end))
             }
-            Kind::Word(_) => Err(early(span, "reserved word cannot begin an expression")),
+            Kind::Word(_) => Err(validation::early(
+                span,
+                "reserved word cannot begin an expression",
+            )),
             _ => Err(Diagnostic::new(
                 DiagnosticKind::Syntax,
                 span,

@@ -1,8 +1,9 @@
 //! Optional-chain syntax and flat continuation steps (13.3.10).
 
+use crate::validation;
 use crate::{
     ChainStep, ChainStepKind, Diagnostic, DiagnosticKind, Expr, ExprKind, JsString, Kind, Literal,
-    Parser, PropertyName, Span, early,
+    Parser, PropertyName, Span,
 };
 
 impl Parser {
@@ -30,7 +31,7 @@ impl Parser {
                     JsString::from(if value { "true" } else { "false" })
                 }
                 _ => {
-                    return Err(early(
+                    return Err(validation::early(
                         token.span,
                         "expected an identifier name after optional dot",
                     ));

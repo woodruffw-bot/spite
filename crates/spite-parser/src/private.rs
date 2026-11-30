@@ -1,8 +1,9 @@
 //! PrivateIdentifier spelling, lexical class scope, and early errors (15.7/16.1).
 
+use crate::validation;
 use crate::{
     ChainStepKind, Diagnostic, Expr, ExprKind, Kind, Literal, Parser, PrivateIdentifier,
-    PropertyKind, PropertyName, Span, Token, early,
+    PropertyKind, PropertyName, Span, Token,
 };
 use std::collections::BTreeMap;
 
@@ -58,7 +59,7 @@ impl Parser {
         debug_assert_eq!(hash.kind, Kind::Punct("#"));
         let token = self.bump();
         if hash.span.end != token.span.start {
-            return Err(early(
+            return Err(validation::early(
                 hash.span,
                 "private identifier cannot contain whitespace",
             ));
@@ -67,7 +68,12 @@ impl Parser {
             Kind::Word(name) => name,
             Kind::Literal(Literal::Null) => "null".into(),
             Kind::Literal(Literal::Boolean(value)) => if value { "true" } else { "false" }.into(),
-            _ => return Err(early(token.span, "expected a private identifier name")),
+            _ => {
+                return Err(validation::early(
+                    token.span,
+                    "expected a private identifier name",
+                ));
+            }
         };
         Ok(PrivateIdentifier {
             name: format!("#{name}"),
@@ -82,7 +88,10 @@ impl Parser {
         kind: PropertyKind,
     ) -> Result<(), Diagnostic> {
         if name.name == "#constructor" {
-            return Err(early(name.span, "invalid private class element name"));
+            return Err(validation::early(
+                name.span,
+                "invalid private class element name",
+            ));
         }
         let scope = self.private_scopes.last_mut().expect("class private scope");
         if let Some(&(previous_static, previous_kind)) = scope.declarations.get(&name.name) {
@@ -93,7 +102,10 @@ impl Parser {
                         | (PropertyKind::Setter, PropertyKind::Getter)
                 )
             {
-                return Err(early(name.span, "duplicate private class element"));
+                return Err(validation::early(
+                    name.span,
+                    "duplicate private class element",
+                ));
             }
             // Mark the completed accessor pair so a third declaration fails.
             scope
@@ -112,7 +124,7 @@ impl Parser {
         name: &PrivateIdentifier,
     ) -> Result<(), Diagnostic> {
         let Some(scope) = self.private_scopes.last_mut() else {
-            return Err(early(
+            return Err(validation::early(
                 name.span,
                 "private identifier is not declared in an enclosing class",
             ));

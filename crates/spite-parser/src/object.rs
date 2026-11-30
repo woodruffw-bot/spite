@@ -3,8 +3,9 @@
 use super::{
     AwaitContext, Diagnostic, Expr, ExprKind, Function, FunctionKind, FunctionSource, JsString,
     Kind, Literal, ObjectElement, ObjectProperty, Parameter, Parser, PropertyKind, PropertyName,
-    Span, Token, YieldContext, early, reserved,
+    Span, Token, YieldContext,
 };
+use crate::validation;
 use std::rc::Rc;
 
 impl Parser {
@@ -40,7 +41,7 @@ impl Parser {
             } else if self.eat(":") {
                 let prototype = matches!(&name, PropertyName::Literal(Literal::String(name)) if name == &JsString::from("__proto__"));
                 if prototype && prototype_seen {
-                    return Err(early(
+                    return Err(validation::early(
                         token.span,
                         "duplicate prototype setter in object literal",
                     ));
@@ -105,8 +106,12 @@ impl Parser {
                         )?,
                     )
                 } else {
-                    let Some(identifier) = shorthand.filter(|name| !reserved(name)) else {
-                        return Err(early(token.span, "expected a colon after property name"));
+                    let Some(identifier) = shorthand.filter(|name| !validation::reserved(name))
+                    else {
+                        return Err(validation::early(
+                            token.span,
+                            "expected a colon after property name",
+                        ));
                     };
                     (
                         PropertyKind::Shorthand,
@@ -167,7 +172,12 @@ impl Parser {
                 self.expect("]")?;
                 PropertyName::Computed(Box::new(key))
             }
-            _ => return Err(early(token.span, "expected an object property name")),
+            _ => {
+                return Err(validation::early(
+                    token.span,
+                    "expected an object property name",
+                ));
+            }
         })
     }
 

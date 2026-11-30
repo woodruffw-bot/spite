@@ -2,9 +2,8 @@
 
 use crate::ast::Script;
 use crate::lexer::Kind;
-use crate::{
-    ControlContext, Parser, ScopeKind, has_use_strict, reject_legacy_tokens, validate_scope,
-};
+use crate::{ControlContext, Parser, ScopeKind};
+use crate::{directive, validation};
 use crate::{source, using};
 use spite_core::{Diagnostic, DiagnosticKind, JsString, Span};
 use std::collections::BTreeSet;
@@ -124,11 +123,12 @@ pub(crate) fn parse_script_contents_with_strictness(
         &statements,
         "using declaration is not allowed at Script level",
     )?;
-    let strict = inherited_strict || has_use_strict(&statements, parser.source.lexical_text());
+    let strict =
+        inherited_strict || directive::has_use_strict(&statements, parser.source.lexical_text());
     if strict {
-        reject_legacy_tokens(&parser.tokens)?;
+        directive::reject_legacy_tokens(&parser.tokens)?;
     }
-    validate_scope(
+    validation::validate_scope(
         &statements,
         strict,
         ControlContext::default(),

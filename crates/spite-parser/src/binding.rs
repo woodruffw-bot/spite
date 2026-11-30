@@ -2,9 +2,9 @@
 
 use super::{
     BindingElement, BindingPattern, BindingPatternKind, BindingProperty, Diagnostic, Expr, Kind,
-    Parser, PropertyName, Span, Token, YieldContext, early, reserved, validate_binding_name,
-    validate_expr,
+    Parser, PropertyName, Span, Token, YieldContext,
 };
+use crate::validation;
 
 impl Parser {
     pub(super) fn at_let_declaration(&mut self) -> bool {
@@ -15,7 +15,7 @@ impl Parser {
         // forbidden contexts with early errors to prevent ASI (13.1).
         self.token_at(self.index + 1)
             .is_some_and(|token| match &token.kind {
-                Kind::Word(name) => !reserved(name),
+                Kind::Word(name) => !validation::reserved(name),
                 Kind::Punct("[" | "{") => true,
                 _ => false,
             })
@@ -98,13 +98,13 @@ impl Parser {
 
     fn binding_identifier_token(&mut self, token: Token) -> Result<BindingPattern, Diagnostic> {
         let Kind::Word(name) = token.kind else {
-            return Err(early(token.span, "expected binding identifier"));
+            return Err(validation::early(token.span, "expected binding identifier"));
         };
-        if reserved(&name)
+        if validation::reserved(&name)
             || (name == "await" && !self.await_identifier_allowed())
             || (name == "yield" && !matches!(self.yield_context, YieldContext::None))
         {
-            self.defer_cover_error(early(token.span, "invalid binding identifier"))?;
+            self.defer_cover_error(validation::early(token.span, "invalid binding identifier"))?;
         }
         Ok(BindingPattern {
             kind: BindingPatternKind::Identifier(name),
@@ -132,11 +132,13 @@ impl Parser {
 
 pub(super) fn validate_pattern(pattern: &BindingPattern, strict: bool) -> Result<(), Diagnostic> {
     match &pattern.kind {
-        BindingPatternKind::Identifier(name) => validate_binding_name(name, pattern.span, strict)?,
+        BindingPatternKind::Identifier(name) => {
+            validation::validate_binding_name(name, pattern.span, strict)?;
+        }
         BindingPatternKind::Object { properties, rest } => {
             for property in properties {
                 if let PropertyName::Computed(expression) = &property.key {
-                    validate_expr(expression, strict)?;
+                    validation::validate_expr(expression, strict)?;
                 }
                 validate_element(&property.element, strict)?;
             }
@@ -159,7 +161,7 @@ pub(super) fn validate_pattern(pattern: &BindingPattern, strict: bool) -> Result
 pub(super) fn validate_element(element: &BindingElement, strict: bool) -> Result<(), Diagnostic> {
     validate_pattern(&element.pattern, strict)?;
     if let Some(expression) = &element.initializer {
-        validate_expr(expression, strict)?;
+        validation::validate_expr(expression, strict)?;
     }
     Ok(())
 }

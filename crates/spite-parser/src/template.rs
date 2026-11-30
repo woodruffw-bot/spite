@@ -1,6 +1,7 @@
 //! Template components, tagged call sites, and restricted escapes (13.2.8, 13.3.11).
 
-use crate::{Diagnostic, Expr, ExprKind, Kind, Parser, Span, TemplateElement, early};
+use crate::validation;
+use crate::{Diagnostic, Expr, ExprKind, Kind, Parser, Span, TemplateElement};
 use std::rc::Rc;
 
 impl Parser {
@@ -23,7 +24,10 @@ impl Parser {
                 continuation: true,
             } = token.kind
             else {
-                return Err(early(token.span, "expected template substitution tail"));
+                return Err(validation::early(
+                    token.span,
+                    "expected template substitution tail",
+                ));
             };
             elements.push(element);
             tail = is_tail;
@@ -31,7 +35,7 @@ impl Parser {
         }
         // 13.2.8.1: the number of TemplateStrings must be less than 2^32.
         if u32::try_from(elements.len()).is_err() {
-            return Err(early(span, "too many template components"));
+            return Err(validation::early(span, "too many template components"));
         }
         let start = tag.as_ref().map_or(span.start, |tag| tag.span.start);
         let kind = if let Some(tag) = tag {
@@ -43,7 +47,10 @@ impl Parser {
         } else {
             for element in &elements {
                 if element.cooked.is_none() {
-                    return Err(early(element.span, "invalid escape in untagged template"));
+                    return Err(validation::early(
+                        element.span,
+                        "invalid escape in untagged template",
+                    ));
                 }
             }
             ExprKind::Template {

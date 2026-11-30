@@ -1,6 +1,7 @@
 //! Arguments and new-expression precedence (13.3.1, 13.3.5, 13.3.8).
 
-use crate::{Argument, Diagnostic, Expr, ExprKind, Parser, Span, early, member_base};
+use crate::validation;
+use crate::{Argument, Diagnostic, Expr, ExprKind, Parser, Span};
 
 impl Parser {
     pub(super) fn arguments(&mut self) -> Result<Vec<Argument>, Diagnostic> {
@@ -32,7 +33,7 @@ impl Parser {
             // Script Contains NewTarget crosses arrows but not ordinary functions
             // (16.1.1). An ordinary function's parameters enable it as well.
             if !self.allow_new_target {
-                return Err(early(
+                return Err(validation::early(
                     span,
                     "new.target requires an enclosing non-arrow function",
                 ));
@@ -44,16 +45,19 @@ impl Parser {
         // expressions consume their own argument list first: new new F()().
         let callee = self.expression(18)?;
         if let Some(message) = invalid_constructor_call(&callee) {
-            return Err(early(callee.span, message));
+            return Err(validation::early(callee.span, message));
         }
         if matches!(callee.kind, ExprKind::OptionalChain { .. }) {
-            return Err(early(
+            return Err(validation::early(
                 callee.span,
                 "optional chain is not a constructor expression",
             ));
         }
-        if !member_base(&callee) && !matches!(callee.kind, ExprKind::New { .. }) {
-            return Err(early(callee.span, "new requires a constructor expression"));
+        if !validation::member_base(&callee) && !matches!(callee.kind, ExprKind::New { .. }) {
+            return Err(validation::early(
+                callee.span,
+                "new requires a constructor expression",
+            ));
         }
         let arguments = if self.at("(") {
             Some(self.arguments()?)

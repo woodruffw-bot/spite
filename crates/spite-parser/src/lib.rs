@@ -62,17 +62,11 @@ use ast::{
     ModuleRequest, ObjectElement, ObjectProperty, Parameter, PrivateIdentifier, PropertyKind,
     PropertyName, Statement, StatementKind, SwitchClause, TemplateElement, UnaryOp, UpdateOp,
 };
-use directive::{has_use_strict, reject_legacy_tokens};
 use lexer::{Kind, Lexer, Token};
-use operator::{binary, compound_assignment, forbidden_nullish_mix};
 use parser::{AwaitContext, Parser, YieldContext};
 use spite_core::{Diagnostic, DiagnosticKind, JsString, Span};
 use std::collections::BTreeSet;
-use validation::{
-    ControlContext, ScopeKind, assignment_name, assignment_target, block_lexical_names, early,
-    member_base, reserved, strict_reserved, validate_binding_name, validate_expr, validate_scope,
-    validate_scope_with_bindings,
-};
+use validation::{ControlContext, ScopeKind};
 
 /// Maximum recursive grammar-call depth accepted by this parser.
 pub const MAX_DEPTH: usize = 192;

@@ -6,7 +6,8 @@ use crate::ast::{
     PropertyName, Statement, StatementKind,
 };
 use crate::lexer::{Goal, Kind, Lexer, Token};
-use crate::{MAX_DEPTH, MAX_EXPRESSION_DEPTH, early, reserved};
+use crate::validation;
+use crate::{MAX_DEPTH, MAX_EXPRESSION_DEPTH};
 use crate::{arrow, assignment_pattern, checkpoint, cover, private, source};
 use spite_core::{Diagnostic, DiagnosticKind, JsString, Span};
 use spite_regexp as regexp;
@@ -244,7 +245,7 @@ impl Parser {
         allow_declaration: bool,
     ) -> Result<Statement, Diagnostic> {
         let start = self.current().span.start;
-        if matches!(&self.current().kind, Kind::Word(name) if !reserved(name))
+        if matches!(&self.current().kind, Kind::Word(name) if !validation::reserved(name))
             && self
                 .token_at(self.index + 1)
                 .is_some_and(|t| t.kind == Kind::Punct(":"))
@@ -380,7 +381,7 @@ impl Parser {
             if lexical {
                 for (name, span) in pattern.bound_names() {
                     if name == "let" {
-                        return Err(early(span, "invalid binding identifier"));
+                        return Err(validation::early(span, "invalid binding identifier"));
                     }
                 }
             }
@@ -412,7 +413,7 @@ impl Parser {
         let token = self.bump();
         match token.kind {
             Kind::Word(name)
-                if !reserved(&name)
+                if !validation::reserved(&name)
                     && (name != "await" || self.await_identifier_allowed())
                     && (name != "yield" || matches!(self.yield_context, YieldContext::None)) =>
             {
@@ -421,7 +422,7 @@ impl Parser {
                     span: token.span,
                 })
             }
-            _ => Err(early(token.span, "invalid label identifier")),
+            _ => Err(validation::early(token.span, "invalid label identifier")),
         }
     }
 
@@ -429,18 +430,21 @@ impl Parser {
         if !self.allow_arguments
             && matches!(&kind, ExprKind::Identifier(name) if name == "arguments")
         {
-            return Err(early(
+            return Err(validation::early(
                 span,
                 "arguments is not allowed in class initialization",
             ));
         }
         if self.module_goal && matches!(&kind, ExprKind::Identifier(name) if name == "await") {
-            return Err(early(span, "await cannot be an identifier in Modules"));
+            return Err(validation::early(
+                span,
+                "await cannot be an identifier in Modules",
+            ));
         }
         if !self.allow_await_identifier
             && matches!(&kind, ExprKind::Identifier(name) if name == "await")
         {
-            return Err(early(
+            return Err(validation::early(
                 span,
                 match self.await_context {
                     AwaitContext::None => "await is not allowed in a static initialization block",
@@ -452,7 +456,7 @@ impl Parser {
         if !matches!(self.yield_context, YieldContext::None)
             && matches!(&kind, ExprKind::Identifier(name) if name == "yield")
         {
-            return Err(early(
+            return Err(validation::early(
                 span,
                 "yield cannot be an identifier in a generator context",
             ));
@@ -621,7 +625,10 @@ impl Parser {
                     JsString::from(if value { "true" } else { "false" })
                 }
                 _ => {
-                    return Err(early(token.span, "expected an identifier name after dot"));
+                    return Err(validation::early(
+                        token.span,
+                        "expected an identifier name after dot",
+                    ));
                 }
             };
             PropertyName::Literal(Literal::String(name))

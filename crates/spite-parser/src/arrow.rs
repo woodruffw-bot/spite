@@ -2,8 +2,9 @@
 
 use super::{
     ArrowBody, AwaitContext, Diagnostic, DiagnosticKind, Expr, ExprKind, FunctionKind,
-    FunctionSource, Kind, Parameter, Parser, Span, YieldContext, cover, early,
+    FunctionSource, Kind, Parameter, Parser, Span, YieldContext, cover,
 };
+use crate::validation;
 
 pub(super) type Head = std::rc::Rc<cover::Probe<std::rc::Rc<[Parameter]>>>;
 
@@ -94,7 +95,7 @@ impl Parser {
             (head, FunctionKind::Ordinary)
         };
         if self.tokens[head.end].newline {
-            return Err(early(
+            return Err(validation::early(
                 self.tokens[head.end].span,
                 "line terminator before arrow",
             ));

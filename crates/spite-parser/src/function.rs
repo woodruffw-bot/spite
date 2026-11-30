@@ -3,9 +3,9 @@
 use super::{
     AwaitContext, BTreeSet, BindingElement, BindingPattern, BindingPatternKind, ControlContext,
     Diagnostic, Expr, ExprKind, Function, FunctionBody, FunctionKind, FunctionName, FunctionSource,
-    Kind, Parameter, Parser, ScopeKind, Span, StatementKind, YieldContext, binding, early,
-    has_use_strict, reject_legacy_tokens, reserved, validate_binding_name, validate_scope,
+    Kind, Parameter, Parser, ScopeKind, Span, StatementKind, YieldContext, binding,
 };
+use crate::{directive, validation};
 use std::rc::Rc;
 
 impl Parser {
@@ -44,7 +44,7 @@ impl Parser {
                 .token_at(name_index)
                 .is_some_and(|token| matches!(&token.kind, Kind::Word(name) if name == "await"))
         {
-            return Err(early(
+            return Err(validation::early(
                 self.tokens[name_index].span,
                 "invalid function binding identifier",
             ));
@@ -114,13 +114,19 @@ impl Parser {
         } else {
             let token = self.bump();
             let Kind::Word(name) = token.kind else {
-                return Err(early(token.span, "expected a function binding identifier"));
+                return Err(validation::early(
+                    token.span,
+                    "expected a function binding identifier",
+                ));
             };
-            if reserved(&name)
+            if validation::reserved(&name)
                 || (name == "await" && !name_await_allowed)
                 || (name == "yield" && !name_yield_allowed)
             {
-                return Err(early(token.span, "invalid function binding identifier"));
+                return Err(validation::early(
+                    token.span,
+                    "invalid function binding identifier",
+                ));
             }
             Some(FunctionName {
                 name,
@@ -231,13 +237,13 @@ impl Parser {
         } else {
             let token = self.bump();
             let Kind::Word(name) = token.kind else {
-                return Err(early(token.span, "invalid function parameter"));
+                return Err(validation::early(token.span, "invalid function parameter"));
             };
-            if reserved(&name)
+            if validation::reserved(&name)
                 || (name == "await" && !self.await_identifier_allowed())
                 || (name == "yield" && !matches!(self.yield_context, YieldContext::None))
             {
-                self.defer_cover_error(early(token.span, invalid_name))?;
+                self.defer_cover_error(validation::early(token.span, invalid_name))?;
             }
             BindingPattern {
                 kind: BindingPatternKind::Identifier(name),
@@ -283,9 +289,9 @@ impl Parser {
                 }
                 statements.push(self.statement(true)?);
             }
-            let strict = has_use_strict(&statements, self.source.lexical_text());
+            let strict = directive::has_use_strict(&statements, self.source.lexical_text());
             if strict {
-                reject_legacy_tokens(&self.tokens[token_start..self.index])?;
+                directive::reject_legacy_tokens(&self.tokens[token_start..self.index])?;
             }
             Ok(FunctionBody {
                 statements: statements.into(),
@@ -308,7 +314,7 @@ pub(super) fn validate_parameters(
     let non_simple = parameters.iter().any(|p| !p.is_simple());
     // ECMA-262 15.2.1 and 15.3.1.
     if own_strict && non_simple {
-        return Err(early(
+        return Err(validation::early(
             span,
             "use strict directive with non-simple parameters",
         ));
@@ -320,7 +326,7 @@ pub(super) fn validate_parameters(
         for (name, span) in parameter.pattern.bound_names() {
             let duplicate = !names.insert(name);
             if duplicate && (unique || strict || non_simple) {
-                return Err(early(span, "duplicate lexical binding"));
+                return Err(validation::early(span, "duplicate lexical binding"));
             }
         }
         binding::validate_element(parameter, strict)?;
@@ -340,14 +346,17 @@ pub(super) fn validate_body(
             for binding in bindings {
                 for (name, span) in binding.pattern.bound_names() {
                     if parameters.contains(name) {
-                        return Err(early(span, "lexical declaration conflicts with parameter"));
+                        return Err(validation::early(
+                            span,
+                            "lexical declaration conflicts with parameter",
+                        ));
                     }
                 }
             }
         }
     }
     // ECMA-262 15.2.1: functions reset labels and break/continue targets.
-    validate_scope(
+    validation::validate_scope(
         body.statements(),
         strict,
         ControlContext::default(),
@@ -370,7 +379,7 @@ pub(super) fn validate_function(
     )?;
     let strict = inherited_strict || own_strict;
     if let Some(name) = &function.name {
-        validate_binding_name(&name.name, name.span, strict)?;
+        validation::validate_binding_name(&name.name, name.span, strict)?;
     }
     validate_body(&function.body, strict, &names)
 }

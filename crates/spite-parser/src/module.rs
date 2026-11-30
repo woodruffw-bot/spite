@@ -7,10 +7,9 @@ use super::{
     ExportSpecifier, Expr, ExprKind, ForBinding, ForInitializer, ImportAttribute, ImportBinding,
     ImportDeclaration, ImportEntry, ImportName, IndirectExportEntry, JsString, Kind, Literal,
     LocalExportEntry, Module, ModuleEntries, ModuleExportName, ModuleRequest, ObjectElement,
-    Parser, PropertyName, ScopeKind, Span, Statement, StatementKind, block_lexical_names, early,
-    reject_legacy_tokens, reserved, source, strict_reserved, validate_binding_name,
-    validate_scope_with_bindings,
+    Parser, PropertyName, ScopeKind, Span, Statement, StatementKind, source,
 };
+use crate::{directive, validation};
 
 mod await_semantics;
 mod exports;
@@ -93,8 +92,8 @@ fn contents(parser: &mut Parser) -> Result<Module, Diagnostic> {
         }
         statements.push(parser.statement(true)?);
     }
-    reject_legacy_tokens(&parser.tokens)?;
-    validate_scope_with_bindings(
+    directive::reject_legacy_tokens(&parser.tokens)?;
+    validation::validate_scope_with_bindings(
         &statements,
         true,
         ControlContext::default(),

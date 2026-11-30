@@ -2,9 +2,9 @@
 
 use super::{
     BinaryOp, ChainStep, ChainStepKind, Diagnostic, Expr, ExprKind, Kind, Parser, Span, UpdateOp,
-    YieldContext, assignment_pattern, assignment_target, binary, compound_assignment, early,
-    forbidden_nullish_mix, member_base,
+    YieldContext, assignment_pattern,
 };
+use crate::{operator, validation};
 
 impl Parser {
     #[inline(never)]
@@ -82,7 +82,7 @@ impl Parser {
                 break;
             }
             if minimum <= 17 && self.at("(") {
-                if !member_base(&left) {
+                if !validation::member_base(&left) {
                     if self.current().newline {
                         break;
                     }
@@ -111,7 +111,7 @@ impl Parser {
                 continue;
             }
             if minimum <= 18 && (self.at(".") || self.at("[")) {
-                if !member_base(&left) {
+                if !validation::member_base(&left) {
                     // 12.10.1: a completed UpdateExpression cannot continue as
                     // a MemberExpression. A line break can therefore allow ASI.
                     if self.current().newline {
@@ -144,7 +144,7 @@ impl Parser {
                     }
                 )
             {
-                if !member_base(&left) {
+                if !validation::member_base(&left) {
                     if self.current().newline {
                         break;
                     }
@@ -161,7 +161,7 @@ impl Parser {
                 continue;
             }
             if minimum <= 18 && self.at("?.") {
-                if !member_base(&left) {
+                if !validation::member_base(&left) {
                     if self.current().newline {
                         break;
                     }
@@ -172,8 +172,8 @@ impl Parser {
             }
             // ECMA-262 13.4: a postfix update cannot cross a line terminator.
             if minimum <= 16 && !self.current().newline && (self.at("++") || self.at("--")) {
-                if !assignment_target(&left) {
-                    return Err(early(left.span, "invalid update target"));
+                if !validation::assignment_target(&left) {
+                    return Err(validation::early(left.span, "invalid update target"));
                 }
                 let token = self.bump();
                 let op = if token.kind == Kind::Punct("++") {
@@ -192,7 +192,7 @@ impl Parser {
                 )?;
                 continue;
             }
-            let assignment_op = compound_assignment(&self.current().kind);
+            let assignment_op = operator::compound_assignment(&self.current().kind);
             if minimum <= 2 && (self.at("=") || assignment_op.is_some()) {
                 left = self.assignment_continuation(left, assignment_op)?;
                 continue;
@@ -206,7 +206,7 @@ impl Parser {
             } else if self.at("instanceof") {
                 Some((BinaryOp::Instanceof, 10))
             } else {
-                binary(&self.current().kind)
+                operator::binary(&self.current().kind)
             };
             let Some((op, power)) = operator else {
                 break;
@@ -226,8 +226,8 @@ impl Parser {
         assignment_op: Option<BinaryOp>,
     ) -> Result<Expr, Diagnostic> {
         self.bump();
-        if !assignment_target(&left) {
-            return Err(early(left.span, "invalid assignment target"));
+        if !validation::assignment_target(&left) {
+            return Err(validation::early(left.span, "invalid assignment target"));
         }
         let right = self.expression(2)?;
         let span = Span::new(left.span.start, right.span.end);
@@ -269,7 +269,8 @@ impl Parser {
         } else {
             power + 1
         })?;
-        if forbidden_nullish_mix(op, &left) || forbidden_nullish_mix(op, &right) {
+        if operator::forbidden_nullish_mix(op, &left) || operator::forbidden_nullish_mix(op, &right)
+        {
             return Err(self.error("parentheses required when mixing ?? with && or ||"));
         }
         let span = Span::new(left.span.start, right.span.end);
