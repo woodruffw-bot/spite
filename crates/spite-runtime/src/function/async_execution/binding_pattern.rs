@@ -47,7 +47,7 @@ pub(super) fn pattern_at<'a>(
 ) -> &'a BindingPattern {
     let mut pattern = match root {
         BindingRoot::Declaration(index) => {
-            &binding::binding_source(body, location).0[index].pattern
+            &binding::binding_source(body, location).elements[index].pattern
         }
         BindingRoot::Catch => {
             let cursor = frames

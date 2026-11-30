@@ -1,8 +1,7 @@
 //! Shared source declaration and for-header initializer continuations.
 
-use crate::object::async_binding::BindingRoot;
-
 use super::{AsyncAwaitAction, AsyncExecutionData, Step, active_statement, expression};
+use crate::object::async_binding::BindingRoot;
 use crate::object::async_execution::{AsyncForPhase, AsyncStatementFrame, StatementLocation};
 use crate::object::async_expression::ExprRoot;
 use crate::{Completion, Error, Realm, Value};
@@ -21,28 +20,40 @@ pub(super) fn binding_location(data: &AsyncExecutionData) -> Option<&StatementLo
     }
 }
 
-pub(super) fn binding_source<'a>(
-    body: &'a ArrowBody,
+enum BindingKind {
+    Lexical,
+    Using,
+    Var,
+}
+
+pub(super) struct BindingSource<'body> {
+    pub(super) elements: &'body [BindingElement],
+    kind: BindingKind,
+}
+
+pub(super) fn binding_source<'body>(
+    body: &'body ArrowBody,
     location: Option<&StatementLocation>,
-) -> (&'a [BindingElement], bool, bool) {
-    match &active_statement(body, location).kind {
-        StatementKind::Lexical { bindings, .. } => (bindings, false, false),
-        StatementKind::Using(bindings) => (bindings, true, false),
-        StatementKind::Var(bindings) => (bindings, false, true),
-        StatementKind::For {
+) -> BindingSource<'body> {
+    let (elements, kind) = match &active_statement(body, location).kind {
+        StatementKind::Lexical { bindings, .. }
+        | StatementKind::For {
             initializer: Some(ForInitializer::Lexical { bindings, .. }),
             ..
-        } => (bindings, false, false),
-        StatementKind::For {
+        } => (bindings, BindingKind::Lexical),
+        StatementKind::Using(bindings)
+        | StatementKind::For {
             initializer: Some(ForInitializer::Using(bindings)),
             ..
-        } => (bindings, true, false),
-        StatementKind::For {
+        } => (bindings, BindingKind::Using),
+        StatementKind::Var(bindings)
+        | StatementKind::For {
             initializer: Some(ForInitializer::Var(bindings)),
             ..
-        } => (bindings, false, true),
+        } => (bindings, BindingKind::Var),
         _ => unreachable!("declaration continuation"),
-    }
+    };
+    BindingSource { elements, kind }
 }
 
 impl Realm {
@@ -52,37 +63,41 @@ impl Realm {
         first: usize,
         mut resumed: Option<Value>,
     ) -> Result<Step, Error> {
-        let (bindings, using, var) = binding_source(&data.body, binding_location(data));
+        let BindingSource { elements, kind } = binding_source(&data.body, binding_location(data));
         let environment = self.scopes.last().expect("body lexical scope").clone();
-        for (element, binding) in bindings.iter().enumerate().skip(first) {
+        for (element, binding) in elements.iter().enumerate().skip(first) {
             if let Some(value) = resumed.take() {
-                if var {
-                    if let BindingPatternKind::Identifier(_) = &binding.pattern.kind {
-                        let target = data.var_target.take().expect("resolved var target");
-                        self.put(target, value, binding.pattern.span)?;
-                    } else if super::binding_pattern::has_binding_await(&binding.pattern) {
-                        return self.start_async_pattern_binding(
-                            data,
-                            BindingRoot::Declaration(element),
-                            value,
-                            None,
-                        );
-                    } else {
-                        self.assign_pattern(&binding.pattern, value)?;
+                match kind {
+                    BindingKind::Var => {
+                        if let BindingPatternKind::Identifier(_) = &binding.pattern.kind {
+                            let target = data.var_target.take().expect("resolved var target");
+                            self.put(target, value, binding.pattern.span)?;
+                        } else if super::binding_pattern::has_binding_await(&binding.pattern) {
+                            return self.start_async_pattern_binding(
+                                data,
+                                BindingRoot::Declaration(element),
+                                value,
+                                None,
+                            );
+                        } else {
+                            self.assign_pattern(&binding.pattern, value)?;
+                        }
                     }
-                } else if using {
-                    // AddDisposableResource still precedes binding initialization.
-                    self.initialize_using_value(&binding.pattern, value, &environment)?;
-                } else {
-                    if super::binding_pattern::has_binding_await(&binding.pattern) {
-                        return self.start_async_pattern_binding(
-                            data,
-                            BindingRoot::Declaration(element),
-                            value,
-                            Some(environment),
-                        );
+                    BindingKind::Using => {
+                        // AddDisposableResource precedes binding initialization.
+                        self.initialize_using_value(&binding.pattern, value, &environment)?;
                     }
-                    self.initialize_pattern(&binding.pattern, value, &environment)?;
+                    BindingKind::Lexical => {
+                        if super::binding_pattern::has_binding_await(&binding.pattern) {
+                            return self.start_async_pattern_binding(
+                                data,
+                                BindingRoot::Declaration(element),
+                                value,
+                                Some(environment),
+                            );
+                        }
+                        self.initialize_pattern(&binding.pattern, value, &environment)?;
+                    }
                 }
             } else if binding
                 .initializer
@@ -90,7 +105,9 @@ impl Realm {
                 .is_some_and(expression::has_supported_await)
             {
                 self.tick(binding.pattern.span)?;
-                if var && let BindingPatternKind::Identifier(name) = &binding.pattern.kind {
+                if matches!(kind, BindingKind::Var)
+                    && let BindingPatternKind::Identifier(name) = &binding.pattern.kind
+                {
                     data.var_target = Some(
                         self.resolve(name, binding.pattern.span)?
                             .into_owned(binding.pattern.span)?,
@@ -101,21 +118,27 @@ impl Realm {
                     ExprRoot::Binding { element },
                     AsyncAwaitAction::Binding { element },
                 );
-            } else if !using && super::binding_pattern::has_binding_await(&binding.pattern) {
+            } else if !matches!(kind, BindingKind::Using)
+                && super::binding_pattern::has_binding_await(&binding.pattern)
+            {
                 self.tick(binding.pattern.span)?;
                 let value = self.binding_element_value(binding, Value::Undefined)?;
                 return self.start_async_pattern_binding(
                     data,
                     BindingRoot::Declaration(element),
                     value,
-                    if var { None } else { Some(environment) },
+                    match kind {
+                        BindingKind::Var => None,
+                        BindingKind::Lexical | BindingKind::Using => Some(environment),
+                    },
                 );
-            } else if var {
-                self.evaluate_var_bindings(std::slice::from_ref(binding))?;
-            } else if using {
-                self.initialize_using_bindings(std::slice::from_ref(binding))?;
             } else {
-                self.initialize_bindings(std::slice::from_ref(binding))?;
+                let one = std::slice::from_ref(binding);
+                match kind {
+                    BindingKind::Var => self.evaluate_var_bindings(one)?,
+                    BindingKind::Using => self.initialize_using_bindings(one)?,
+                    BindingKind::Lexical => self.initialize_bindings(one)?,
+                }
             }
         }
         Ok(Step::Complete(Completion::normal(None)))

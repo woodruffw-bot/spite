@@ -193,9 +193,9 @@ fn root_expression(data: &AsyncExecutionData, root: ExprRoot) -> &Expr {
             test
         }
         (ArrowBody::Block(_), ExprRoot::Binding { element }) => {
-            let (bindings, _, _) =
+            let source =
                 super::binding::binding_source(&data.body, super::binding::binding_location(data));
-            bindings[element]
+            source.elements[element]
                 .initializer
                 .as_ref()
                 .expect("awaited initializer")
@@ -538,13 +538,11 @@ impl Realm {
         } else {
             let name = match root {
                 ExprRoot::Binding { element } => {
-                    let pattern = &super::binding::binding_source(
+                    let source = super::binding::binding_source(
                         &data.body,
                         super::binding::binding_location(data),
-                    )
-                    .0[element]
-                        .pattern;
-                    match &pattern.kind {
+                    );
+                    match &source.elements[element].pattern.kind {
                         spite_parser::ast::BindingPatternKind::Identifier(name) => {
                             Some(name.as_str().into())
                         }
