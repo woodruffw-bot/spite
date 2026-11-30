@@ -14,6 +14,46 @@ fn number(source: &str, expected: f64) {
 }
 
 #[test]
+#[cfg(feature = "annex_b")]
+fn block_function_site_updates_the_variable_binding_in_edition_17() {
+    common::assert_true(
+        r#"
+            function ordinary() {
+                const before = Object.prototype.toString.call(arguments);
+                { function arguments() { return 42; } }
+                return before === '[object Arguments]' && arguments() === 42;
+            }
+            function withParameter(arguments) {
+                { function arguments() { return 42; } }
+                return arguments === 7;
+            }
+            function lexicalWrite() {
+                { f = 8; function f() {} }
+                return f === 8;
+            }
+            ordinary() && withParameter(7) && lexicalWrite()
+        "#,
+    );
+}
+
+#[test]
+#[cfg(feature = "annex_b")]
+fn block_function_sites_survive_generator_resume_and_eval_reentry() {
+    common::assert_true(
+        r#"
+            function* steps() {
+                yield typeof update;
+                eval('{ function other() {} }');
+                if (true) function update() { return 7; }
+                yield update();
+            }
+            const iterator = steps();
+            iterator.next().value === 'undefined' && iterator.next().value === 7
+        "#,
+    );
+}
+
+#[test]
 fn return_values_and_normal_body_completion_are_distinct() {
     for source in [
         "(()=>{})()",

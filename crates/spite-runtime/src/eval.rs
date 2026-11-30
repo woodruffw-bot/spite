@@ -136,6 +136,8 @@ impl Realm {
         let caller = std::mem::replace(&mut self.scopes, vec![global, lexical]);
         let caller_strict = std::mem::replace(&mut self.strict, script.is_strict());
         let caller_variable = self.variable_environment.replace(variable.clone());
+        #[cfg(feature = "annex_b")]
+        let caller_aliases = std::mem::take(&mut self.block_function_aliases);
         let result = (|| {
             self.instantiate_eval(&script, &variable)?;
             let completion = self.statements(script.statements())?;
@@ -145,6 +147,10 @@ impl Realm {
         self.scopes = caller;
         self.strict = caller_strict;
         self.variable_environment = caller_variable;
+        #[cfg(feature = "annex_b")]
+        {
+            self.block_function_aliases = caller_aliases;
+        }
         result
     }
 
@@ -232,6 +238,8 @@ impl Realm {
                 }
             }
         }
+        #[cfg(feature = "annex_b")]
+        self.instantiate_annex_b_script_aliases(script, &seen, &variables, Some(variable))?;
         self.instantiate(script.statements().iter(), false, false)?;
         for function in functions {
             let name = function.name.as_ref().expect("named declaration");

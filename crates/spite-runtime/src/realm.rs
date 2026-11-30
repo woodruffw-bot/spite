@@ -25,6 +25,8 @@ pub struct Realm {
     pub(crate) scopes: Vec<EnvironmentHandle>,
     // Lexical scopes may nest without changing the current VariableEnvironment.
     pub(crate) variable_environment: Option<EnvironmentHandle>,
+    #[cfg(feature = "annex_b")]
+    pub(crate) block_function_aliases: crate::annex_b::BlockFunctionAliases,
     pub(crate) limits: Limits,
     pub(crate) remaining_steps: Option<usize>,
     pub(crate) call_depth: usize,
@@ -60,6 +62,8 @@ impl Realm {
             test262_agents: None,
             scopes: Vec::new(),
             variable_environment: None,
+            #[cfg(feature = "annex_b")]
+            block_function_aliases: Default::default(),
             limits,
             remaining_steps: limits.max_steps,
             call_depth: 0,
@@ -137,6 +141,8 @@ impl Realm {
         let caller_variable =
             std::mem::replace(&mut self.variable_environment, self.scopes.first().cloned());
         let caller_module = self.active_module.take();
+        #[cfg(feature = "annex_b")]
+        let caller_aliases = std::mem::take(&mut self.block_function_aliases);
         let caller_strict = self.strict;
         if !self.job_active {
             self.remaining_steps = self.limits.max_steps;
@@ -154,6 +160,10 @@ impl Realm {
             self.strict = caller_strict;
         }
         self.active_module = caller_module;
+        #[cfg(feature = "annex_b")]
+        {
+            self.block_function_aliases = caller_aliases;
+        }
         result
     }
 }

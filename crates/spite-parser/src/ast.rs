@@ -4,6 +4,9 @@ use spite_source::{JsString, Span};
 use std::fmt;
 use std::rc::Rc;
 
+#[cfg(feature = "annex_b")]
+mod annex_b;
+
 /// A parsed Module body, distinct from Script execution input.
 ///
 /// All Module code is strict. Imports and exports retain module records;
@@ -236,6 +239,13 @@ impl Script {
         }
         declarations
     }
+
+    /// Returns Annex B.3.2 candidates whose var replacement passes early errors.
+    #[cfg(feature = "annex_b")]
+    #[must_use]
+    pub fn annex_b_function_aliases(&self) -> Vec<BoundName<'_>> {
+        annex_b::function_aliases(self.statements())
+    }
 }
 
 /// A function's optional binding name and its source range.
@@ -395,6 +405,13 @@ impl FunctionBody {
         }
         declarations
     }
+
+    /// Returns Annex B.3.2 candidates before checking formal parameter names.
+    #[cfg(feature = "annex_b")]
+    #[must_use]
+    pub fn annex_b_function_aliases(&self) -> Vec<BoundName<'_>> {
+        annex_b::function_aliases(self.statements())
+    }
 }
 
 /// The two concise-body forms of an arrow.
@@ -409,10 +426,7 @@ pub enum ArrowBody {
 fn functions_in(statements: &[Statement]) -> Vec<&Function> {
     statements
         .iter()
-        .filter_map(|statement| match &statement.kind {
-            StatementKind::Function(function) => Some(function.as_ref()),
-            _ => None,
-        })
+        .filter_map(Statement::top_level_function_declaration)
         .collect()
 }
 
@@ -426,6 +440,32 @@ pub struct Statement {
 }
 
 impl Statement {
+    /// Returns the var-scoped declaration in a Script or function statement list.
+    #[must_use]
+    pub fn top_level_function_declaration(&self) -> Option<&Function> {
+        let mut statement = self;
+        while let StatementKind::Labelled { body, .. } = &statement.kind {
+            statement = body;
+        }
+        statement.function_declaration()
+    }
+
+    /// Returns the function declaration contributed to a Block or CaseBlock.
+    #[must_use]
+    pub fn block_function_declaration(&self) -> Option<&Function> {
+        match &self.kind {
+            StatementKind::Labelled { body, .. } => body.function_declaration(),
+            _ => self.function_declaration(),
+        }
+    }
+
+    fn function_declaration(&self) -> Option<&Function> {
+        match &self.kind {
+            StatementKind::Function(function) => Some(function),
+            _ => None,
+        }
+    }
+
     pub(crate) fn collect_var_declarations<'a>(&'a self, declarations: &mut Vec<BoundName<'a>>) {
         match &self.kind {
             StatementKind::Var(bindings) => declarations.extend(variable_names(bindings)),

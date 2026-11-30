@@ -67,6 +67,8 @@ impl Realm {
         let caller = SourceExecutionContext {
             scopes: std::mem::take(&mut self.scopes),
             variable: self.variable_environment.take(),
+            #[cfg(feature = "annex_b")]
+            block_function_aliases: std::mem::take(&mut self.block_function_aliases),
             strict: std::mem::replace(&mut self.strict, false),
             module: self.active_module.take(),
         };
@@ -98,6 +100,10 @@ impl Realm {
         }
         self.scopes = caller.scopes;
         self.variable_environment = caller.variable;
+        #[cfg(feature = "annex_b")]
+        {
+            self.block_function_aliases = caller.block_function_aliases;
+        }
         self.strict = caller.strict;
         self.active_module = caller.module;
         self.tail_scope = tail_scope;

@@ -17,7 +17,7 @@ fn labelled_diagnostics_snapshot() {
         "while (false) break missing;",
         "a: { while (false) continue a; }",
         "'use strict'; yield: ;",
-        "a: function f() {}",
+        "a: function* f() {}",
     ]
     .map(|s| parse_script(s).unwrap_err())
     .into();
@@ -100,11 +100,23 @@ fn labels_are_scoped_and_separate_from_binding_names() {
         "a: while (false) ; while (false) continue a;",
         "a: let x;",
         "a: const x = 1;",
-        "a: function f() {}",
-        "a: b: function f() {}",
     ] {
         assert_eq!(
             parse_script(source).unwrap_err().kind,
+            DiagnosticKind::Syntax,
+            "{source}"
+        );
+    }
+    for source in ["a: function f() {}", "a: b: function f() {}"] {
+        assert_eq!(
+            parse_script(source).is_ok(),
+            cfg!(feature = "annex_b"),
+            "{source}"
+        );
+        assert_eq!(
+            parse_script(&format!("'use strict';{source}"))
+                .unwrap_err()
+                .kind,
             DiagnosticKind::Syntax,
             "{source}"
         );

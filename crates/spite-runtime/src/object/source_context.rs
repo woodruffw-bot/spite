@@ -6,6 +6,8 @@ use crate::environment::EnvironmentHandle;
 pub(crate) struct SourceExecutionContext {
     pub scopes: Vec<EnvironmentHandle>,
     pub variable: Option<EnvironmentHandle>,
+    #[cfg(feature = "annex_b")]
+    pub block_function_aliases: crate::annex_b::BlockFunctionAliases,
     pub strict: bool,
     pub module: Option<spite_heap::Handle>,
 }

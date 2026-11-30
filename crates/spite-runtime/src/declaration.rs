@@ -78,12 +78,9 @@ impl Realm {
         }
         if functions_lexical {
             self.initialize_functions(
-                statements.filter_map(|statement| match &statement.kind {
-                    StatementKind::Function(function) if function.name.is_some() => {
-                        Some(function.as_ref())
-                    }
-                    _ => None,
-                }),
+                statements
+                    .filter_map(Statement::block_function_declaration)
+                    .filter(|function| function.name.is_some()),
                 Some(&handle),
             )?;
         }
@@ -172,6 +169,8 @@ impl Realm {
                 ));
             }
         }
+        #[cfg(feature = "annex_b")]
+        self.instantiate_annex_b_script_aliases(script, &function_names, &declarations, None)?;
         self.instantiate(script.statements().iter(), true, false)?;
         self.initialize_functions(functions.iter().copied(), None)?;
         for binding in declarations {
@@ -215,8 +214,7 @@ pub(crate) fn needs_lexical_environment<'a>(
 ) -> bool {
     statements.any(|statement| match statement.kind {
         StatementKind::Lexical { .. } | StatementKind::Using(_) | StatementKind::Class(_) => true,
-        StatementKind::Function(_) => functions_lexical,
-        _ => false,
+        _ => functions_lexical && statement.block_function_declaration().is_some(),
     })
 }
 
@@ -229,14 +227,16 @@ fn lexical_declarations(
         StatementKind::Using(bindings) => (bindings.as_slice(), false),
         _ => (&[][..], true),
     };
-    let function = match &statement.kind {
-        StatementKind::Function(function) if functions => function.name.as_ref(),
+    let declaration = match &statement.kind {
         StatementKind::Class(class) => class.name.as_ref(),
+        _ if functions => statement
+            .block_function_declaration()
+            .and_then(|function| function.name.as_ref()),
         _ => None,
     };
     bindings
         .iter()
         .flat_map(|binding| binding.pattern.bound_names())
         .map(move |(name, span)| (name, span, mutable))
-        .chain(function.map(|name| (name.name.as_str(), name.span, true)))
+        .chain(declaration.map(|name| (name.name.as_str(), name.span, true)))
 }

@@ -145,6 +145,8 @@ impl Realm {
         let context = SourceExecutionContext {
             scopes,
             variable: Some(global),
+            #[cfg(feature = "annex_b")]
+            block_function_aliases: Default::default(),
             strict: false,
             module: None,
         };

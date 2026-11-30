@@ -3,6 +3,8 @@
 #![cfg_attr(not(test), warn(clippy::unwrap_used))]
 
 mod agent_control;
+#[cfg(feature = "annex_b")]
+mod annex_b;
 mod assignment_pattern;
 mod binary_data;
 mod binding;

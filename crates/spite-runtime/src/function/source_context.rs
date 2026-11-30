@@ -8,6 +8,8 @@ use spite_core::Span;
 pub(super) struct SourceCallContext {
     scope_depth: usize,
     variable_environment: Option<EnvironmentHandle>,
+    #[cfg(feature = "annex_b")]
+    block_function_aliases: crate::annex_b::BlockFunctionAliases,
     strict: bool,
     module: Option<ObjectHandle>,
 }
@@ -22,6 +24,8 @@ impl Realm {
         let caller = SourceCallContext {
             scope_depth: self.scopes.len(),
             variable_environment: self.variable_environment.replace(environment.clone()),
+            #[cfg(feature = "annex_b")]
+            block_function_aliases: std::mem::take(&mut self.block_function_aliases),
             strict: std::mem::replace(&mut self.strict, strict),
             module: std::mem::replace(&mut self.active_module, module),
         };
@@ -33,6 +37,10 @@ impl Realm {
         self.active_module = caller.module;
         self.strict = caller.strict;
         self.variable_environment = caller.variable_environment;
+        #[cfg(feature = "annex_b")]
+        {
+            self.block_function_aliases = caller.block_function_aliases;
+        }
         self.scopes.truncate(caller.scope_depth);
     }
 
@@ -54,6 +62,8 @@ impl Realm {
         Ok(SourceExecutionContext {
             scopes,
             variable: self.variable_environment.clone(),
+            #[cfg(feature = "annex_b")]
+            block_function_aliases: self.block_function_aliases.clone(),
             strict: self.strict,
             module: self.active_module.clone(),
         })
@@ -76,12 +86,21 @@ impl Realm {
         let caller = SourceExecutionContext {
             scopes: std::mem::replace(&mut self.scopes, context.scopes),
             variable: std::mem::replace(&mut self.variable_environment, context.variable),
+            #[cfg(feature = "annex_b")]
+            block_function_aliases: std::mem::replace(
+                &mut self.block_function_aliases,
+                context.block_function_aliases,
+            ),
             strict: std::mem::replace(&mut self.strict, context.strict),
             module: std::mem::replace(&mut self.active_module, context.module),
         };
         let result = execute(self);
         self.scopes = caller.scopes;
         self.variable_environment = caller.variable;
+        #[cfg(feature = "annex_b")]
+        {
+            self.block_function_aliases = caller.block_function_aliases;
+        }
         self.strict = caller.strict;
         self.active_module = caller.module;
         self.leave_function_realm(transition, result)

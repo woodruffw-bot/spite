@@ -128,6 +128,8 @@ impl Realm {
         let context = SourceExecutionContext {
             scopes: std::mem::replace(&mut self.scopes, scopes),
             variable: self.variable_environment.replace(target.clone()),
+            #[cfg(feature = "annex_b")]
+            block_function_aliases: std::mem::take(&mut self.block_function_aliases),
             strict: std::mem::replace(&mut self.strict, false),
             // Builtin contexts have null ScriptOrModule; GetActiveScriptOrModule
             // still sees the suspended caller. Source drivers install their own.
@@ -180,6 +182,10 @@ impl Realm {
             .expect("caller environment remains live");
         self.scopes = transition.context.scopes;
         self.variable_environment = transition.context.variable;
+        #[cfg(feature = "annex_b")]
+        {
+            self.block_function_aliases = transition.context.block_function_aliases;
+        }
         self.strict = transition.context.strict;
         self.active_module = transition.context.module;
         self.tail_scope = transition.tail_scope;

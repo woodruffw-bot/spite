@@ -15,6 +15,11 @@ An original can depend on an optional feature indirectly, such as a String
 test that uses an Annex B RegExp escape. Policy probes check the enabled
 behavior, including shared throwing function accessors. [Host choices](../../../docs/compatibility.md#optional-language-features) · [Policy probes](published-policy-probes.js)
 
+Edition 17 keeps the implicit arguments binding separate from the formal
+parameter names. The older `block-decl-func-skip-arguments.js` fixture assumes
+the formal parameter names include that binding.
+[FunctionDeclarationInstantiation](https://262.ecma-international.org/17.0/#sec-functiondeclarationinstantiation)
+
 ## Iterator limits
 
 The published `Iterator.prototype.take` and `drop` reject NaN and negative

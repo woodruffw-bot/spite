@@ -13,6 +13,20 @@ fn result(source: &str, expected: Value) {
 }
 
 #[test]
+#[cfg(feature = "annex_b")]
+fn labelled_functions_follow_their_statement_list_scope() {
+    crate::common::assert_true(
+        r#"
+            const first = outer();
+            label: other: function outer() { return 1; }
+            let middle;
+            { middle = inner(); label: function inner() { return 2; } }
+            first === 1 && middle === 2 && typeof inner === 'undefined'
+        "#,
+    );
+}
+
+#[test]
 fn break_exits_the_target_statement() {
     result(
         "let x = 0; a: { x = 1; break a; x = 99; } x",

@@ -48,12 +48,11 @@ fn direct_functions_are_var_scoped_and_allow_redeclarations() {
 }
 
 #[test]
-fn block_functions_are_lexical_and_conflicts_do_not_receive_annex_b_exceptions() {
+fn block_function_conflicts_preserve_lexical_declaration_rules() {
     for source in [
         "let f;function f(){}",
         "function f(){}let f;",
         "const f=1;function f(){}",
-        "{function f(){}function f(){}}",
         "{let f;function f(){}}",
         "{function f(){}let f;}",
         "{var f;function f(){}}",
@@ -64,21 +63,41 @@ fn block_functions_are_lexical_and_conflicts_do_not_receive_annex_b_exceptions()
         "function f(){function g(){}let g;}",
         "()=>{let f;function f(){}}",
         "()=>{function f(){}let f;}",
-        "switch(1){case 1:function f(){}case 2:function f(){}}",
         "switch(1){case 1:let f;default:function f(){}}",
         "switch(1){case 1:function f(){}default:{var f;}}",
         "try{}catch(e){function e(){}}",
         "try{}catch(e){function \\u0065(){}}",
-        "if(1)function f(){}",
-        "if(0);else function f(){}",
         "while(0)function f(){}",
         "for(;;)function f(){}",
         "do function f(){}while(0);",
-        "label:function f(){}",
-        "a:b:function f(){}",
+        "if(1)label:function f(){}",
+        "with({})label:function f(){}",
+        "for(;;)label:function f(){}",
+        "if(1)function* f(){}",
+        "if(1)async function f(){}",
+        "{function* f(){}function f(){}}",
     ] {
         assert_eq!(
             parse_script(source).unwrap_err().kind,
+            DiagnosticKind::Syntax,
+            "{source}"
+        );
+    }
+    for source in [
+        "{function f(){}function f(){}}",
+        "switch(1){case 1:function f(){}case 2:function f(){}}",
+        "if(1)function f(){}",
+        "if(0);else function f(){}",
+    ] {
+        assert_eq!(
+            parse_script(source).is_ok(),
+            cfg!(feature = "annex_b"),
+            "{source}"
+        );
+        assert_eq!(
+            parse_script(&format!("'use strict';{source}"))
+                .unwrap_err()
+                .kind,
             DiagnosticKind::Syntax,
             "{source}"
         );

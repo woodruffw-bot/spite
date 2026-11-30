@@ -183,6 +183,8 @@ impl Realm {
                 root.clone(),
             ],
             variable: Some(root.clone()),
+            #[cfg(feature = "annex_b")]
+            block_function_aliases: Default::default(),
             strict: true,
             module: match &environment.this {
                 Some(crate::environment::ThisBinding::Module(record)) => Some(record.clone()),
@@ -463,7 +465,11 @@ impl Realm {
         let statement = active_statement(&data.body, data.statement.as_ref());
         self.tick(statement.span)?;
         let value = match &statement.kind {
-            StatementKind::Function(_) => return Ok(Step::Complete(Completion::normal(None))),
+            StatementKind::Function(_function) => {
+                #[cfg(feature = "annex_b")]
+                self.evaluate_annex_b_function_alias(_function)?;
+                return Ok(Step::Complete(Completion::normal(None)));
+            }
             StatementKind::Class(class) => {
                 if class_definition::has_class_await(class) {
                     return self.start_class_heritage(data);

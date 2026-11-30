@@ -109,9 +109,9 @@ impl Parser {
         self.expect("(")?;
         let test = self.expression(1)?;
         self.expect(")")?;
-        let consequent = Box::new(self.statement(false)?);
+        let consequent = Box::new(self.if_clause()?);
         let alternate = if self.eat("else") {
-            Some(Box::new(self.statement(false)?))
+            Some(Box::new(self.if_clause()?))
         } else {
             None
         };
@@ -123,6 +123,27 @@ impl Parser {
                 alternate,
             },
         ))
+    }
+
+    fn if_clause(&mut self) -> Result<Statement, Diagnostic> {
+        if !self.at_annex_b_function_declaration() {
+            return self.statement(false);
+        }
+        // B.3.3 treats a single function declaration as the contents of
+        // a synthetic block. The block and declaration share the source range.
+        let function = self.statement(true)?;
+        Ok(Statement {
+            span: function.span,
+            kind: StatementKind::Block(vec![function]),
+        })
+    }
+
+    fn at_annex_b_function_declaration(&mut self) -> bool {
+        cfg!(feature = "annex_b")
+            && self.at("function")
+            && !self
+                .token_at(self.index + 1)
+                .is_some_and(|token| token.kind == Kind::Punct("*"))
     }
 
     #[inline(never)]
@@ -197,12 +218,11 @@ impl Parser {
     pub(super) fn labelled_statement(&mut self, start: usize) -> Result<Statement, Diagnostic> {
         let label = self.label_identifier()?;
         self.expect(":")?;
-        // ECMA-262 14.13.1: labelled functions require the excluded Annex B
-        // extension even in non-strict code.
-        if self.at("function") {
+        let function = self.at_annex_b_function_declaration();
+        if self.at("function") && !function {
             return Err(self.error("labelled functions are not allowed"));
         }
-        let body = Box::new(self.statement(false)?);
+        let body = Box::new(self.statement(function)?);
         let span = Span::new(start, body.span.end);
         Ok(Statement {
             kind: StatementKind::Labelled { label, body },

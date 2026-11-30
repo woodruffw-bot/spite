@@ -2,12 +2,12 @@
 
 use crate::ast::{
     ArrayElement, ArrowBody, BindingElement, BindingPatternKind, ChainStepKind, Expr, ExprKind,
-    ForBinding, ForInitializer, Label, ObjectElement, PropertyKind, PropertyName, Statement,
-    StatementKind, UnaryOp,
+    ForBinding, ForInitializer, FunctionKind, Label, ObjectElement, PropertyKind, PropertyName,
+    Statement, StatementKind, UnaryOp,
 };
 use crate::{assignment_pattern, binding, class, function, private, using};
 use spite_source::{Diagnostic, DiagnosticKind, Span};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) fn assignment_name(expr: &Expr) -> Option<&str> {
     match &expr.kind {
@@ -171,15 +171,16 @@ pub(crate) fn block_lexical_names(statement: &Statement) -> impl Iterator<Item =
         }
         _ => &[],
     };
-    let function_name = match &statement.kind {
-        StatementKind::Function(function) => function.name.as_ref(),
+    let declaration_name = match &statement.kind {
         StatementKind::Class(class) => class.name.as_ref(),
-        _ => None,
+        _ => statement
+            .block_function_declaration()
+            .and_then(|function| function.name.as_ref()),
     };
     bindings
         .iter()
         .flat_map(|b| b.pattern.bound_names())
-        .chain(function_name.map(|name| (name.name.as_str(), name.span)))
+        .chain(declaration_name.map(|name| (name.name.as_str(), name.span)))
 }
 
 pub(crate) fn validate_scope<'a>(
@@ -207,21 +208,41 @@ pub(crate) fn validate_scope_with_bindings<'a>(
     scope_kind: ScopeKind,
     initial_bindings: impl IntoIterator<Item = (&'a str, Span)>,
 ) -> Result<(), Diagnostic> {
-    let mut names = BTreeSet::new();
+    let mut names = BTreeMap::new();
     for (name, span) in initial_bindings {
         validate_binding_name(name, span, strict)?;
-        if !names.insert(name) {
+        if names.insert(name, false).is_some() {
             return Err(early(span, "duplicate lexical binding"));
         }
     }
     let mut var_names = BTreeSet::new();
     let mut declarations = Vec::new();
     for statement in statements {
-        if matches!(scope_kind, ScopeKind::Block | ScopeKind::Module)
-            || !matches!(statement.kind, StatementKind::Function(_))
+        if scope_kind == ScopeKind::Variable
+            && let Some(function) = statement.top_level_function_declaration()
         {
+            let name = function.name.as_ref().expect("named declaration");
+            if names.contains_key(name.name.as_str()) {
+                return Err(early(
+                    name.span,
+                    "function declaration conflicts with lexical binding",
+                ));
+            }
+            var_names.insert(name.name.as_str());
+        } else {
+            // B.3.2 permits duplicate sloppy ordinary function declarations
+            // in a Block or across the clauses of one CaseBlock.
+            let repeatable = cfg!(feature = "annex_b")
+                && !strict
+                && scope_kind == ScopeKind::Block
+                && statement
+                    .block_function_declaration()
+                    .is_some_and(|function| function.kind == FunctionKind::Ordinary);
             for (name, span) in block_lexical_names(statement) {
-                if !names.insert(name) {
+                if names
+                    .insert(name, repeatable)
+                    .is_some_and(|prior| !prior || !repeatable)
+                {
                     return Err(early(span, "duplicate lexical binding"));
                 }
                 validate_binding_name(name, span, strict)?;
@@ -229,23 +250,13 @@ pub(crate) fn validate_scope_with_bindings<'a>(
                     return Err(early(span, "lexical declaration conflicts with var"));
                 }
             }
-        } else if let StatementKind::Function(function) = &statement.kind {
-            // 8.2.8: direct functions are var-scoped only in Scripts/function bodies.
-            let name = function.name.as_ref().expect("named declaration");
-            if names.contains(name.name.as_str()) {
-                return Err(early(
-                    name.span,
-                    "function declaration conflicts with lexical binding",
-                ));
-            }
-            var_names.insert(name.name.as_str());
         }
         // ECMA-262 14.2.1, 14.12.1, 16.1.1: vars in nested statements
         // cannot conflict with lexical names of an enclosing statement list.
         declarations.clear();
         statement.collect_var_declarations(&mut declarations);
         for binding in &declarations {
-            if names.contains(binding.name) {
+            if names.contains_key(binding.name) {
                 return Err(early(
                     binding.span,
                     "var declaration conflicts with lexical binding",
@@ -279,6 +290,7 @@ pub(crate) fn validate_statement<'a>(
             validate_scope(body, strict, control, labels, ScopeKind::Block)?;
         }
         StatementKind::With { object, body } => {
+            reject_labelled_function(body)?;
             // ECMA-262 14.11.1: this grammar is available only in non-strict code.
             if strict {
                 return Err(early(
@@ -342,6 +354,7 @@ pub(crate) fn validate_statement<'a>(
         }
         StatementKind::While { test, body } | StatementKind::DoWhile { test, body } => {
             validate_expr(test, strict)?;
+            reject_labelled_function(body)?;
             validate_statement(
                 body,
                 strict,
@@ -387,6 +400,7 @@ pub(crate) fn validate_statement<'a>(
             for expression in [test, update].into_iter().flatten() {
                 validate_expr(expression, strict)?;
             }
+            reject_labelled_function(body)?;
             validate_statement(
                 body,
                 strict,
@@ -460,6 +474,7 @@ pub(crate) fn validate_statement<'a>(
                 }
             }
             validate_expr(iterable, strict)?;
+            reject_labelled_function(body)?;
             validate_statement(
                 body,
                 strict,
@@ -513,13 +528,21 @@ pub(crate) fn validate_statement<'a>(
             alternate,
         } => {
             validate_expr(test, strict)?;
+            validate_if_clause(consequent, strict)?;
             validate_statement(consequent, strict, control, labels)?;
             if let Some(alternate) = alternate {
+                validate_if_clause(alternate, strict)?;
                 validate_statement(alternate, strict, control, labels)?;
             }
         }
         StatementKind::Labelled { label, body } => {
             validate_label(label, strict)?;
+            if strict && matches!(body.kind, StatementKind::Function(_)) {
+                return Err(early(
+                    function_keyword(body),
+                    "labelled functions are not allowed",
+                ));
+            }
             // ECMA-262 8.3.1: duplicate labels are forbidden only while active.
             if labels.iter().any(|(name, _)| *name == label.name) {
                 return Err(early(label.span, "duplicate label"));
@@ -552,6 +575,40 @@ pub(crate) fn validate_statement<'a>(
     }
     Ok(())
 }
+fn reject_labelled_function(mut statement: &Statement) -> Result<(), Diagnostic> {
+    while let StatementKind::Labelled { body, .. } = &statement.kind {
+        if matches!(body.kind, StatementKind::Function(_)) {
+            return Err(early(
+                function_keyword(body),
+                "labelled functions are not allowed",
+            ));
+        }
+        statement = body;
+    }
+    Ok(())
+}
+
+fn function_keyword(declaration: &Statement) -> Span {
+    let start = declaration.span.start;
+    Span::new(start, start + "function".len())
+}
+
+fn validate_if_clause(statement: &Statement, strict: bool) -> Result<(), Diagnostic> {
+    reject_labelled_function(statement)?;
+    if strict
+        && let StatementKind::Block(body) = &statement.kind
+        && let [function] = body.as_slice()
+        && function.span == statement.span
+        && matches!(function.kind, StatementKind::Function(_))
+    {
+        return Err(early(
+            function_keyword(function),
+            "function declaration requires a statement list",
+        ));
+    }
+    Ok(())
+}
+
 pub(crate) fn validate_label(label: &Label, strict: bool) -> Result<(), Diagnostic> {
     if strict && strict_reserved(&label.name) {
         return Err(early(label.span, "reserved label in strict mode"));

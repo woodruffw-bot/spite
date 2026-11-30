@@ -264,6 +264,8 @@ impl Realm {
                         },
                     );
             }
+            #[cfg(feature = "annex_b")]
+            self.instantiate_annex_b_function_aliases(body, parameters, &environment)?;
         }
         Ok(())
     }

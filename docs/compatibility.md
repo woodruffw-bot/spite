@@ -8,7 +8,7 @@ are outside that scope. [ECMA-262](https://262.ecma-international.org/17.0/) · 
 
 | Feature | Choice |
 | --- | --- |
-| Annex B extensions | Default `annex_b` Cargo feature. Currently provides HTML-like comments, `escape`, `unescape`, and the legacy String and Date methods, legacy RegExp patterns and methods, catch parameter redeclarations, the Test262 IsHTMLDDA object, and initialized sloppy `for-in` bindings. |
+| Annex B extensions | Default `annex_b` Cargo feature. Currently provides HTML-like comments, `escape`, `unescape`, and the legacy String and Date methods, legacy RegExp patterns and methods, labelled and block function declarations, catch parameter redeclarations, the Test262 IsHTMLDDA object, and initialized sloppy `for-in` bindings. |
 | `Object.prototype.__proto__` accessor and legacy accessor helpers | Disabled |
 | Optional function `caller` and `arguments` reflection | Disabled |
 | `WeakRef.prototype.constructor` | Enabled |

@@ -68,7 +68,11 @@ impl Realm {
             // ECMA-262 14.16.1: no debugging facility is active in this host.
             StatementKind::Empty | StatementKind::Debugger => Ok(Completion::normal(None)),
             // 15.2.6: declaration evaluation is empty; instantiation made the value.
-            StatementKind::Function(_) => Ok(Completion::normal(None)),
+            StatementKind::Function(_function) => {
+                #[cfg(feature = "annex_b")]
+                self.evaluate_annex_b_function_alias(_function)?;
+                Ok(Completion::normal(None))
+            }
             StatementKind::Class(class) => {
                 let value = self.class_definition(class, None)?;
                 let name = class.name.as_ref().expect("class declaration name");
