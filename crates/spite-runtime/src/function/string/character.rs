@@ -1,7 +1,7 @@
 //! UTF-16 character construction/access (22.1.2.1–2, 22.1.3.1–4).
 
 use super::Builtin;
-use crate::value::to_uint32;
+use crate::value;
 use crate::{Error, ExceptionKind, Realm, Value};
 use spite_core::{JsString, Span};
 
@@ -31,7 +31,7 @@ impl Realm {
                 number as u32
             } else {
                 // ToUint16 is the low 16 bits of the same modulo conversion.
-                u32::from(to_uint32(number) as u16)
+                u32::from(value::to_uint32(number) as u16)
             };
             let (encoded, count) = if point <= 0xffff {
                 ([point as u16, 0], 1)

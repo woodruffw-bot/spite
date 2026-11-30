@@ -2,8 +2,8 @@
 
 use crate::Realm;
 use spite_core::date::{
-    LocalTimeZoneError, RecurringTimeZone, RecurringTimeZoneError, TzifTimeZone, TzifTimeZoneError,
-    parse_posix_time_zone,
+    self, LocalTimeZoneError, RecurringTimeZone, RecurringTimeZoneError, TzifTimeZone,
+    TzifTimeZoneError,
 };
 use std::borrow::Cow;
 use std::ffi::OsStr;
@@ -104,7 +104,7 @@ impl TimeZone {
     ///
     /// Missing daylight rules never acquire platform-specific default dates.
     pub fn from_posix(rule: &str) -> Result<Self, TimeZoneError> {
-        let parsed = parse_posix_time_zone(rule).ok_or(TimeZoneError::InvalidPosixRule)?;
+        let parsed = date::parse_posix_time_zone(rule).ok_or(TimeZoneError::InvalidPosixRule)?;
         let zone = RecurringTimeZone::from_posix(parsed).map_err(TimeZoneError::Recurring)?;
         Ok(Self::new(None, History::Recurring(zone)))
     }
@@ -229,7 +229,7 @@ impl TimeZone {
                 Some(text) => (text, true),
                 None => (text, false),
             };
-            if !implementation && parse_posix_time_zone(text).is_some() {
+            if !implementation && date::parse_posix_time_zone(text).is_some() {
                 return Self::from_posix(text);
             }
             match Self::named(text) {

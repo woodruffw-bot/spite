@@ -1,7 +1,7 @@
 //! Generic RegExp splitting via species construction and custom exec (22.2.6.14).
 
 use super::{advance_string_index, regexp_output_limit};
-use crate::value::to_uint32;
+use crate::value;
 use crate::{Error, ExceptionKind, ObjectHandle, Realm, Value};
 use spite_core::{JsString, Span, WellKnownSymbol};
 
@@ -93,7 +93,7 @@ impl Realm {
         let limit = if matches!(limit, Value::Undefined) {
             u32::MAX
         } else {
-            to_uint32(self.number(limit, span)?)
+            value::to_uint32(self.number(limit, span)?)
         };
         if limit == 0 {
             return Ok(Value::Object(array));

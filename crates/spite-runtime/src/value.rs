@@ -1,5 +1,5 @@
 use spite_bigint::{BigInt, Budget, Error as IntegerError};
-use spite_core::{JsString, JsSymbol, is_line_terminator, is_whitespace, parse_radix_integer};
+use spite_core::{JsString, JsSymbol};
 use spite_heap::{Handle, Trace};
 use std::cmp::Ordering;
 use std::fmt;
@@ -272,7 +272,8 @@ pub(crate) fn string_to_bigint(
     let Ok(text) = value.to_utf8() else {
         return Ok(None);
     };
-    let text = text.trim_matches(|c| is_whitespace(c) || is_line_terminator(c));
+    let text =
+        text.trim_matches(|c| spite_core::is_whitespace(c) || spite_core::is_line_terminator(c));
     if text.is_empty() {
         return Ok(Some(BigInt::default()));
     }
@@ -310,7 +311,8 @@ fn string_to_number(value: &JsString) -> f64 {
     let Ok(text) = value.to_utf8() else {
         return f64::NAN;
     };
-    let text = text.trim_matches(|c| is_whitespace(c) || is_line_terminator(c));
+    let text =
+        text.trim_matches(|c| spite_core::is_whitespace(c) || spite_core::is_line_terminator(c));
     if text.is_empty() {
         return 0.0;
     }
@@ -328,7 +330,7 @@ fn string_to_number(value: &JsString) -> f64 {
         ("0B", 2),
     ] {
         if let Some(digits) = text.strip_prefix(prefix) {
-            return parse_radix_integer(digits, radix).unwrap_or(f64::NAN);
+            return spite_core::parse_radix_integer(digits, radix).unwrap_or(f64::NAN);
         }
     }
     let bytes = text.as_bytes();

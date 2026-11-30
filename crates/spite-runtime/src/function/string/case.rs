@@ -1,9 +1,7 @@
 //! Unicode default conversion and the locale-neutral host fallback (22.1.3.29–31, 35).
 
 use crate::{Error, Realm, Value};
-use spite_core::{
-    JsString, Span, is_unicode_case_ignorable, is_unicode_cased, unicode_case_mapping,
-};
+use spite_core::{JsString, Span};
 
 impl Realm {
     pub(crate) fn string_case(
@@ -58,13 +56,13 @@ impl Realm {
                     point.to_ascii_lowercase()
                 };
                 self.append_case_units(&mut result, &[mapped as u16], span)?;
-            } else if let Some(mapping) = unicode_case_mapping(point, uppercase) {
+            } else if let Some(mapping) = spite_core::unicode_case_mapping(point, uppercase) {
                 self.append_case_units(&mut result, mapping, span)?;
             } else {
                 self.append_case_units(&mut result, point.encode_utf16(&mut [0; 2]), span)?;
             }
-            if !uppercase && !is_unicode_case_ignorable(point) {
-                preceding_cased = is_unicode_cased(point);
+            if !uppercase && !spite_core::is_unicode_case_ignorable(point) {
+                preceding_cased = spite_core::is_unicode_cased(point);
             }
         }
         Ok(Value::String(JsString::from_code_units(result)))
@@ -78,8 +76,8 @@ impl Realm {
         for point in decoded {
             self.tick(span)?;
             let Ok(point) = point else { return Ok(false) };
-            if !is_unicode_case_ignorable(point) {
-                return Ok(is_unicode_cased(point));
+            if !spite_core::is_unicode_case_ignorable(point) {
+                return Ok(spite_core::is_unicode_cased(point));
             }
         }
         Ok(false)

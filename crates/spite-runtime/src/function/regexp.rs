@@ -11,7 +11,6 @@ use crate::iterator_count::Counter;
 use crate::object::{DataDescriptor, DescriptorKind, PropertyDescriptor};
 use crate::{Error, ExceptionKind, ObjectHandle, Realm, Value};
 use spite_core::{JsString, Span, WellKnownSymbol};
-use spite_regexp::regexp_escape_units;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Member {
@@ -217,7 +216,7 @@ impl Realm {
             ));
         };
         self.object_work(span, |_, budget| budget.charge(string.len()))?;
-        let units = regexp_escape_units(&string);
+        let units = spite_regexp::regexp_escape_units(&string);
         let length = units
             .clone()
             .try_fold(0usize, |n, _| n.checked_add(1))

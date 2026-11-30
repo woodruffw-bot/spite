@@ -19,7 +19,6 @@ use crate::environment::ThisBinding;
 use crate::{BindingState, Error, ObjectHandle, Realm, Value};
 use spite_core::Span;
 use spite_parser::ast::{BindingPattern, BindingPatternKind, ExportKind, Module, StatementKind};
-use spite_parser::{parse_module, parse_module_with_source_limit};
 use std::collections::BTreeMap;
 
 /// A retained Source Text or JSON Synthetic Module record owned by one Realm.
@@ -55,8 +54,8 @@ impl Realm {
     /// Creates a retained Module record without executing its body.
     pub fn create_module(&mut self, source: &str) -> Result<ModuleHandle, Error> {
         let module = match self.limits.max_source_bytes {
-            Some(limit) => parse_module_with_source_limit(source, limit),
-            None => parse_module(source),
+            Some(limit) => spite_parser::parse_module_with_source_limit(source, limit),
+            None => spite_parser::parse_module(source),
         }
         .map_err(Error::Parse)?;
         self.create_module_from_ast(&module)

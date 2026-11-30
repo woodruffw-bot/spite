@@ -1,7 +1,7 @@
 //! Shared RawBytesToNumeric and NumericToRawBytes element codecs (25.1.3).
 
 use crate::Value;
-use crate::value::to_uint32;
+use crate::value;
 use spite_bigint::{BigInt, Budget, Error};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -60,7 +60,7 @@ impl ElementType {
                         number.to_bits()
                     }
                 }
-                _ => u64::from(to_uint32(number)),
+                _ => u64::from(value::to_uint32(number)),
             },
             _ => unreachable!("value was coerced to the element's numeric type"),
         };

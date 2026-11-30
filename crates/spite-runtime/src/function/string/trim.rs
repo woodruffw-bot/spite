@@ -2,7 +2,7 @@
 
 use super::Builtin;
 use crate::{Error, Realm, Value};
-use spite_core::{Span, is_line_terminator, is_whitespace};
+use spite_core::Span;
 
 impl Realm {
     pub(crate) fn string_trim(
@@ -43,5 +43,6 @@ impl Realm {
 fn is_space(unit: u16) -> bool {
     // Every current WhiteSpace/LineTerminator code point is in the BMP.
     // Surrogates, whether paired or not, cannot form a trimmable code point.
-    char::from_u32(u32::from(unit)).is_some_and(|ch| is_whitespace(ch) || is_line_terminator(ch))
+    char::from_u32(u32::from(unit))
+        .is_some_and(|ch| spite_core::is_whitespace(ch) || spite_core::is_line_terminator(ch))
 }

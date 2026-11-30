@@ -1,10 +1,7 @@
 //! Unicode normalization forms, canonical ordering, and blocking (22.1.3.15, UAX #15).
 
 use crate::{Error, ExceptionKind, Realm, Value};
-use spite_core::{
-    JsString, Span, canonical_combining_class, canonical_composition, hangul_decomposition,
-    unicode_decomposition,
-};
+use spite_core::{JsString, Span};
 
 #[cfg(test)]
 mod tests;
@@ -90,9 +87,11 @@ impl Realm {
             self.push_normalization_points(&mut pending, &[point], span)?;
             while let Some(point) = pending.pop() {
                 self.tick(span)?;
-                if let Some((mapping, length)) = hangul_decomposition(point) {
+                if let Some((mapping, length)) = spite_core::hangul_decomposition(point) {
                     self.push_normalization_points(&mut pending, &mapping[..length], span)?;
-                } else if let Some(mapping) = unicode_decomposition(point, form.compatibility()) {
+                } else if let Some(mapping) =
+                    spite_core::unicode_decomposition(point, form.compatibility())
+                {
                     self.push_normalization_points(&mut pending, mapping, span)?;
                 } else {
                     self.object_work(span, |_, budget| budget.charge(1))?;
@@ -101,7 +100,7 @@ impl Realm {
                         .map_err(|_| normalization_limit(span))?;
                     points.push(Point {
                         code: point,
-                        class: canonical_combining_class(point),
+                        class: spite_core::canonical_combining_class(point),
                     });
                 }
             }
@@ -210,7 +209,8 @@ impl Realm {
             let point = points[read];
             if let Some(index) = starter
                 && (last_class == 0 || last_class < point.class)
-                && let Some(composite) = canonical_composition(points[index].code, point.code)
+                && let Some(composite) =
+                    spite_core::canonical_composition(points[index].code, point.code)
             {
                 points[index].code = composite;
                 // A consumed point does not block the next composition.

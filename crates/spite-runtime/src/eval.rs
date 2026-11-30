@@ -3,8 +3,8 @@
 use crate::environment::EnvironmentHandle;
 use crate::{BindingState, CompletionKind, Error, ExceptionKind, Realm, Reference, Value};
 use spite_core::{DiagnosticKind, Span};
+use spite_parser::EvalContext;
 use spite_parser::ast::Script;
-use spite_parser::{EvalContext, parse_eval_utf16_with_private_names};
 use std::collections::BTreeSet;
 
 impl Realm {
@@ -92,18 +92,18 @@ impl Realm {
         } else {
             BTreeSet::new()
         };
-        let script = parse_eval_utf16_with_private_names(source, context, &private_names).map_err(
-            |diagnostic| match diagnostic.kind {
-                DiagnosticKind::Syntax => {
-                    Self::exception(ExceptionKind::SyntaxError, span, diagnostic.message)
-                }
-                DiagnosticKind::Unsupported => Self::unsupported(span, diagnostic.message),
-                DiagnosticKind::Limit => Error::Limit {
-                    span,
-                    message: diagnostic.message,
-                },
-            },
-        )?;
+        let script =
+            spite_parser::parse_eval_utf16_with_private_names(source, context, &private_names)
+                .map_err(|diagnostic| match diagnostic.kind {
+                    DiagnosticKind::Syntax => {
+                        Self::exception(ExceptionKind::SyntaxError, span, diagnostic.message)
+                    }
+                    DiagnosticKind::Unsupported => Self::unsupported(span, diagnostic.message),
+                    DiagnosticKind::Limit => Error::Limit {
+                        span,
+                        message: diagnostic.message,
+                    },
+                })?;
         if script.statements().is_empty() {
             return Ok(Value::Undefined);
         }

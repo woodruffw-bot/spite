@@ -1,6 +1,6 @@
 //! String.prototype.split: Symbol.split delegation and UTF-16 splitting (22.1.3.23).
 
-use crate::value::to_uint32;
+use crate::value;
 use crate::{Error, Realm, Value};
 use spite_core::{Span, WellKnownSymbol};
 
@@ -28,7 +28,7 @@ impl Realm {
         let limit = if matches!(limit, Value::Undefined) {
             u32::MAX
         } else {
-            to_uint32(self.number(limit, span)?)
+            value::to_uint32(self.number(limit, span)?)
         };
         let undefined_separator = matches!(separator, Value::Undefined);
         // ToString(separator) follows ToUint32(limit), even for a zero limit.

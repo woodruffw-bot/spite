@@ -5,7 +5,7 @@ mod sum;
 
 use super::Builtin;
 use crate::object::DataDescriptor;
-use crate::value::{exponentiate, to_uint32};
+use crate::value;
 use crate::{Error, ObjectHandle, Realm, Value};
 use spite_core::{JsString, Span, WellKnownSymbol};
 
@@ -148,7 +148,7 @@ impl Realm {
             | Builtin::MathTan
             | Builtin::MathTanh => trigonometric_unary(number, builtin),
             Builtin::MathCeil => number.ceil(),
-            Builtin::MathClz32 => f64::from(to_uint32(number).leading_zeros()),
+            Builtin::MathClz32 => f64::from(value::to_uint32(number).leading_zeros()),
             Builtin::MathExp => {
                 if number == 0.0 {
                     1.0
@@ -291,8 +291,8 @@ impl Realm {
     ) -> Result<Value, Error> {
         // sec-math.imul: ordered ToUint32, multiplication modulo 2^32, then
         // signed interpretation. Integer zero converts back to positive zero.
-        let left = to_uint32(self.number(left, span)?);
-        let right = to_uint32(self.number(right, span)?);
+        let left = value::to_uint32(self.number(left, span)?);
+        let right = value::to_uint32(self.number(right, span)?);
         Ok(Value::Number(f64::from(left.wrapping_mul(right) as i32)))
     }
 
@@ -306,7 +306,7 @@ impl Realm {
         // exponentiate, including when NaN or a zero exponent decides its result.
         let base = self.number(base, span)?;
         let exponent = self.number(exponent, span)?;
-        Ok(Value::Number(exponentiate(base, exponent)))
+        Ok(Value::Number(value::exponentiate(base, exponent)))
     }
 
     pub(super) fn math_atan2(&mut self, y: Value, x: Value, span: Span) -> Result<Value, Error> {

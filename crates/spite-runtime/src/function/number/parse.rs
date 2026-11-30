@@ -1,9 +1,9 @@
 //! Numeric prefix parsing (19.2.4–5) and shared Number aliases (21.1.2.12–13).
 
-use crate::value::to_uint32;
+use crate::value;
 use crate::{Error, Realm, Value};
 use spite_bigint::BigInt;
-use spite_core::{JsString, Span, is_line_terminator, is_whitespace, parse_radix_integer};
+use spite_core::{JsString, Span};
 
 #[cfg(test)]
 mod tests;
@@ -87,7 +87,7 @@ impl Realm {
         if matches!(units.first(), Some(0x2b | 0x2d)) {
             units = &units[1..];
         }
-        let mut radix = to_uint32(self.number(radix, span)?) as i32;
+        let mut radix = value::to_uint32(self.number(radix, span)?) as i32;
         if radix != 0 && !(2..=36).contains(&radix) {
             return Ok(f64::NAN);
         }
@@ -116,7 +116,7 @@ impl Realm {
         {
             // The selected prefix is fully validated ASCII. Share Number's
             // exact binary64 rounding without constructing a BigInt magnitude.
-            parse_radix_integer(&digits, radix as u32).expect("validated radix prefix")
+            spite_core::parse_radix_integer(&digits, radix as u32).expect("validated radix prefix")
         } else {
             self.integer_work(span, |budget| {
                 BigInt::parse_digits(&digits, radix as u32, budget)?.to_f64(budget)
@@ -130,8 +130,9 @@ fn trim_start(units: &[u16]) -> &[u16] {
     let start = units
         .iter()
         .position(|unit| {
-            !char::from_u32(u32::from(*unit))
-                .is_some_and(|ch| is_whitespace(ch) || is_line_terminator(ch))
+            !char::from_u32(u32::from(*unit)).is_some_and(|ch| {
+                spite_core::is_whitespace(ch) || spite_core::is_line_terminator(ch)
+            })
         })
         .unwrap_or(units.len());
     &units[start..]

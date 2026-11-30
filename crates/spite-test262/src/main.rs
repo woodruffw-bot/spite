@@ -1,6 +1,5 @@
 //! Command-line gate for the reviewed Test262 corpus, not a whole-suite pass rate.
 
-use spite_test262::run_corpus;
 use std::env;
 use std::path::Path;
 use std::process::ExitCode;
@@ -11,7 +10,7 @@ fn main() -> ExitCode {
         eprintln!("Usage: spite-test262 CORPUS_DIRECTORY");
         return ExitCode::from(2);
     }
-    let report = match run_corpus(Path::new(&args[0])) {
+    let report = match spite_test262::run_corpus(Path::new(&args[0])) {
         Ok(report) => report,
         Err(error) => {
             eprintln!("Corpus error: {error}");

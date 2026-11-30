@@ -1,14 +1,12 @@
 use crate::{Metadata, MetadataError, Mode, Negative, Phase};
 use spite_core::{Diagnostic, DiagnosticKind, JsString, Span};
-use spite_parser::{
-    parse_module, parse_module_with_source_limit, parse_script, parse_script_with_source_limit,
-};
+use spite_parser::ast::{Module, Script};
 use spite_runtime::object::PromiseState;
 use spite_runtime::{Error, FinalizationCleanupOutcome, Limits, PromiseJobOutcome, Realm, Value};
 
 enum ParsedSource {
-    Script(spite_parser::ast::Script),
-    Module(spite_parser::ast::Module),
+    Script(Script),
+    Module(Module),
 }
 
 mod async_completion;
@@ -228,14 +226,14 @@ impl Runner {
         let source = mode.prepare_source(original);
         let parsed = if mode == Mode::Module {
             match self.limits.max_source_bytes {
-                Some(limit) => parse_module_with_source_limit(original, limit),
-                None => parse_module(original),
+                Some(limit) => spite_parser::parse_module_with_source_limit(original, limit),
+                None => spite_parser::parse_module(original),
             }
             .map(ParsedSource::Module)
         } else {
             match self.limits.max_source_bytes {
-                Some(limit) => parse_script_with_source_limit(&source, limit),
-                None => parse_script(&source),
+                Some(limit) => spite_parser::parse_script_with_source_limit(&source, limit),
+                None => spite_parser::parse_script(&source),
             }
             .map(ParsedSource::Script)
         };

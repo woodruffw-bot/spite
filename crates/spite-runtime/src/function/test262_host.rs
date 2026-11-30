@@ -5,7 +5,6 @@ use crate::object::source_context::SourceExecutionContext;
 use crate::object::{DataDescriptor, DescriptorKind, PropertyDescriptor};
 use crate::{Error, ExceptionKind, Realm, Value};
 use spite_core::{DiagnosticKind, JsString, Span};
-use spite_parser::parse_script_utf16;
 
 pub(super) mod agent;
 pub(crate) use agent::AgentContext;
@@ -156,18 +155,23 @@ impl Realm {
             });
         }
         self.object_work(span, |_, budget| budget.charge(bytes))?;
-        let script = parse_script_utf16(source).map_err(|diagnostic| match diagnostic.kind {
-            DiagnosticKind::Syntax => Self::exception(
-                ExceptionKind::SyntaxError,
-                diagnostic.span,
-                diagnostic.message,
-            ),
-            DiagnosticKind::Unsupported => Self::unsupported(diagnostic.span, diagnostic.message),
-            DiagnosticKind::Limit => Error::Limit {
-                span: diagnostic.span,
-                message: diagnostic.message,
-            },
-        })?;
+        let script =
+            spite_parser::parse_script_utf16(source).map_err(|diagnostic| {
+                match diagnostic.kind {
+                    DiagnosticKind::Syntax => Self::exception(
+                        ExceptionKind::SyntaxError,
+                        diagnostic.span,
+                        diagnostic.message,
+                    ),
+                    DiagnosticKind::Unsupported => {
+                        Self::unsupported(diagnostic.span, diagnostic.message)
+                    }
+                    DiagnosticKind::Limit => Error::Limit {
+                        span: diagnostic.span,
+                        message: diagnostic.message,
+                    },
+                }
+            })?;
         Ok(script)
     }
 

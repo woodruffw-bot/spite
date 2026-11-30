@@ -5,10 +5,7 @@ use crate::object::DataDescriptor;
 use crate::realm_object::Hint;
 use crate::{Error, ExceptionKind, ObjectHandle, Realm, TimeZoneError, Value};
 use spite_core::date::{
-    MAX_TIME_VALUE, MS_PER_DAY, RecurringTimeZoneError, TzifTimeZoneError, UtcDateTime,
-    format_date_string, format_iso_date_time, format_local_date_string, format_local_time_string,
-    format_utc_date_string, make_date, make_day, make_full_year, make_time, parse_date_time_string,
-    parse_local_date_string, parse_utc_date_string, time_clip,
+    self, MAX_TIME_VALUE, MS_PER_DAY, RecurringTimeZoneError, TzifTimeZoneError, UtcDateTime,
 };
 use spite_core::{JsString, Span, WellKnownSymbol};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -205,7 +202,7 @@ pub(super) fn current_time_value() -> f64 {
             -(duration.as_millis() as f64 + f64::from(duration.subsec_nanos() % 1_000_000 != 0))
         }
     };
-    time_clip(milliseconds)
+    date::time_clip(milliseconds)
 }
 
 impl Realm {
@@ -293,7 +290,7 @@ impl Realm {
 
     pub(super) fn parse_date_value(&mut self, text: &JsString, span: Span) -> Result<f64, Error> {
         self.object_work(span, |_, budget| budget.charge(text.len()))?;
-        if let Some(parsed) = parse_date_time_string(text) {
+        if let Some(parsed) = date::parse_date_time_string(text) {
             return match parsed.utc_time_value() {
                 Some(value) => Ok(value),
                 None => self.date_clip_local_value(
@@ -307,8 +304,8 @@ impl Realm {
         // 21.4.3.2 also requires parsing our own toUTCString/toString output
         // for Dates with zero milliseconds. Both formats encode their exact
         // offset, so these paths do not load the current realm's host zone.
-        Ok(parse_utc_date_string(text)
-            .or_else(|| parse_local_date_string(text))
+        Ok(date::parse_utc_date_string(text)
+            .or_else(|| date::parse_local_date_string(text))
             .map_or(f64::NAN, |time| time as f64))
     }
 
@@ -361,7 +358,7 @@ impl Realm {
         arguments: std::vec::IntoIter<Value>,
         span: Span,
     ) -> Result<Value, Error> {
-        Ok(Value::Number(time_clip(
+        Ok(Value::Number(date::time_clip(
             self.date_numeric_calendar(arguments, span)?,
         )))
     }
@@ -380,10 +377,10 @@ impl Realm {
             *field = self.number(argument, span)?;
         }
         let day =
-            self.date_make_day_value(make_full_year(fields[0]), fields[1], fields[2], span)?;
-        Ok(make_date(
+            self.date_make_day_value(date::make_full_year(fields[0]), fields[1], fields[2], span)?;
+        Ok(date::make_date(
             day,
-            make_time(fields[3], fields[4], fields[5], fields[6]),
+            date::make_time(fields[3], fields[4], fields[5], fields[6]),
         ))
     }
 
@@ -398,7 +395,7 @@ impl Realm {
         // Date Number arithmetic may use wide native integers internally;
         // a JavaScript BigInt value quota does not apply to those intermediates.
         let mut budget = spite_bigint::Budget::with_limits(None, self.remaining_steps);
-        let day = make_day(year, month, date, &mut budget);
+        let day = date::make_day(year, month, date, &mut budget);
         self.remaining_steps = budget.remaining_work();
         day.map_err(|error| Self::integer_error(error, span))
     }
@@ -490,8 +487,9 @@ impl Realm {
                 self.date_set_local_time(method, object, time, arguments, span)
             }
             Method::SetTime => {
-                let value =
-                    time_clip(self.number(arguments.next().unwrap_or(Value::Undefined), span)?);
+                let value = date::time_clip(
+                    self.number(arguments.next().unwrap_or(Value::Undefined), span)?,
+                );
                 let Value::Object(object) = this else {
                     unreachable!("Date brand");
                 };
@@ -542,7 +540,7 @@ impl Realm {
                     span,
                 )?;
                 Ok(Value::String(
-                    format_iso_date_time(time as i64).expect("clipped Date value"),
+                    date::format_iso_date_time(time as i64).expect("clipped Date value"),
                 ))
             }
             Method::ToString | Method::ToDateString | Method::ToTimeString => {
@@ -564,7 +562,7 @@ impl Realm {
                 };
                 self.date_string_work(25 + digits + usize::from(fields.year < 0), span)?;
                 Ok(Value::String(
-                    format_utc_date_string(time as i64).expect("clipped Date value"),
+                    date::format_utc_date_string(time as i64).expect("clipped Date value"),
                 ))
             }
             Method::GetUtcDate
@@ -692,10 +690,10 @@ impl Realm {
         // Check opted-in quotas against the actual output before allocating.
         self.date_string_work(length, span)?;
         let text = match method {
-            Method::ToDateString => format_local_date_string(local),
-            Method::ToTimeString => format_local_time_string(local, offset),
+            Method::ToDateString => date::format_local_date_string(local),
+            Method::ToTimeString => date::format_local_time_string(local, offset),
             Method::ToString => {
-                format_date_string(time as i64, offset).expect("clipped Date value")
+                date::format_date_string(time as i64, offset).expect("clipped Date value")
             }
             _ => unreachable!("local Date string method"),
         };
@@ -728,7 +726,7 @@ impl Realm {
                 span,
                 message: error.to_string(),
             })?;
-        Ok(time_clip(utc as f64))
+        Ok(date::time_clip(utc as f64))
     }
 
     #[inline(never)]
@@ -784,8 +782,10 @@ impl Realm {
         // Calendar setters preserve literal short years and unclipped local
         // fields. Only the final UTC result is subject to TimeClip.
         let day = self.date_make_day_value(fields[0], fields[1], fields[2], span)?;
-        let value =
-            self.date_clip_local_value(make_date(day, local.rem_euclid(MS_PER_DAY) as f64), span)?;
+        let value = self.date_clip_local_value(
+            date::make_date(day, local.rem_euclid(MS_PER_DAY) as f64),
+            span,
+        )?;
         self.object_work(span, |objects, _| objects.set_date_value(&object, value))?;
         Ok(Value::Number(value))
     }
@@ -831,9 +831,9 @@ impl Realm {
             }
         }
         let value = self.date_clip_local_value(
-            make_date(
+            date::make_date(
                 local.div_euclid(MS_PER_DAY) as f64,
-                make_time(fields[0], fields[1], fields[2], fields[3]),
+                date::make_time(fields[0], fields[1], fields[2], fields[3]),
             ),
             span,
         )?;
@@ -881,7 +881,7 @@ impl Realm {
         }
         // Unlike Date.UTC, year setters preserve literal years 0 through 99.
         let day = self.date_make_day_value(fields[0], fields[1], fields[2], span)?;
-        let value = time_clip(make_date(day, time.rem_euclid(MS_PER_DAY) as f64));
+        let value = date::time_clip(date::make_date(day, time.rem_euclid(MS_PER_DAY) as f64));
         self.object_work(span, |objects, _| objects.set_date_value(&object, value))?;
         Ok(Value::Number(value))
     }
@@ -907,7 +907,7 @@ impl Realm {
         // the clipped domain, but is still a valid finite intermediate time.
         let first_day = time.div_euclid(MS_PER_DAY) - i64::from(fields.day) + 1;
         let day = (first_day as f64 + date.trunc()) - 1.0;
-        let value = time_clip(make_date(day, time.rem_euclid(MS_PER_DAY) as f64));
+        let value = date::time_clip(date::make_date(day, time.rem_euclid(MS_PER_DAY) as f64));
         self.object_work(span, |objects, _| objects.set_date_value(&object, value))?;
         Ok(Value::Number(value))
     }
@@ -952,9 +952,9 @@ impl Realm {
             }
         }
         let day = (time as i64).div_euclid(MS_PER_DAY) as f64;
-        let value = time_clip(make_date(
+        let value = date::time_clip(date::make_date(
             day,
-            make_time(fields[0], fields[1], fields[2], fields[3]),
+            date::make_time(fields[0], fields[1], fields[2], fields[3]),
         ));
         self.object_work(span, |objects, _| objects.set_date_value(&object, value))?;
         Ok(Value::Number(value))

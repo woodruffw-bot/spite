@@ -4,7 +4,6 @@ use super::Member;
 use crate::object::RegExpData;
 use crate::{Error, ExceptionKind, Realm, Value};
 use spite_core::{JsString, Span};
-use spite_regexp::regexp_pattern_source_units;
 
 impl Realm {
     #[inline(never)]
@@ -43,7 +42,7 @@ impl Realm {
         };
         if matches!(member, Member::Source) {
             self.object_work(span, |_, budget| budget.charge(data.source.len()))?;
-            let stream = regexp_pattern_source_units(&data.source);
+            let stream = spite_regexp::regexp_pattern_source_units(&data.source);
             let length = stream
                 .clone()
                 .try_fold(0usize, |n, _| n.checked_add(1))

@@ -10,7 +10,7 @@ use super::{
 };
 use crate::Value;
 use crate::binary_data::ElementType;
-use crate::value::number_to_string;
+use crate::value;
 use spite_core::{JsString, PropertyKey, PropertyKeyRef};
 use spite_heap::Handle;
 
@@ -124,7 +124,7 @@ fn canonical_numeric_index(
     let number = Value::String(string.clone())
         .to_number()
         .expect("String ToNumber never requires Realm context");
-    Ok((number_to_string(number).as_bytes() == bytes).then_some(number))
+    Ok((value::number_to_string(number).as_bytes() == bytes).then_some(number))
 }
 
 impl Objects {

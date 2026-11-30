@@ -1,6 +1,6 @@
 //! Statement evaluation, loop environments and catch completions.
 
-use crate::declaration::needs_lexical_environment;
+use crate::declaration;
 use crate::environment::{BindingState, EnvironmentHandle};
 use crate::{Completion, CompletionKind, Error, Realm, Value};
 use spite_parser::ast::{
@@ -123,7 +123,9 @@ impl Realm {
                 self.evaluate_var_bindings(bindings)?;
                 Ok(Completion::normal(None))
             }
-            StatementKind::Block(body) if !needs_lexical_environment(body.iter(), true) => {
+            StatementKind::Block(body)
+                if !declaration::needs_lexical_environment(body.iter(), true) =>
+            {
                 self.statements(body)
             }
             StatementKind::Block(body) => {
@@ -185,7 +187,7 @@ impl Realm {
                 // the shared case-block environment. Selectors use that new scope.
                 let input = self.expression(discriminant)?;
                 let statements = clauses.iter().flat_map(|clause| clause.statements.iter());
-                if !needs_lexical_environment(statements.clone(), true) {
+                if !declaration::needs_lexical_environment(statements.clone(), true) {
                     return self
                         .case_block(clauses, &input)
                         .map(Completion::consume_unlabelled_break);

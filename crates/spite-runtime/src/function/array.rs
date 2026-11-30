@@ -25,7 +25,7 @@ mod symbols;
 
 use super::Builtin;
 use crate::object::{DataDescriptor, DescriptorKind, PropertyDescriptor};
-use crate::value::to_uint32;
+use crate::value;
 use crate::{Error, ExceptionKind, ObjectHandle, Realm, Value};
 use spite_core::{JsString, Span};
 
@@ -302,7 +302,7 @@ impl Realm {
         if count == 1 {
             let value = arguments.next().expect("one argument");
             let length = if let Value::Number(number) = value {
-                let length = to_uint32(number);
+                let length = value::to_uint32(number);
                 if f64::from(length) != number {
                     return Err(Self::exception(
                         ExceptionKind::RangeError,
@@ -401,7 +401,7 @@ impl Realm {
         // Both conversions use the original value. They can call user code
         // twice and mutate the array; storage reads its current length only
         // after both complete. ToUint32 may produce a different first Number.
-        let new_length = to_uint32(self.number(value.clone(), span)?);
+        let new_length = value::to_uint32(self.number(value.clone(), span)?);
         let number_length = self.number(std::mem::replace(value, Value::Undefined), span)?;
         if f64::from(new_length) != number_length {
             return Err(Self::exception(

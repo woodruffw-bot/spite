@@ -2,7 +2,7 @@
 
 use crate::{Error, ExceptionKind, ObjectHandle, Realm, Value};
 use spite_core::{JsString, Span, WellKnownSymbol};
-use spite_regexp::{ReplacementPart, replacement_parts};
+use spite_regexp::ReplacementPart;
 
 enum Replacement {
     Function(Value),
@@ -247,8 +247,11 @@ impl Realm {
             }
             Ok(())
         })?;
-        for part in replacement_parts(replacement, context.captures.len(), context.named.is_some())
-        {
+        for part in spite_regexp::replacement_parts(
+            replacement,
+            context.captures.len(),
+            context.named.is_some(),
+        ) {
             match part {
                 ReplacementPart::Literal(units) => {
                     self.append_replacement_units(result, units, span)?;

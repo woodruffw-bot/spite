@@ -4,7 +4,6 @@ use crate::environment::EnvironmentHandle;
 use crate::{CompletionKind, Error, Limits, ModuleImportRequest, ObjectHandle, RootedValue, Value};
 use crate::{function, object, realm_record};
 use spite_parser::ast::Script;
-use spite_parser::{parse_script, parse_script_with_source_limit};
 use std::collections::VecDeque;
 
 /// An isolated execution realm with persistent global lexical bindings.
@@ -123,8 +122,8 @@ impl Realm {
     /// to retain them across explicit collection. Evaluation never collects.
     pub fn eval(&mut self, source: &str) -> Result<Value, Error> {
         let script = match self.limits.max_source_bytes {
-            Some(limit) => parse_script_with_source_limit(source, limit),
-            None => parse_script(source),
+            Some(limit) => spite_parser::parse_script_with_source_limit(source, limit),
+            None => spite_parser::parse_script(source),
         }
         .map_err(Error::Parse)?;
         self.evaluate(&script)

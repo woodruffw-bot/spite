@@ -4,7 +4,7 @@ use super::Builtin;
 use crate::object::DataDescriptor;
 use crate::{Error, ExceptionKind, ObjectHandle, Realm, Value};
 use spite_core::{JsString, Span, WellKnownSymbol};
-use spite_parser::json::{JsonDocument, JsonKind, parse_json_with_work};
+use spite_parser::json::{self, JsonDocument, JsonKind};
 
 mod raw;
 mod reviver;
@@ -160,7 +160,7 @@ impl Realm {
 
     fn json_document(&mut self, text: &JsString, span: Span) -> Result<JsonDocument, Error> {
         let mut abort = None;
-        let result = parse_json_with_work(text, |work| {
+        let result = json::parse_json_with_work(text, |work| {
             match self.object_work(span, |_, budget| budget.charge(work)) {
                 Ok(()) => true,
                 Err(error) => {

@@ -4,7 +4,6 @@ use crate::object::{DataDescriptor, RegExpData, RegExpMatcher, RegExpNamedGroup}
 use crate::{Error, ExceptionKind, ObjectHandle, Realm, Value};
 use spite_core::{DiagnosticKind, JsString, Span};
 use spite_regexp::RegExpProgram;
-use spite_regexp::parse_regexp_pattern;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -146,18 +145,19 @@ impl Realm {
             budget.charge(source.len())?;
             budget.charge(flags.len())
         })?;
-        let metadata = parse_regexp_pattern(&source, &flags, span).map_err(|diagnostic| {
-            match diagnostic.kind {
-                DiagnosticKind::Syntax => {
-                    Self::exception(ExceptionKind::SyntaxError, span, diagnostic.message)
+        let metadata =
+            spite_regexp::parse_regexp_pattern(&source, &flags, span).map_err(|diagnostic| {
+                match diagnostic.kind {
+                    DiagnosticKind::Syntax => {
+                        Self::exception(ExceptionKind::SyntaxError, span, diagnostic.message)
+                    }
+                    DiagnosticKind::Unsupported => Self::unsupported(span, diagnostic.message),
+                    DiagnosticKind::Limit => Error::Limit {
+                        span,
+                        message: diagnostic.message,
+                    },
                 }
-                DiagnosticKind::Unsupported => Self::unsupported(span, diagnostic.message),
-                DiagnosticKind::Limit => Error::Limit {
-                    span,
-                    message: diagnostic.message,
-                },
-            }
-        })?;
+            })?;
         let captures = metadata.capture_count;
         let named_groups = self.object_work(span, |_, budget| {
             budget.charge(metadata.named_captures.len())?;

@@ -1,6 +1,6 @@
 //! Unary value operations shared by synchronous and resumed expression evaluation.
 
-use crate::value::to_uint32;
+use crate::value;
 use crate::{Error, ExceptionKind, Realm, Reference, Value};
 use spite_bigint::BigInt;
 use spite_core::{JsString, Span};
@@ -121,7 +121,7 @@ impl Realm {
                 Value::BigInt(value) => {
                     Value::BigInt(self.integer_work(span, |budget| value.bitnot(budget))?)
                 }
-                Value::Number(value) => Value::Number((!(to_uint32(value) as i32)) as f64),
+                Value::Number(value) => Value::Number((!(value::to_uint32(value) as i32)) as f64),
                 _ => unreachable!("ToNumeric returns a numeric value"),
             },
             UnaryOp::Void => Value::Undefined,

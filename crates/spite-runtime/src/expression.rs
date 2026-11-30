@@ -2,7 +2,7 @@
 
 use crate::realm_object::Hint;
 use crate::reference::Reference;
-use crate::value::{exponentiate, to_uint32};
+use crate::value;
 use crate::{Error, ExceptionKind, Realm, Value};
 use spite_bigint::BitwiseOp;
 use spite_core::{JsString, Span};
@@ -424,13 +424,13 @@ impl Realm {
             Multiply => a * b,
             Divide => a / b,
             Remainder => a % b,
-            Exponentiate => exponentiate(a, b),
-            BitAnd => ((to_uint32(a) & to_uint32(b)) as i32) as f64,
-            BitOr => ((to_uint32(a) | to_uint32(b)) as i32) as f64,
-            BitXor => ((to_uint32(a) ^ to_uint32(b)) as i32) as f64,
-            LeftShift => ((to_uint32(a) << (to_uint32(b) & 31)) as i32) as f64,
-            RightShift => ((to_uint32(a) as i32) >> (to_uint32(b) & 31)) as f64,
-            UnsignedRightShift => (to_uint32(a) >> (to_uint32(b) & 31)) as f64,
+            Exponentiate => value::exponentiate(a, b),
+            BitAnd => ((value::to_uint32(a) & value::to_uint32(b)) as i32) as f64,
+            BitOr => ((value::to_uint32(a) | value::to_uint32(b)) as i32) as f64,
+            BitXor => ((value::to_uint32(a) ^ value::to_uint32(b)) as i32) as f64,
+            LeftShift => ((value::to_uint32(a) << (value::to_uint32(b) & 31)) as i32) as f64,
+            RightShift => ((value::to_uint32(a) as i32) >> (value::to_uint32(b) & 31)) as f64,
+            UnsignedRightShift => (value::to_uint32(a) >> (value::to_uint32(b) & 31)) as f64,
             _ => unreachable!("non-numeric operators returned above"),
         }))
     }
