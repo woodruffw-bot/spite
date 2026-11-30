@@ -4,29 +4,21 @@ use spite_runtime::{Error, Limits, Realm, Value};
 use std::fmt::Write;
 
 use crate::common::assert_true;
+use crate::common::regexp_properties::{Membership, assert_property_membership};
 
 #[test]
 fn unicode_gurmukhi_script_aliases_complements_and_fold_modes() {
-    for name in ["Script=Gurmukhi", "Script=Guru", "sc=Gurmukhi", "sc=Guru"] {
-        for flags in ["u", "ui", "v", "vi"] {
-            assert_true(&format!(
-                r#"
-                    let patterns = ["^\\p{{{name}}}$", "^\\P{{{name}}}$", "^[\\p{{{name}}}]$",
-                            "^[\\P{{{name}}}]$", "^[^\\p{{{name}}}]$", "^[^\\P{{{name}}}]$"
-                        ],
-                        points = [0, 10, 32, 65, 97, 181, 768, 2581, 2582, 2561, 2641, 2404, 2672, 2560, 2688,
-                            1488, 8205, 55296, 56320, 57344, 64976, 72448, 72457, 128512, 1114111
-                        ],
-                        flags = {flags:?};
-                    patterns.map(pattern => {{
-                            let r = new RegExp(pattern, flags);
-                            return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                        }}).join('|') ===
-                        "0000000111101000000000000|1111111000010111111111111|0000000111101000000000000|1111111000010111111111111|1111111000010111111111111|0000000111101000000000000"
-                "#,
-            ));
-        }
-    }
+    let properties = &["Script=Gurmukhi", "Script=Guru", "sc=Gurmukhi", "sc=Guru"];
+    let points = &[
+        0x0, 0xa, 0x20, 0x41, 0x61, 0xb5, 0x300, 0xa15, 0xa16, 0xa01, 0xa51, 0x964, 0xa70, 0xa00,
+        0xa80, 0x5d0, 0x200d, 0xd800, 0xdc00, 0xe000, 0xfdd0, 0x11b00, 0x11b09, 0x1f600, 0x10ffff,
+    ];
+    assert_property_membership(
+        properties,
+        &["u", "ui", "v", "vi"],
+        points,
+        Membership::complementary(&[0xa15, 0xa16, 0xa01, 0xa51, 0xa70]),
+    );
 }
 
 #[test]

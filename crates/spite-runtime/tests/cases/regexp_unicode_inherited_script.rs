@@ -4,452 +4,67 @@ use spite_runtime::{Error, Limits, Realm, Value};
 use std::fmt::Write;
 
 use crate::common::assert_true;
+use crate::common::regexp_properties::{Membership, assert_property_membership};
 
 #[test]
 fn unicode_inherited_script_aliases_complements_and_fold_modes() {
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Zinh}$", "^\\P{Script=Zinh}$", "^[\\p{Script=Zinh}]$",
-                    "^[\\P{Script=Zinh}]$", "^[^\\p{Script=Zinh}]$", "^[^\\P{Script=Zinh}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 769, 837, 921, 953, 8126, 1488, 8205, 8204, 65039,
-                    55296, 56320, 57344, 64976, 119143, 119163, 128512, 917760, 1114111
-                ],
-                flags = "u";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000001110000111000011010|1111110001111000111100101|0000001110000111000011010|1111110001111000111100101|1111110001111000111100101|0000001110000111000011010"
-        "#,
+    let properties = &[
+        "Script=Zinh",
+        "Script=Inherited",
+        "Script=Qaai",
+        "sc=Zinh",
+        "sc=Inherited",
+        "sc=Qaai",
+    ];
+    let points = &[
+        0x0, 0xa, 0x20, 0x41, 0x61, 0xb5, 0x300, 0x301, 0x345, 0x399, 0x3b9, 0x1fbe, 0x5d0, 0x200d,
+        0x200c, 0xfe0f, 0xd800, 0xdc00, 0xe000, 0xfdd0, 0x1d167, 0x1d17b, 0x1f600, 0xe0100,
+        0x10ffff,
+    ];
+    assert_property_membership(
+        properties,
+        &["u", "v"],
+        points,
+        Membership::complementary(&[
+            0x300, 0x301, 0x345, 0x200d, 0x200c, 0xfe0f, 0x1d167, 0x1d17b, 0xe0100,
+        ]),
     );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Zinh}$", "^\\P{Script=Zinh}$", "^[\\p{Script=Zinh}]$",
-                    "^[\\P{Script=Zinh}]$", "^[^\\p{Script=Zinh}]$", "^[^\\P{Script=Zinh}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 769, 837, 921, 953, 8126, 1488, 8205, 8204, 65039,
-                    55296, 56320, 57344, 64976, 119143, 119163, 128512, 917760, 1114111
-                ],
-                flags = "ui";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000001111110111000011010|1111110011111000111100101|0000001111110111000011010|1111110011111000111100101|1111110000001000111100101|0000001100000111000011010"
-        "#,
+    assert_property_membership(
+        properties,
+        &["ui"],
+        points,
+        Membership {
+            matches: &[
+                0x300, 0x301, 0x345, 0x399, 0x3b9, 0x1fbe, 0x200d, 0x200c, 0xfe0f, 0x1d167,
+                0x1d17b, 0xe0100,
+            ],
+            complement_misses: &[
+                0x300, 0x301, 0x200d, 0x200c, 0xfe0f, 0x1d167, 0x1d17b, 0xe0100,
+            ],
+        },
     );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Zinh}$", "^\\P{Script=Zinh}$", "^[\\p{Script=Zinh}]$",
-                    "^[\\P{Script=Zinh}]$", "^[^\\p{Script=Zinh}]$", "^[^\\P{Script=Zinh}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 769, 837, 921, 953, 8126, 1488, 8205, 8204, 65039,
-                    55296, 56320, 57344, 64976, 119143, 119163, 128512, 917760, 1114111
-                ],
-                flags = "v";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000001110000111000011010|1111110001111000111100101|0000001110000111000011010|1111110001111000111100101|1111110001111000111100101|0000001110000111000011010"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Zinh}$", "^\\P{Script=Zinh}$", "^[\\p{Script=Zinh}]$",
-                    "^[\\P{Script=Zinh}]$", "^[^\\p{Script=Zinh}]$", "^[^\\P{Script=Zinh}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 769, 837, 921, 953, 8126, 1488, 8205, 8204, 65039,
-                    55296, 56320, 57344, 64976, 119143, 119163, 128512, 917760, 1114111
-                ],
-                flags = "vi";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000001111110111000011010|1111110000001000111100101|0000001111110111000011010|1111110000001000111100101|1111110000001000111100101|0000001111110111000011010"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Inherited}$", "^\\P{Script=Inherited}$",
-                    "^[\\p{Script=Inherited}]$", "^[\\P{Script=Inherited}]$", "^[^\\p{Script=Inherited}]$",
-                    "^[^\\P{Script=Inherited}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 769, 837, 921, 953, 8126, 1488, 8205, 8204, 65039,
-                    55296, 56320, 57344, 64976, 119143, 119163, 128512, 917760, 1114111
-                ],
-                flags = "u";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000001110000111000011010|1111110001111000111100101|0000001110000111000011010|1111110001111000111100101|1111110001111000111100101|0000001110000111000011010"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Inherited}$", "^\\P{Script=Inherited}$",
-                    "^[\\p{Script=Inherited}]$", "^[\\P{Script=Inherited}]$", "^[^\\p{Script=Inherited}]$",
-                    "^[^\\P{Script=Inherited}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 769, 837, 921, 953, 8126, 1488, 8205, 8204, 65039,
-                    55296, 56320, 57344, 64976, 119143, 119163, 128512, 917760, 1114111
-                ],
-                flags = "ui";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000001111110111000011010|1111110011111000111100101|0000001111110111000011010|1111110011111000111100101|1111110000001000111100101|0000001100000111000011010"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Inherited}$", "^\\P{Script=Inherited}$",
-                    "^[\\p{Script=Inherited}]$", "^[\\P{Script=Inherited}]$", "^[^\\p{Script=Inherited}]$",
-                    "^[^\\P{Script=Inherited}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 769, 837, 921, 953, 8126, 1488, 8205, 8204, 65039,
-                    55296, 56320, 57344, 64976, 119143, 119163, 128512, 917760, 1114111
-                ],
-                flags = "v";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000001110000111000011010|1111110001111000111100101|0000001110000111000011010|1111110001111000111100101|1111110001111000111100101|0000001110000111000011010"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Inherited}$", "^\\P{Script=Inherited}$",
-                    "^[\\p{Script=Inherited}]$", "^[\\P{Script=Inherited}]$", "^[^\\p{Script=Inherited}]$",
-                    "^[^\\P{Script=Inherited}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 769, 837, 921, 953, 8126, 1488, 8205, 8204, 65039,
-                    55296, 56320, 57344, 64976, 119143, 119163, 128512, 917760, 1114111
-                ],
-                flags = "vi";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000001111110111000011010|1111110000001000111100101|0000001111110111000011010|1111110000001000111100101|1111110000001000111100101|0000001111110111000011010"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Qaai}$", "^\\P{Script=Qaai}$", "^[\\p{Script=Qaai}]$",
-                    "^[\\P{Script=Qaai}]$", "^[^\\p{Script=Qaai}]$", "^[^\\P{Script=Qaai}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 769, 837, 921, 953, 8126, 1488, 8205, 8204, 65039,
-                    55296, 56320, 57344, 64976, 119143, 119163, 128512, 917760, 1114111
-                ],
-                flags = "u";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000001110000111000011010|1111110001111000111100101|0000001110000111000011010|1111110001111000111100101|1111110001111000111100101|0000001110000111000011010"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Qaai}$", "^\\P{Script=Qaai}$", "^[\\p{Script=Qaai}]$",
-                    "^[\\P{Script=Qaai}]$", "^[^\\p{Script=Qaai}]$", "^[^\\P{Script=Qaai}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 769, 837, 921, 953, 8126, 1488, 8205, 8204, 65039,
-                    55296, 56320, 57344, 64976, 119143, 119163, 128512, 917760, 1114111
-                ],
-                flags = "ui";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000001111110111000011010|1111110011111000111100101|0000001111110111000011010|1111110011111000111100101|1111110000001000111100101|0000001100000111000011010"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Qaai}$", "^\\P{Script=Qaai}$", "^[\\p{Script=Qaai}]$",
-                    "^[\\P{Script=Qaai}]$", "^[^\\p{Script=Qaai}]$", "^[^\\P{Script=Qaai}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 769, 837, 921, 953, 8126, 1488, 8205, 8204, 65039,
-                    55296, 56320, 57344, 64976, 119143, 119163, 128512, 917760, 1114111
-                ],
-                flags = "v";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000001110000111000011010|1111110001111000111100101|0000001110000111000011010|1111110001111000111100101|1111110001111000111100101|0000001110000111000011010"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Qaai}$", "^\\P{Script=Qaai}$", "^[\\p{Script=Qaai}]$",
-                    "^[\\P{Script=Qaai}]$", "^[^\\p{Script=Qaai}]$", "^[^\\P{Script=Qaai}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 769, 837, 921, 953, 8126, 1488, 8205, 8204, 65039,
-                    55296, 56320, 57344, 64976, 119143, 119163, 128512, 917760, 1114111
-                ],
-                flags = "vi";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000001111110111000011010|1111110000001000111100101|0000001111110111000011010|1111110000001000111100101|1111110000001000111100101|0000001111110111000011010"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Zinh}$", "^\\P{sc=Zinh}$", "^[\\p{sc=Zinh}]$", "^[\\P{sc=Zinh}]$",
-                    "^[^\\p{sc=Zinh}]$", "^[^\\P{sc=Zinh}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 769, 837, 921, 953, 8126, 1488, 8205, 8204, 65039,
-                    55296, 56320, 57344, 64976, 119143, 119163, 128512, 917760, 1114111
-                ],
-                flags = "u";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000001110000111000011010|1111110001111000111100101|0000001110000111000011010|1111110001111000111100101|1111110001111000111100101|0000001110000111000011010"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Zinh}$", "^\\P{sc=Zinh}$", "^[\\p{sc=Zinh}]$", "^[\\P{sc=Zinh}]$",
-                    "^[^\\p{sc=Zinh}]$", "^[^\\P{sc=Zinh}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 769, 837, 921, 953, 8126, 1488, 8205, 8204, 65039,
-                    55296, 56320, 57344, 64976, 119143, 119163, 128512, 917760, 1114111
-                ],
-                flags = "ui";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000001111110111000011010|1111110011111000111100101|0000001111110111000011010|1111110011111000111100101|1111110000001000111100101|0000001100000111000011010"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Zinh}$", "^\\P{sc=Zinh}$", "^[\\p{sc=Zinh}]$", "^[\\P{sc=Zinh}]$",
-                    "^[^\\p{sc=Zinh}]$", "^[^\\P{sc=Zinh}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 769, 837, 921, 953, 8126, 1488, 8205, 8204, 65039,
-                    55296, 56320, 57344, 64976, 119143, 119163, 128512, 917760, 1114111
-                ],
-                flags = "v";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000001110000111000011010|1111110001111000111100101|0000001110000111000011010|1111110001111000111100101|1111110001111000111100101|0000001110000111000011010"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Zinh}$", "^\\P{sc=Zinh}$", "^[\\p{sc=Zinh}]$", "^[\\P{sc=Zinh}]$",
-                    "^[^\\p{sc=Zinh}]$", "^[^\\P{sc=Zinh}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 769, 837, 921, 953, 8126, 1488, 8205, 8204, 65039,
-                    55296, 56320, 57344, 64976, 119143, 119163, 128512, 917760, 1114111
-                ],
-                flags = "vi";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000001111110111000011010|1111110000001000111100101|0000001111110111000011010|1111110000001000111100101|1111110000001000111100101|0000001111110111000011010"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Inherited}$", "^\\P{sc=Inherited}$", "^[\\p{sc=Inherited}]$",
-                    "^[\\P{sc=Inherited}]$", "^[^\\p{sc=Inherited}]$", "^[^\\P{sc=Inherited}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 769, 837, 921, 953, 8126, 1488, 8205, 8204, 65039,
-                    55296, 56320, 57344, 64976, 119143, 119163, 128512, 917760, 1114111
-                ],
-                flags = "u";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000001110000111000011010|1111110001111000111100101|0000001110000111000011010|1111110001111000111100101|1111110001111000111100101|0000001110000111000011010"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Inherited}$", "^\\P{sc=Inherited}$", "^[\\p{sc=Inherited}]$",
-                    "^[\\P{sc=Inherited}]$", "^[^\\p{sc=Inherited}]$", "^[^\\P{sc=Inherited}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 769, 837, 921, 953, 8126, 1488, 8205, 8204, 65039,
-                    55296, 56320, 57344, 64976, 119143, 119163, 128512, 917760, 1114111
-                ],
-                flags = "ui";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000001111110111000011010|1111110011111000111100101|0000001111110111000011010|1111110011111000111100101|1111110000001000111100101|0000001100000111000011010"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Inherited}$", "^\\P{sc=Inherited}$", "^[\\p{sc=Inherited}]$",
-                    "^[\\P{sc=Inherited}]$", "^[^\\p{sc=Inherited}]$", "^[^\\P{sc=Inherited}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 769, 837, 921, 953, 8126, 1488, 8205, 8204, 65039,
-                    55296, 56320, 57344, 64976, 119143, 119163, 128512, 917760, 1114111
-                ],
-                flags = "v";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000001110000111000011010|1111110001111000111100101|0000001110000111000011010|1111110001111000111100101|1111110001111000111100101|0000001110000111000011010"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Inherited}$", "^\\P{sc=Inherited}$", "^[\\p{sc=Inherited}]$",
-                    "^[\\P{sc=Inherited}]$", "^[^\\p{sc=Inherited}]$", "^[^\\P{sc=Inherited}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 769, 837, 921, 953, 8126, 1488, 8205, 8204, 65039,
-                    55296, 56320, 57344, 64976, 119143, 119163, 128512, 917760, 1114111
-                ],
-                flags = "vi";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000001111110111000011010|1111110000001000111100101|0000001111110111000011010|1111110000001000111100101|1111110000001000111100101|0000001111110111000011010"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Qaai}$", "^\\P{sc=Qaai}$", "^[\\p{sc=Qaai}]$", "^[\\P{sc=Qaai}]$",
-                    "^[^\\p{sc=Qaai}]$", "^[^\\P{sc=Qaai}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 769, 837, 921, 953, 8126, 1488, 8205, 8204, 65039,
-                    55296, 56320, 57344, 64976, 119143, 119163, 128512, 917760, 1114111
-                ],
-                flags = "u";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000001110000111000011010|1111110001111000111100101|0000001110000111000011010|1111110001111000111100101|1111110001111000111100101|0000001110000111000011010"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Qaai}$", "^\\P{sc=Qaai}$", "^[\\p{sc=Qaai}]$", "^[\\P{sc=Qaai}]$",
-                    "^[^\\p{sc=Qaai}]$", "^[^\\P{sc=Qaai}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 769, 837, 921, 953, 8126, 1488, 8205, 8204, 65039,
-                    55296, 56320, 57344, 64976, 119143, 119163, 128512, 917760, 1114111
-                ],
-                flags = "ui";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000001111110111000011010|1111110011111000111100101|0000001111110111000011010|1111110011111000111100101|1111110000001000111100101|0000001100000111000011010"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Qaai}$", "^\\P{sc=Qaai}$", "^[\\p{sc=Qaai}]$", "^[\\P{sc=Qaai}]$",
-                    "^[^\\p{sc=Qaai}]$", "^[^\\P{sc=Qaai}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 769, 837, 921, 953, 8126, 1488, 8205, 8204, 65039,
-                    55296, 56320, 57344, 64976, 119143, 119163, 128512, 917760, 1114111
-                ],
-                flags = "v";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000001110000111000011010|1111110001111000111100101|0000001110000111000011010|1111110001111000111100101|1111110001111000111100101|0000001110000111000011010"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Qaai}$", "^\\P{sc=Qaai}$", "^[\\p{sc=Qaai}]$", "^[\\P{sc=Qaai}]$",
-                    "^[^\\p{sc=Qaai}]$", "^[^\\P{sc=Qaai}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 769, 837, 921, 953, 8126, 1488, 8205, 8204, 65039,
-                    55296, 56320, 57344, 64976, 119143, 119163, 128512, 917760, 1114111
-                ],
-                flags = "vi";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000001111110111000011010|1111110000001000111100101|0000001111110111000011010|1111110000001000111100101|1111110000001000111100101|0000001111110111000011010"
-        "#,
+    assert_property_membership(
+        properties,
+        &["vi"],
+        points,
+        Membership::complementary(&[
+            0x300, 0x301, 0x345, 0x399, 0x3b9, 0x1fbe, 0x200d, 0x200c, 0xfe0f, 0x1d167, 0x1d17b,
+            0xe0100,
+        ]),
     );
 }
 
 #[test]
 fn unicode_inherited_script_unicode18_additions() {
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Zinh}$", "^\\P{sc=Zinh}$", "^[\\p{sc=Zinh}]$", "^[\\P{sc=Zinh}]$",
-                    "^[^\\p{sc=Zinh}]$", "^[^\\P{sc=Zinh}]$"
-                ],
-                points = [6878, 6879, 6892, 6893, 6894, 6895, 6896, 119079, 119080, 119387, 119388],
-                flags = "u";
-            patterns.map(pattern => {
-                let r = new RegExp(pattern, flags);
-                return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-            }).join('|') === "11111111111|00000000000|11111111111|00000000000|00000000000|11111111111"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Zinh}$", "^\\P{sc=Zinh}$", "^[\\p{sc=Zinh}]$", "^[\\P{sc=Zinh}]$",
-                    "^[^\\p{sc=Zinh}]$", "^[^\\P{sc=Zinh}]$"
-                ],
-                points = [6878, 6879, 6892, 6893, 6894, 6895, 6896, 119079, 119080, 119387, 119388],
-                flags = "ui";
-            patterns.map(pattern => {
-                let r = new RegExp(pattern, flags);
-                return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-            }).join('|') === "11111111111|00000000000|11111111111|00000000000|00000000000|11111111111"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Zinh}$", "^\\P{sc=Zinh}$", "^[\\p{sc=Zinh}]$", "^[\\P{sc=Zinh}]$",
-                    "^[^\\p{sc=Zinh}]$", "^[^\\P{sc=Zinh}]$"
-                ],
-                points = [6878, 6879, 6892, 6893, 6894, 6895, 6896, 119079, 119080, 119387, 119388],
-                flags = "v";
-            patterns.map(pattern => {
-                let r = new RegExp(pattern, flags);
-                return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-            }).join('|') === "11111111111|00000000000|11111111111|00000000000|00000000000|11111111111"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Zinh}$", "^\\P{sc=Zinh}$", "^[\\p{sc=Zinh}]$", "^[\\P{sc=Zinh}]$",
-                    "^[^\\p{sc=Zinh}]$", "^[^\\P{sc=Zinh}]$"
-                ],
-                points = [6878, 6879, 6892, 6893, 6894, 6895, 6896, 119079, 119080, 119387, 119388],
-                flags = "vi";
-            patterns.map(pattern => {
-                let r = new RegExp(pattern, flags);
-                return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-            }).join('|') === "11111111111|00000000000|11111111111|00000000000|00000000000|11111111111"
-        "#,
+    let properties = &["sc=Zinh"];
+    let points = &[
+        0x1ade, 0x1adf, 0x1aec, 0x1aed, 0x1aee, 0x1aef, 0x1af0, 0x1d127, 0x1d128, 0x1d25b, 0x1d25c,
+    ];
+    assert_property_membership(
+        properties,
+        &["u", "ui", "v", "vi"],
+        points,
+        Membership::complementary(points),
     );
 }
 

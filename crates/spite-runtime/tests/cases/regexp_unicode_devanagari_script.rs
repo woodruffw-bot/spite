@@ -4,324 +4,37 @@ use spite_runtime::{Error, Limits, Realm, Value};
 use std::fmt::Write;
 
 use crate::common::assert_true;
+use crate::common::regexp_properties::{Membership, assert_property_membership};
 
 #[test]
 fn unicode_devanagari_script_aliases_complements_and_fold_modes() {
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Deva}$", "^\\P{Script=Deva}$", "^[\\p{Script=Deva}]$",
-                    "^[\\P{Script=Deva}]$", "^[^\\p{Script=Deva}]$", "^[^\\P{Script=Deva}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 2325, 2326, 2304, 2384, 2404, 2416, 2303, 2432,
-                    1488, 8205, 55296, 56320, 57344, 64976, 72448, 72457, 128512, 1114111
-                ],
-                flags = "u";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000111101000000001100|1111111000010111111110011|0000000111101000000001100|1111111000010111111110011|1111111000010111111110011|0000000111101000000001100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Deva}$", "^\\P{Script=Deva}$", "^[\\p{Script=Deva}]$",
-                    "^[\\P{Script=Deva}]$", "^[^\\p{Script=Deva}]$", "^[^\\P{Script=Deva}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 2325, 2326, 2304, 2384, 2404, 2416, 2303, 2432,
-                    1488, 8205, 55296, 56320, 57344, 64976, 72448, 72457, 128512, 1114111
-                ],
-                flags = "ui";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000111101000000001100|1111111000010111111110011|0000000111101000000001100|1111111000010111111110011|1111111000010111111110011|0000000111101000000001100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Deva}$", "^\\P{Script=Deva}$", "^[\\p{Script=Deva}]$",
-                    "^[\\P{Script=Deva}]$", "^[^\\p{Script=Deva}]$", "^[^\\P{Script=Deva}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 2325, 2326, 2304, 2384, 2404, 2416, 2303, 2432,
-                    1488, 8205, 55296, 56320, 57344, 64976, 72448, 72457, 128512, 1114111
-                ],
-                flags = "v";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000111101000000001100|1111111000010111111110011|0000000111101000000001100|1111111000010111111110011|1111111000010111111110011|0000000111101000000001100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Deva}$", "^\\P{Script=Deva}$", "^[\\p{Script=Deva}]$",
-                    "^[\\P{Script=Deva}]$", "^[^\\p{Script=Deva}]$", "^[^\\P{Script=Deva}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 2325, 2326, 2304, 2384, 2404, 2416, 2303, 2432,
-                    1488, 8205, 55296, 56320, 57344, 64976, 72448, 72457, 128512, 1114111
-                ],
-                flags = "vi";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000111101000000001100|1111111000010111111110011|0000000111101000000001100|1111111000010111111110011|1111111000010111111110011|0000000111101000000001100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Devanagari}$", "^\\P{Script=Devanagari}$",
-                    "^[\\p{Script=Devanagari}]$", "^[\\P{Script=Devanagari}]$",
-                    "^[^\\p{Script=Devanagari}]$", "^[^\\P{Script=Devanagari}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 2325, 2326, 2304, 2384, 2404, 2416, 2303, 2432,
-                    1488, 8205, 55296, 56320, 57344, 64976, 72448, 72457, 128512, 1114111
-                ],
-                flags = "u";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000111101000000001100|1111111000010111111110011|0000000111101000000001100|1111111000010111111110011|1111111000010111111110011|0000000111101000000001100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Devanagari}$", "^\\P{Script=Devanagari}$",
-                    "^[\\p{Script=Devanagari}]$", "^[\\P{Script=Devanagari}]$",
-                    "^[^\\p{Script=Devanagari}]$", "^[^\\P{Script=Devanagari}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 2325, 2326, 2304, 2384, 2404, 2416, 2303, 2432,
-                    1488, 8205, 55296, 56320, 57344, 64976, 72448, 72457, 128512, 1114111
-                ],
-                flags = "ui";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000111101000000001100|1111111000010111111110011|0000000111101000000001100|1111111000010111111110011|1111111000010111111110011|0000000111101000000001100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Devanagari}$", "^\\P{Script=Devanagari}$",
-                    "^[\\p{Script=Devanagari}]$", "^[\\P{Script=Devanagari}]$",
-                    "^[^\\p{Script=Devanagari}]$", "^[^\\P{Script=Devanagari}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 2325, 2326, 2304, 2384, 2404, 2416, 2303, 2432,
-                    1488, 8205, 55296, 56320, 57344, 64976, 72448, 72457, 128512, 1114111
-                ],
-                flags = "v";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000111101000000001100|1111111000010111111110011|0000000111101000000001100|1111111000010111111110011|1111111000010111111110011|0000000111101000000001100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Devanagari}$", "^\\P{Script=Devanagari}$",
-                    "^[\\p{Script=Devanagari}]$", "^[\\P{Script=Devanagari}]$",
-                    "^[^\\p{Script=Devanagari}]$", "^[^\\P{Script=Devanagari}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 2325, 2326, 2304, 2384, 2404, 2416, 2303, 2432,
-                    1488, 8205, 55296, 56320, 57344, 64976, 72448, 72457, 128512, 1114111
-                ],
-                flags = "vi";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000111101000000001100|1111111000010111111110011|0000000111101000000001100|1111111000010111111110011|1111111000010111111110011|0000000111101000000001100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Deva}$", "^\\P{sc=Deva}$", "^[\\p{sc=Deva}]$", "^[\\P{sc=Deva}]$",
-                    "^[^\\p{sc=Deva}]$", "^[^\\P{sc=Deva}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 2325, 2326, 2304, 2384, 2404, 2416, 2303, 2432,
-                    1488, 8205, 55296, 56320, 57344, 64976, 72448, 72457, 128512, 1114111
-                ],
-                flags = "u";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000111101000000001100|1111111000010111111110011|0000000111101000000001100|1111111000010111111110011|1111111000010111111110011|0000000111101000000001100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Deva}$", "^\\P{sc=Deva}$", "^[\\p{sc=Deva}]$", "^[\\P{sc=Deva}]$",
-                    "^[^\\p{sc=Deva}]$", "^[^\\P{sc=Deva}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 2325, 2326, 2304, 2384, 2404, 2416, 2303, 2432,
-                    1488, 8205, 55296, 56320, 57344, 64976, 72448, 72457, 128512, 1114111
-                ],
-                flags = "ui";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000111101000000001100|1111111000010111111110011|0000000111101000000001100|1111111000010111111110011|1111111000010111111110011|0000000111101000000001100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Deva}$", "^\\P{sc=Deva}$", "^[\\p{sc=Deva}]$", "^[\\P{sc=Deva}]$",
-                    "^[^\\p{sc=Deva}]$", "^[^\\P{sc=Deva}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 2325, 2326, 2304, 2384, 2404, 2416, 2303, 2432,
-                    1488, 8205, 55296, 56320, 57344, 64976, 72448, 72457, 128512, 1114111
-                ],
-                flags = "v";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000111101000000001100|1111111000010111111110011|0000000111101000000001100|1111111000010111111110011|1111111000010111111110011|0000000111101000000001100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Deva}$", "^\\P{sc=Deva}$", "^[\\p{sc=Deva}]$", "^[\\P{sc=Deva}]$",
-                    "^[^\\p{sc=Deva}]$", "^[^\\P{sc=Deva}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 2325, 2326, 2304, 2384, 2404, 2416, 2303, 2432,
-                    1488, 8205, 55296, 56320, 57344, 64976, 72448, 72457, 128512, 1114111
-                ],
-                flags = "vi";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000111101000000001100|1111111000010111111110011|0000000111101000000001100|1111111000010111111110011|1111111000010111111110011|0000000111101000000001100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Devanagari}$", "^\\P{sc=Devanagari}$", "^[\\p{sc=Devanagari}]$",
-                    "^[\\P{sc=Devanagari}]$", "^[^\\p{sc=Devanagari}]$", "^[^\\P{sc=Devanagari}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 2325, 2326, 2304, 2384, 2404, 2416, 2303, 2432,
-                    1488, 8205, 55296, 56320, 57344, 64976, 72448, 72457, 128512, 1114111
-                ],
-                flags = "u";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000111101000000001100|1111111000010111111110011|0000000111101000000001100|1111111000010111111110011|1111111000010111111110011|0000000111101000000001100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Devanagari}$", "^\\P{sc=Devanagari}$", "^[\\p{sc=Devanagari}]$",
-                    "^[\\P{sc=Devanagari}]$", "^[^\\p{sc=Devanagari}]$", "^[^\\P{sc=Devanagari}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 2325, 2326, 2304, 2384, 2404, 2416, 2303, 2432,
-                    1488, 8205, 55296, 56320, 57344, 64976, 72448, 72457, 128512, 1114111
-                ],
-                flags = "ui";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000111101000000001100|1111111000010111111110011|0000000111101000000001100|1111111000010111111110011|1111111000010111111110011|0000000111101000000001100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Devanagari}$", "^\\P{sc=Devanagari}$", "^[\\p{sc=Devanagari}]$",
-                    "^[\\P{sc=Devanagari}]$", "^[^\\p{sc=Devanagari}]$", "^[^\\P{sc=Devanagari}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 2325, 2326, 2304, 2384, 2404, 2416, 2303, 2432,
-                    1488, 8205, 55296, 56320, 57344, 64976, 72448, 72457, 128512, 1114111
-                ],
-                flags = "v";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000111101000000001100|1111111000010111111110011|0000000111101000000001100|1111111000010111111110011|1111111000010111111110011|0000000111101000000001100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Devanagari}$", "^\\P{sc=Devanagari}$", "^[\\p{sc=Devanagari}]$",
-                    "^[\\P{sc=Devanagari}]$", "^[^\\p{sc=Devanagari}]$", "^[^\\P{sc=Devanagari}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 768, 2325, 2326, 2304, 2384, 2404, 2416, 2303, 2432,
-                    1488, 8205, 55296, 56320, 57344, 64976, 72448, 72457, 128512, 1114111
-                ],
-                flags = "vi";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000111101000000001100|1111111000010111111110011|0000000111101000000001100|1111111000010111111110011|1111111000010111111110011|0000000111101000000001100"
-        "#,
+    let properties = &[
+        "Script=Deva",
+        "Script=Devanagari",
+        "sc=Deva",
+        "sc=Devanagari",
+    ];
+    let points = &[
+        0x0, 0xa, 0x20, 0x41, 0x61, 0xb5, 0x300, 0x915, 0x916, 0x900, 0x950, 0x964, 0x970, 0x8ff,
+        0x980, 0x5d0, 0x200d, 0xd800, 0xdc00, 0xe000, 0xfdd0, 0x11b00, 0x11b09, 0x1f600, 0x10ffff,
+    ];
+    assert_property_membership(
+        properties,
+        &["u", "ui", "v", "vi"],
+        points,
+        Membership::complementary(&[0x915, 0x916, 0x900, 0x950, 0x970, 0x11b00, 0x11b09]),
     );
 }
 
 #[test]
 fn unicode_devanagari_script_unicode18_additions() {
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Deva}$", "^\\P{sc=Deva}$", "^[\\p{sc=Deva}]$", "^[\\P{sc=Deva}]$",
-                    "^[^\\p{sc=Deva}]$", "^[^\\P{sc=Deva}]$"
-                ],
-                points = [72458],
-                flags = "u";
-            patterns.map(pattern => {
-                let r = new RegExp(pattern, flags);
-                return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-            }).join('|') === "1|0|1|0|0|1"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Deva}$", "^\\P{sc=Deva}$", "^[\\p{sc=Deva}]$", "^[\\P{sc=Deva}]$",
-                    "^[^\\p{sc=Deva}]$", "^[^\\P{sc=Deva}]$"
-                ],
-                points = [72458],
-                flags = "ui";
-            patterns.map(pattern => {
-                let r = new RegExp(pattern, flags);
-                return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-            }).join('|') === "1|0|1|0|0|1"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Deva}$", "^\\P{sc=Deva}$", "^[\\p{sc=Deva}]$", "^[\\P{sc=Deva}]$",
-                    "^[^\\p{sc=Deva}]$", "^[^\\P{sc=Deva}]$"
-                ],
-                points = [72458],
-                flags = "v";
-            patterns.map(pattern => {
-                let r = new RegExp(pattern, flags);
-                return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-            }).join('|') === "1|0|1|0|0|1"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Deva}$", "^\\P{sc=Deva}$", "^[\\p{sc=Deva}]$", "^[\\P{sc=Deva}]$",
-                    "^[^\\p{sc=Deva}]$", "^[^\\P{sc=Deva}]$"
-                ],
-                points = [72458],
-                flags = "vi";
-            patterns.map(pattern => {
-                let r = new RegExp(pattern, flags);
-                return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-            }).join('|') === "1|0|1|0|0|1"
-        "#,
+    let properties = &["sc=Deva"];
+    let points = &[0x11b0a];
+    assert_property_membership(
+        properties,
+        &["u", "ui", "v", "vi"],
+        points,
+        Membership::complementary(points),
     );
 }
 

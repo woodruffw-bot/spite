@@ -4,48 +4,33 @@ use spite_runtime::{Error, Limits, Realm, Value};
 use std::fmt::Write;
 
 use crate::common::assert_true;
+use crate::common::regexp_properties::{Membership, assert_property_membership};
 
 #[test]
 fn unicode_bengali_script_aliases_complements_and_fold_modes() {
-    for name in ["Script=Bengali", "Script=Beng", "sc=Bengali", "sc=Beng"] {
-        for flags in ["u", "ui", "v", "vi"] {
-            assert_true(&format!(
-                r#"
-                    let patterns = ["^\\p{{{name}}}$", "^\\P{{{name}}}$", "^[\\p{{{name}}}]$",
-                            "^[\\P{{{name}}}]$", "^[^\\p{{{name}}}]$", "^[^\\P{{{name}}}]$"
-                        ],
-                        points = [0, 10, 32, 65, 97, 181, 768, 2453, 2454, 2432, 2512, 2404, 2544, 2431, 2560,
-                            1488, 8205, 55296, 56320, 57344, 64976, 72448, 72457, 128512, 1114111
-                        ],
-                        flags = {flags:?};
-                    patterns.map(pattern => {{
-                            let r = new RegExp(pattern, flags);
-                            return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                        }}).join('|') ===
-                        "0000000111001000000000000|1111111000110111111111111|0000000111001000000000000|1111111000110111111111111|1111111000110111111111111|0000000111001000000000000"
-                "#,
-            ));
-        }
-    }
+    let properties = &["Script=Bengali", "Script=Beng", "sc=Bengali", "sc=Beng"];
+    let points = &[
+        0x0, 0xa, 0x20, 0x41, 0x61, 0xb5, 0x300, 0x995, 0x996, 0x980, 0x9d0, 0x964, 0x9f0, 0x97f,
+        0xa00, 0x5d0, 0x200d, 0xd800, 0xdc00, 0xe000, 0xfdd0, 0x11b00, 0x11b09, 0x1f600, 0x10ffff,
+    ];
+    assert_property_membership(
+        properties,
+        &["u", "ui", "v", "vi"],
+        points,
+        Membership::complementary(&[0x995, 0x996, 0x980, 0x9f0]),
+    );
 }
 
 #[test]
 fn unicode_bengali_script_unicode18_additions() {
-    for flags in ["u", "ui", "v", "vi"] {
-        assert_true(&format!(
-            r#"
-                let patterns = ["^\\p{{sc=Beng}}$", "^\\P{{sc=Beng}}$", "^[\\p{{sc=Beng}}]$", "^[\\P{{sc=Beng}}]$",
-                        "^[^\\p{{sc=Beng}}]$", "^[^\\P{{sc=Beng}}]$"
-                    ],
-                    points = [73200, 73201],
-                    flags = {flags:?};
-                patterns.map(pattern => {{
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }}).join('|') === "11|00|11|00|00|11"
-            "#,
-        ));
-    }
+    let properties = &["sc=Beng"];
+    let points = &[0x11df0, 0x11df1];
+    assert_property_membership(
+        properties,
+        &["u", "ui", "v", "vi"],
+        points,
+        Membership::complementary(points),
+    );
 }
 
 #[test]

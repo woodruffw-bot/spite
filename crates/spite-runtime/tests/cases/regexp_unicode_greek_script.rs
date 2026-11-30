@@ -4,322 +4,61 @@ use spite_runtime::{Error, Limits, Realm, Value};
 use std::fmt::Write;
 
 use crate::common::assert_true;
+use crate::common::regexp_properties::{Membership, assert_property_membership};
 
 #[test]
 fn unicode_greek_script_aliases_complements_and_fold_modes() {
+    let properties = &["Script=Grek", "Script=Greek", "sc=Grek", "sc=Greek"];
+    let points = &[
+        0x0, 0xa, 0x20, 0x41, 0x61, 0xb5, 0x345, 0x370, 0x371, 0x378, 0x3b9, 0x3bc, 0x3a3, 0x3c2,
+        0x3c3, 0x1f80, 0x1f88, 0x1fbe, 0x2000, 0x2126, 0x212a, 0xd800, 0xdc00, 0xe000, 0xfdd0,
+        0x10140, 0x1f600, 0x10ffff,
+    ];
+    assert_property_membership(
+        properties,
+        &["u", "v"],
+        points,
+        Membership::complementary(&[
+            0x370, 0x371, 0x3b9, 0x3bc, 0x3a3, 0x3c2, 0x3c3, 0x1f80, 0x1f88, 0x1fbe, 0x2126,
+            0x10140,
+        ]),
+    );
+    assert_property_membership(
+        properties,
+        &["ui"],
+        points,
+        Membership {
+            matches: &[
+                0xb5, 0x345, 0x370, 0x371, 0x3b9, 0x3bc, 0x3a3, 0x3c2, 0x3c3, 0x1f80, 0x1f88,
+                0x1fbe, 0x2126, 0x10140,
+            ],
+            complement_misses: &[
+                0x370, 0x371, 0x3a3, 0x3c2, 0x3c3, 0x1f80, 0x1f88, 0x2126, 0x10140,
+            ],
+        },
+    );
+    assert_property_membership(
+        properties,
+        &["vi"],
+        points,
+        Membership::complementary(&[
+            0xb5, 0x345, 0x370, 0x371, 0x3b9, 0x3bc, 0x3a3, 0x3c2, 0x3c3, 0x1f80, 0x1f88, 0x1fbe,
+            0x2126, 0x10140,
+        ]),
+    );
     assert_true(r"/\p{Script=Greek}/v.exec('𠮷')===null");
     assert_true(r"/[\p{Script=Greek}]/v.exec('𠮷')===null");
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Grek}$", "^\\P{Script=Grek}$", "^[\\p{Script=Grek}]$",
-                    "^[\\P{Script=Grek}]$", "^[^\\p{Script=Grek}]$", "^[^\\P{Script=Grek}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 880, 881, 888, 953, 956, 931, 962, 963, 8064, 8072,
-                    8126, 8192, 8486, 8490, 55296, 56320, 57344, 64976, 65856, 128512, 1114111
-                ],
-                flags = "u";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000110111111110100000100|1111111001000000001011111011|0000000110111111110100000100|1111111001000000001011111011|1111111001000000001011111011|0000000110111111110100000100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Grek}$", "^\\P{Script=Grek}$", "^[\\p{Script=Grek}]$",
-                    "^[\\P{Script=Grek}]$", "^[^\\p{Script=Grek}]$", "^[^\\P{Script=Grek}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 880, 881, 888, 953, 956, 931, 962, 963, 8064, 8072,
-                    8126, 8192, 8486, 8490, 55296, 56320, 57344, 64976, 65856, 128512, 1114111
-                ],
-                flags = "ui";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000011110111111110100000100|1111111001110000011011111011|0000011110111111110100000100|1111111001110000011011111011|1111100001000000001011111011|0000000110001111100100000100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Grek}$", "^\\P{Script=Grek}$", "^[\\p{Script=Grek}]$",
-                    "^[\\P{Script=Grek}]$", "^[^\\p{Script=Grek}]$", "^[^\\P{Script=Grek}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 880, 881, 888, 953, 956, 931, 962, 963, 8064, 8072,
-                    8126, 8192, 8486, 8490, 55296, 56320, 57344, 64976, 65856, 128512, 1114111
-                ],
-                flags = "v";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000110111111110100000100|1111111001000000001011111011|0000000110111111110100000100|1111111001000000001011111011|1111111001000000001011111011|0000000110111111110100000100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Grek}$", "^\\P{Script=Grek}$", "^[\\p{Script=Grek}]$",
-                    "^[\\P{Script=Grek}]$", "^[^\\p{Script=Grek}]$", "^[^\\P{Script=Grek}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 880, 881, 888, 953, 956, 931, 962, 963, 8064, 8072,
-                    8126, 8192, 8486, 8490, 55296, 56320, 57344, 64976, 65856, 128512, 1114111
-                ],
-                flags = "vi";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000011110111111110100000100|1111100001000000001011111011|0000011110111111110100000100|1111100001000000001011111011|1111100001000000001011111011|0000011110111111110100000100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Greek}$", "^\\P{Script=Greek}$", "^[\\p{Script=Greek}]$",
-                    "^[\\P{Script=Greek}]$", "^[^\\p{Script=Greek}]$", "^[^\\P{Script=Greek}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 880, 881, 888, 953, 956, 931, 962, 963, 8064, 8072,
-                    8126, 8192, 8486, 8490, 55296, 56320, 57344, 64976, 65856, 128512, 1114111
-                ],
-                flags = "u";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000110111111110100000100|1111111001000000001011111011|0000000110111111110100000100|1111111001000000001011111011|1111111001000000001011111011|0000000110111111110100000100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Greek}$", "^\\P{Script=Greek}$", "^[\\p{Script=Greek}]$",
-                    "^[\\P{Script=Greek}]$", "^[^\\p{Script=Greek}]$", "^[^\\P{Script=Greek}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 880, 881, 888, 953, 956, 931, 962, 963, 8064, 8072,
-                    8126, 8192, 8486, 8490, 55296, 56320, 57344, 64976, 65856, 128512, 1114111
-                ],
-                flags = "ui";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000011110111111110100000100|1111111001110000011011111011|0000011110111111110100000100|1111111001110000011011111011|1111100001000000001011111011|0000000110001111100100000100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Greek}$", "^\\P{Script=Greek}$", "^[\\p{Script=Greek}]$",
-                    "^[\\P{Script=Greek}]$", "^[^\\p{Script=Greek}]$", "^[^\\P{Script=Greek}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 880, 881, 888, 953, 956, 931, 962, 963, 8064, 8072,
-                    8126, 8192, 8486, 8490, 55296, 56320, 57344, 64976, 65856, 128512, 1114111
-                ],
-                flags = "v";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000110111111110100000100|1111111001000000001011111011|0000000110111111110100000100|1111111001000000001011111011|1111111001000000001011111011|0000000110111111110100000100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Greek}$", "^\\P{Script=Greek}$", "^[\\p{Script=Greek}]$",
-                    "^[\\P{Script=Greek}]$", "^[^\\p{Script=Greek}]$", "^[^\\P{Script=Greek}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 880, 881, 888, 953, 956, 931, 962, 963, 8064, 8072,
-                    8126, 8192, 8486, 8490, 55296, 56320, 57344, 64976, 65856, 128512, 1114111
-                ],
-                flags = "vi";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000011110111111110100000100|1111100001000000001011111011|0000011110111111110100000100|1111100001000000001011111011|1111100001000000001011111011|0000011110111111110100000100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Grek}$", "^\\P{sc=Grek}$", "^[\\p{sc=Grek}]$", "^[\\P{sc=Grek}]$",
-                    "^[^\\p{sc=Grek}]$", "^[^\\P{sc=Grek}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 880, 881, 888, 953, 956, 931, 962, 963, 8064, 8072,
-                    8126, 8192, 8486, 8490, 55296, 56320, 57344, 64976, 65856, 128512, 1114111
-                ],
-                flags = "u";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000110111111110100000100|1111111001000000001011111011|0000000110111111110100000100|1111111001000000001011111011|1111111001000000001011111011|0000000110111111110100000100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Grek}$", "^\\P{sc=Grek}$", "^[\\p{sc=Grek}]$", "^[\\P{sc=Grek}]$",
-                    "^[^\\p{sc=Grek}]$", "^[^\\P{sc=Grek}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 880, 881, 888, 953, 956, 931, 962, 963, 8064, 8072,
-                    8126, 8192, 8486, 8490, 55296, 56320, 57344, 64976, 65856, 128512, 1114111
-                ],
-                flags = "ui";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000011110111111110100000100|1111111001110000011011111011|0000011110111111110100000100|1111111001110000011011111011|1111100001000000001011111011|0000000110001111100100000100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Grek}$", "^\\P{sc=Grek}$", "^[\\p{sc=Grek}]$", "^[\\P{sc=Grek}]$",
-                    "^[^\\p{sc=Grek}]$", "^[^\\P{sc=Grek}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 880, 881, 888, 953, 956, 931, 962, 963, 8064, 8072,
-                    8126, 8192, 8486, 8490, 55296, 56320, 57344, 64976, 65856, 128512, 1114111
-                ],
-                flags = "v";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000110111111110100000100|1111111001000000001011111011|0000000110111111110100000100|1111111001000000001011111011|1111111001000000001011111011|0000000110111111110100000100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Grek}$", "^\\P{sc=Grek}$", "^[\\p{sc=Grek}]$", "^[\\P{sc=Grek}]$",
-                    "^[^\\p{sc=Grek}]$", "^[^\\P{sc=Grek}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 880, 881, 888, 953, 956, 931, 962, 963, 8064, 8072,
-                    8126, 8192, 8486, 8490, 55296, 56320, 57344, 64976, 65856, 128512, 1114111
-                ],
-                flags = "vi";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000011110111111110100000100|1111100001000000001011111011|0000011110111111110100000100|1111100001000000001011111011|1111100001000000001011111011|0000011110111111110100000100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Greek}$", "^\\P{sc=Greek}$", "^[\\p{sc=Greek}]$", "^[\\P{sc=Greek}]$",
-                    "^[^\\p{sc=Greek}]$", "^[^\\P{sc=Greek}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 880, 881, 888, 953, 956, 931, 962, 963, 8064, 8072,
-                    8126, 8192, 8486, 8490, 55296, 56320, 57344, 64976, 65856, 128512, 1114111
-                ],
-                flags = "u";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000110111111110100000100|1111111001000000001011111011|0000000110111111110100000100|1111111001000000001011111011|1111111001000000001011111011|0000000110111111110100000100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Greek}$", "^\\P{sc=Greek}$", "^[\\p{sc=Greek}]$", "^[\\P{sc=Greek}]$",
-                    "^[^\\p{sc=Greek}]$", "^[^\\P{sc=Greek}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 880, 881, 888, 953, 956, 931, 962, 963, 8064, 8072,
-                    8126, 8192, 8486, 8490, 55296, 56320, 57344, 64976, 65856, 128512, 1114111
-                ],
-                flags = "ui";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000011110111111110100000100|1111111001110000011011111011|0000011110111111110100000100|1111111001110000011011111011|1111100001000000001011111011|0000000110001111100100000100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Greek}$", "^\\P{sc=Greek}$", "^[\\p{sc=Greek}]$", "^[\\P{sc=Greek}]$",
-                    "^[^\\p{sc=Greek}]$", "^[^\\P{sc=Greek}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 880, 881, 888, 953, 956, 931, 962, 963, 8064, 8072,
-                    8126, 8192, 8486, 8490, 55296, 56320, 57344, 64976, 65856, 128512, 1114111
-                ],
-                flags = "v";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000110111111110100000100|1111111001000000001011111011|0000000110111111110100000100|1111111001000000001011111011|1111111001000000001011111011|0000000110111111110100000100"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Greek}$", "^\\P{sc=Greek}$", "^[\\p{sc=Greek}]$", "^[\\P{sc=Greek}]$",
-                    "^[^\\p{sc=Greek}]$", "^[^\\P{sc=Greek}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 880, 881, 888, 953, 956, 931, 962, 963, 8064, 8072,
-                    8126, 8192, 8486, 8490, 55296, 56320, 57344, 64976, 65856, 128512, 1114111
-                ],
-                flags = "vi";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000011110111111110100000100|1111100001000000001011111011|0000011110111111110100000100|1111100001000000001011111011|1111100001000000001011111011|0000011110111111110100000100"
-        "#,
-    );
 }
 
 #[test]
 fn unicode_greek_script_unicode18_additions() {
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Grek}$", "^\\P{sc=Grek}$", "^[\\p{sc=Grek}]$", "^[\\P{sc=Grek}]$",
-                    "^[^\\p{sc=Grek}]$", "^[^\\P{sc=Grek}]$"
-                ],
-                points = [122867, 122868],
-                flags = "u";
-            patterns.map(pattern => {
-                let r = new RegExp(pattern, flags);
-                return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-            }).join('|') === "11|00|11|00|00|11"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Grek}$", "^\\P{sc=Grek}$", "^[\\p{sc=Grek}]$", "^[\\P{sc=Grek}]$",
-                    "^[^\\p{sc=Grek}]$", "^[^\\P{sc=Grek}]$"
-                ],
-                points = [122867, 122868],
-                flags = "ui";
-            patterns.map(pattern => {
-                let r = new RegExp(pattern, flags);
-                return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-            }).join('|') === "11|00|11|00|00|11"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Grek}$", "^\\P{sc=Grek}$", "^[\\p{sc=Grek}]$", "^[\\P{sc=Grek}]$",
-                    "^[^\\p{sc=Grek}]$", "^[^\\P{sc=Grek}]$"
-                ],
-                points = [122867, 122868],
-                flags = "v";
-            patterns.map(pattern => {
-                let r = new RegExp(pattern, flags);
-                return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-            }).join('|') === "11|00|11|00|00|11"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Grek}$", "^\\P{sc=Grek}$", "^[\\p{sc=Grek}]$", "^[\\P{sc=Grek}]$",
-                    "^[^\\p{sc=Grek}]$", "^[^\\P{sc=Grek}]$"
-                ],
-                points = [122867, 122868],
-                flags = "vi";
-            patterns.map(pattern => {
-                let r = new RegExp(pattern, flags);
-                return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-            }).join('|') === "11|00|11|00|00|11"
-        "#,
+    let properties = &["sc=Grek"];
+    let points = &[0x1dff3, 0x1dff4];
+    assert_property_membership(
+        properties,
+        &["u", "ui", "v", "vi"],
+        points,
+        Membership::complementary(points),
     );
 }
 

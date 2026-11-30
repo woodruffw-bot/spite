@@ -876,6 +876,8 @@ mod regexp_unicode_finite_string_operations;
 mod regexp_unicode_folded_literal_anchors;
 #[path = "cases/regexp_unicode_folded_literals.rs"]
 mod regexp_unicode_folded_literals;
+#[path = "cases/regexp_unicode_general_category_changes.rs"]
+mod regexp_unicode_general_category_changes;
 #[path = "cases/regexp_unicode_general_category_properties.rs"]
 mod regexp_unicode_general_category_properties;
 #[path = "cases/regexp_unicode_grapheme_base_properties.rs"]

@@ -4,320 +4,36 @@ use spite_runtime::{Error, Limits, Realm, Value};
 use std::fmt::Write;
 
 use crate::common::assert_true;
+use crate::common::regexp_properties::{Membership, assert_property_membership};
 
 #[test]
 fn unicode_hebrew_script_aliases_complements_and_fold_modes() {
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Hebr}$", "^\\P{Script=Hebr}$", "^[\\p{Script=Hebr}]$",
-                    "^[\\P{Script=Hebr}]$", "^[^\\p{Script=Hebr}]$", "^[^\\P{Script=Hebr}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 888, 931, 1025, 1425, 1469, 1470, 1472, 1479, 1488,
-                    1489, 1514, 1520, 1524, 64285, 64286, 64335, 55296, 56320, 126464, 128512, 1114111
-                ],
-                flags = "u";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000000111111111111100000|1111111111000000000000011111|0000000000111111111111100000|1111111111000000000000011111|1111111111000000000000011111|0000000000111111111111100000"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Hebr}$", "^\\P{Script=Hebr}$", "^[\\p{Script=Hebr}]$",
-                    "^[\\P{Script=Hebr}]$", "^[^\\p{Script=Hebr}]$", "^[^\\P{Script=Hebr}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 888, 931, 1025, 1425, 1469, 1470, 1472, 1479, 1488,
-                    1489, 1514, 1520, 1524, 64285, 64286, 64335, 55296, 56320, 126464, 128512, 1114111
-                ],
-                flags = "ui";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000000111111111111100000|1111111111000000000000011111|0000000000111111111111100000|1111111111000000000000011111|1111111111000000000000011111|0000000000111111111111100000"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Hebr}$", "^\\P{Script=Hebr}$", "^[\\p{Script=Hebr}]$",
-                    "^[\\P{Script=Hebr}]$", "^[^\\p{Script=Hebr}]$", "^[^\\P{Script=Hebr}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 888, 931, 1025, 1425, 1469, 1470, 1472, 1479, 1488,
-                    1489, 1514, 1520, 1524, 64285, 64286, 64335, 55296, 56320, 126464, 128512, 1114111
-                ],
-                flags = "v";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000000111111111111100000|1111111111000000000000011111|0000000000111111111111100000|1111111111000000000000011111|1111111111000000000000011111|0000000000111111111111100000"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Hebr}$", "^\\P{Script=Hebr}$", "^[\\p{Script=Hebr}]$",
-                    "^[\\P{Script=Hebr}]$", "^[^\\p{Script=Hebr}]$", "^[^\\P{Script=Hebr}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 888, 931, 1025, 1425, 1469, 1470, 1472, 1479, 1488,
-                    1489, 1514, 1520, 1524, 64285, 64286, 64335, 55296, 56320, 126464, 128512, 1114111
-                ],
-                flags = "vi";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000000111111111111100000|1111111111000000000000011111|0000000000111111111111100000|1111111111000000000000011111|1111111111000000000000011111|0000000000111111111111100000"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Hebrew}$", "^\\P{Script=Hebrew}$", "^[\\p{Script=Hebrew}]$",
-                    "^[\\P{Script=Hebrew}]$", "^[^\\p{Script=Hebrew}]$", "^[^\\P{Script=Hebrew}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 888, 931, 1025, 1425, 1469, 1470, 1472, 1479, 1488,
-                    1489, 1514, 1520, 1524, 64285, 64286, 64335, 55296, 56320, 126464, 128512, 1114111
-                ],
-                flags = "u";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000000111111111111100000|1111111111000000000000011111|0000000000111111111111100000|1111111111000000000000011111|1111111111000000000000011111|0000000000111111111111100000"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Hebrew}$", "^\\P{Script=Hebrew}$", "^[\\p{Script=Hebrew}]$",
-                    "^[\\P{Script=Hebrew}]$", "^[^\\p{Script=Hebrew}]$", "^[^\\P{Script=Hebrew}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 888, 931, 1025, 1425, 1469, 1470, 1472, 1479, 1488,
-                    1489, 1514, 1520, 1524, 64285, 64286, 64335, 55296, 56320, 126464, 128512, 1114111
-                ],
-                flags = "ui";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000000111111111111100000|1111111111000000000000011111|0000000000111111111111100000|1111111111000000000000011111|1111111111000000000000011111|0000000000111111111111100000"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Hebrew}$", "^\\P{Script=Hebrew}$", "^[\\p{Script=Hebrew}]$",
-                    "^[\\P{Script=Hebrew}]$", "^[^\\p{Script=Hebrew}]$", "^[^\\P{Script=Hebrew}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 888, 931, 1025, 1425, 1469, 1470, 1472, 1479, 1488,
-                    1489, 1514, 1520, 1524, 64285, 64286, 64335, 55296, 56320, 126464, 128512, 1114111
-                ],
-                flags = "v";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000000111111111111100000|1111111111000000000000011111|0000000000111111111111100000|1111111111000000000000011111|1111111111000000000000011111|0000000000111111111111100000"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{Script=Hebrew}$", "^\\P{Script=Hebrew}$", "^[\\p{Script=Hebrew}]$",
-                    "^[\\P{Script=Hebrew}]$", "^[^\\p{Script=Hebrew}]$", "^[^\\P{Script=Hebrew}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 888, 931, 1025, 1425, 1469, 1470, 1472, 1479, 1488,
-                    1489, 1514, 1520, 1524, 64285, 64286, 64335, 55296, 56320, 126464, 128512, 1114111
-                ],
-                flags = "vi";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000000111111111111100000|1111111111000000000000011111|0000000000111111111111100000|1111111111000000000000011111|1111111111000000000000011111|0000000000111111111111100000"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Hebr}$", "^\\P{sc=Hebr}$", "^[\\p{sc=Hebr}]$", "^[\\P{sc=Hebr}]$",
-                    "^[^\\p{sc=Hebr}]$", "^[^\\P{sc=Hebr}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 888, 931, 1025, 1425, 1469, 1470, 1472, 1479, 1488,
-                    1489, 1514, 1520, 1524, 64285, 64286, 64335, 55296, 56320, 126464, 128512, 1114111
-                ],
-                flags = "u";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000000111111111111100000|1111111111000000000000011111|0000000000111111111111100000|1111111111000000000000011111|1111111111000000000000011111|0000000000111111111111100000"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Hebr}$", "^\\P{sc=Hebr}$", "^[\\p{sc=Hebr}]$", "^[\\P{sc=Hebr}]$",
-                    "^[^\\p{sc=Hebr}]$", "^[^\\P{sc=Hebr}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 888, 931, 1025, 1425, 1469, 1470, 1472, 1479, 1488,
-                    1489, 1514, 1520, 1524, 64285, 64286, 64335, 55296, 56320, 126464, 128512, 1114111
-                ],
-                flags = "ui";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000000111111111111100000|1111111111000000000000011111|0000000000111111111111100000|1111111111000000000000011111|1111111111000000000000011111|0000000000111111111111100000"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Hebr}$", "^\\P{sc=Hebr}$", "^[\\p{sc=Hebr}]$", "^[\\P{sc=Hebr}]$",
-                    "^[^\\p{sc=Hebr}]$", "^[^\\P{sc=Hebr}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 888, 931, 1025, 1425, 1469, 1470, 1472, 1479, 1488,
-                    1489, 1514, 1520, 1524, 64285, 64286, 64335, 55296, 56320, 126464, 128512, 1114111
-                ],
-                flags = "v";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000000111111111111100000|1111111111000000000000011111|0000000000111111111111100000|1111111111000000000000011111|1111111111000000000000011111|0000000000111111111111100000"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Hebr}$", "^\\P{sc=Hebr}$", "^[\\p{sc=Hebr}]$", "^[\\P{sc=Hebr}]$",
-                    "^[^\\p{sc=Hebr}]$", "^[^\\P{sc=Hebr}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 888, 931, 1025, 1425, 1469, 1470, 1472, 1479, 1488,
-                    1489, 1514, 1520, 1524, 64285, 64286, 64335, 55296, 56320, 126464, 128512, 1114111
-                ],
-                flags = "vi";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000000111111111111100000|1111111111000000000000011111|0000000000111111111111100000|1111111111000000000000011111|1111111111000000000000011111|0000000000111111111111100000"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Hebrew}$", "^\\P{sc=Hebrew}$", "^[\\p{sc=Hebrew}]$",
-                    "^[\\P{sc=Hebrew}]$", "^[^\\p{sc=Hebrew}]$", "^[^\\P{sc=Hebrew}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 888, 931, 1025, 1425, 1469, 1470, 1472, 1479, 1488,
-                    1489, 1514, 1520, 1524, 64285, 64286, 64335, 55296, 56320, 126464, 128512, 1114111
-                ],
-                flags = "u";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000000111111111111100000|1111111111000000000000011111|0000000000111111111111100000|1111111111000000000000011111|1111111111000000000000011111|0000000000111111111111100000"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Hebrew}$", "^\\P{sc=Hebrew}$", "^[\\p{sc=Hebrew}]$",
-                    "^[\\P{sc=Hebrew}]$", "^[^\\p{sc=Hebrew}]$", "^[^\\P{sc=Hebrew}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 888, 931, 1025, 1425, 1469, 1470, 1472, 1479, 1488,
-                    1489, 1514, 1520, 1524, 64285, 64286, 64335, 55296, 56320, 126464, 128512, 1114111
-                ],
-                flags = "ui";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000000111111111111100000|1111111111000000000000011111|0000000000111111111111100000|1111111111000000000000011111|1111111111000000000000011111|0000000000111111111111100000"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Hebrew}$", "^\\P{sc=Hebrew}$", "^[\\p{sc=Hebrew}]$",
-                    "^[\\P{sc=Hebrew}]$", "^[^\\p{sc=Hebrew}]$", "^[^\\P{sc=Hebrew}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 888, 931, 1025, 1425, 1469, 1470, 1472, 1479, 1488,
-                    1489, 1514, 1520, 1524, 64285, 64286, 64335, 55296, 56320, 126464, 128512, 1114111
-                ],
-                flags = "v";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000000111111111111100000|1111111111000000000000011111|0000000000111111111111100000|1111111111000000000000011111|1111111111000000000000011111|0000000000111111111111100000"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Hebrew}$", "^\\P{sc=Hebrew}$", "^[\\p{sc=Hebrew}]$",
-                    "^[\\P{sc=Hebrew}]$", "^[^\\p{sc=Hebrew}]$", "^[^\\P{sc=Hebrew}]$"
-                ],
-                points = [0, 10, 32, 65, 97, 181, 837, 888, 931, 1025, 1425, 1469, 1470, 1472, 1479, 1488,
-                    1489, 1514, 1520, 1524, 64285, 64286, 64335, 55296, 56320, 126464, 128512, 1114111
-                ],
-                flags = "vi";
-            patterns.map(pattern => {
-                    let r = new RegExp(pattern, flags);
-                    return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-                }).join('|') ===
-                "0000000000111111111111100000|1111111111000000000000011111|0000000000111111111111100000|1111111111000000000000011111|1111111111000000000000011111|0000000000111111111111100000"
-        "#,
+    let properties = &["Script=Hebr", "Script=Hebrew", "sc=Hebr", "sc=Hebrew"];
+    let points = &[
+        0x0, 0xa, 0x20, 0x41, 0x61, 0xb5, 0x345, 0x378, 0x3a3, 0x401, 0x591, 0x5bd, 0x5be, 0x5c0,
+        0x5c7, 0x5d0, 0x5d1, 0x5ea, 0x5f0, 0x5f4, 0xfb1d, 0xfb1e, 0xfb4f, 0xd800, 0xdc00, 0x1ee00,
+        0x1f600, 0x10ffff,
+    ];
+    assert_property_membership(
+        properties,
+        &["u", "ui", "v", "vi"],
+        points,
+        Membership::complementary(&[
+            0x591, 0x5bd, 0x5be, 0x5c0, 0x5c7, 0x5d0, 0x5d1, 0x5ea, 0x5f0, 0x5f4, 0xfb1d, 0xfb1e,
+            0xfb4f,
+        ]),
     );
 }
 
 #[test]
 fn unicode_hebrew_script_unicode18_additions() {
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Hebr}$", "^\\P{sc=Hebr}$", "^[\\p{sc=Hebr}]$", "^[\\P{sc=Hebr}]$",
-                    "^[^\\p{sc=Hebr}]$", "^[^\\P{sc=Hebr}]$"
-                ],
-                points = [1480, 1481],
-                flags = "u";
-            patterns.map(pattern => {
-                let r = new RegExp(pattern, flags);
-                return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-            }).join('|') === "11|00|11|00|00|11"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Hebr}$", "^\\P{sc=Hebr}$", "^[\\p{sc=Hebr}]$", "^[\\P{sc=Hebr}]$",
-                    "^[^\\p{sc=Hebr}]$", "^[^\\P{sc=Hebr}]$"
-                ],
-                points = [1480, 1481],
-                flags = "ui";
-            patterns.map(pattern => {
-                let r = new RegExp(pattern, flags);
-                return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-            }).join('|') === "11|00|11|00|00|11"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Hebr}$", "^\\P{sc=Hebr}$", "^[\\p{sc=Hebr}]$", "^[\\P{sc=Hebr}]$",
-                    "^[^\\p{sc=Hebr}]$", "^[^\\P{sc=Hebr}]$"
-                ],
-                points = [1480, 1481],
-                flags = "v";
-            patterns.map(pattern => {
-                let r = new RegExp(pattern, flags);
-                return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-            }).join('|') === "11|00|11|00|00|11"
-        "#,
-    );
-    assert_true(
-        r#"
-            let patterns = ["^\\p{sc=Hebr}$", "^\\P{sc=Hebr}$", "^[\\p{sc=Hebr}]$", "^[\\P{sc=Hebr}]$",
-                    "^[^\\p{sc=Hebr}]$", "^[^\\P{sc=Hebr}]$"
-                ],
-                points = [1480, 1481],
-                flags = "vi";
-            patterns.map(pattern => {
-                let r = new RegExp(pattern, flags);
-                return points.map(cp => r.test(String.fromCodePoint(cp)) ? '1' : '0').join('')
-            }).join('|') === "11|00|11|00|00|11"
-        "#,
+    let properties = &["sc=Hebr"];
+    let points = &[0x5c8, 0x5c9];
+    assert_property_membership(
+        properties,
+        &["u", "ui", "v", "vi"],
+        points,
+        Membership::complementary(points),
     );
 }
 
