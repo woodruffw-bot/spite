@@ -8,7 +8,8 @@ publish.workspace = true
 autotests = false
 
 [dependencies]
-spite-core.workspace = true
+spite-source.workspace = true
+spite-unicode.workspace = true
 spite-regexp-syntax.workspace = true
 
 [dev-dependencies]

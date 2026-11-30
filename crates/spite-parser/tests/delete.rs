@@ -1,7 +1,7 @@
 //! Delete grammar and strict-mode identifier early errors.
 
-use spite_core::DiagnosticKind;
 use spite_parser::parse_script;
+use spite_source::DiagnosticKind;
 
 #[test]
 fn delete_syntax_snapshot() {

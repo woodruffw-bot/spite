@@ -1,7 +1,7 @@
 //! Named-reference metadata preserves decoded names and complete UTF-16 escapes.
 
-use spite_core::{DiagnosticKind, JsString, Span};
 use spite_parser::{parse_regexp_pattern, validate_regexp_pattern};
+use spite_source::{DiagnosticKind, JsString, Span};
 use std::fmt::Write;
 
 #[test]

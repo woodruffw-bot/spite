@@ -1,7 +1,7 @@
 //! NewTarget early errors cross arrows and stop at ordinary function boundaries.
 
-use spite_core::DiagnosticKind;
 use spite_parser::parse_script;
+use spite_source::DiagnosticKind;
 
 #[test]
 fn new_target_in_parameters_and_arrow_bodies_snapshot() {

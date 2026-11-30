@@ -1,7 +1,7 @@
 //! ParsePattern retains exact named capture slots and UTF-16 source ranges.
 
-use spite_core::{DiagnosticKind, JsString, Span};
 use spite_parser::{parse_regexp_pattern, validate_regexp_pattern};
+use spite_source::{DiagnosticKind, JsString, Span};
 use std::fmt::Write;
 
 #[test]

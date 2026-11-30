@@ -1,8 +1,8 @@
 //! Tagged call/member precedence, cooked escape handling, and site identity.
 
-use spite_core::{DiagnosticKind, Span};
 use spite_parser::ast::{ExprKind, StatementKind};
 use spite_parser::{MAX_DEPTH, parse_script};
+use spite_source::{DiagnosticKind, Span};
 use std::rc::Rc;
 use test_case::test_case;
 

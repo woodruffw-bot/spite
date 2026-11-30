@@ -1,7 +1,7 @@
 //! Shared ParsePattern validation for literal and constructor input (22.2.3.2).
 
-use spite_core::{DiagnosticKind, JsString, Span};
 use spite_parser::{parse_script_utf16, validate_regexp_pattern};
+use spite_source::{DiagnosticKind, JsString, Span};
 
 #[test]
 fn standalone_utf16_patterns_share_flag_grammar_and_capture_diagnostics() {

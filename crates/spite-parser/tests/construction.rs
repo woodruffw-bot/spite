@@ -1,7 +1,7 @@
 //! Constructor precedence, optional arguments, and early-error traversal.
 
-use spite_core::DiagnosticKind;
 use spite_parser::{MAX_DEPTH, parse_script};
+use spite_source::DiagnosticKind;
 
 #[test]
 fn construction_precedence_snapshot() {

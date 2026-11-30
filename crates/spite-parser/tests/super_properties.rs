@@ -1,7 +1,7 @@
 //! Method-scoped SuperProperty grammar and reference targets (13.3.7).
 
-use spite_core::{DiagnosticKind, JsString};
 use spite_parser::{EvalContext, parse_eval_utf16, parse_script};
+use spite_source::{DiagnosticKind, JsString};
 
 #[test]
 fn super_properties_retain_names_and_reference_targets() {

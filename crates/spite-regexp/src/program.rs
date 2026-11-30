@@ -1,6 +1,6 @@
 //! Shared UTF-16 adapter for the regress ECMAScript matching engine.
 
-use spite_core::JsString;
+use spite_source::JsString;
 use std::ops::Range;
 use std::sync::Arc;
 

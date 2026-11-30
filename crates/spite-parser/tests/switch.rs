@@ -1,7 +1,7 @@
 //! Switch grammar, lexical scope, and control-flow early errors.
 
-use spite_core::DiagnosticKind;
 use spite_parser::{MAX_DEPTH, parse_script};
+use spite_source::DiagnosticKind;
 
 #[test]
 fn switch_syntax_snapshot() {

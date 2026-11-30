@@ -1,7 +1,7 @@
 //! ForAwaitOf grammar contexts, head restrictions and source AST (14.7.5).
 
-use spite_core::DiagnosticKind;
 use spite_parser::{MAX_DEPTH, parse_dynamic_async_function, parse_dynamic_function, parse_script};
+use spite_source::DiagnosticKind;
 
 #[test]
 fn for_await_source_snapshot_distinguishes_synchronous_iteration() {

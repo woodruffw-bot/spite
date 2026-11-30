@@ -1,9 +1,9 @@
 //! UnicodeSetsMode ClassUnion and string-disjunction early errors.
 
-use spite_core::{DiagnosticKind, JsString};
 use spite_parser::{
     EvalContext, parse_dynamic_function, parse_eval_utf16, parse_script, parse_script_utf16,
 };
+use spite_source::{DiagnosticKind, JsString};
 
 fn validates(pattern: &str) {
     use spite_parser::ast::{ExprKind, Literal, StatementKind};

@@ -9,8 +9,8 @@ use crate::lexer::{Goal, Kind, Lexer, Token};
 use crate::validation;
 use crate::{MAX_DEPTH, MAX_EXPRESSION_DEPTH};
 use crate::{arrow, assignment_pattern, checkpoint, cover, private, source};
-use spite_core::{Diagnostic, DiagnosticKind, JsString, Span};
 use spite_regexp_syntax as regexp;
+use spite_source::{Diagnostic, DiagnosticKind, JsString, Span};
 use std::rc::Rc;
 
 #[derive(Clone, Copy)]

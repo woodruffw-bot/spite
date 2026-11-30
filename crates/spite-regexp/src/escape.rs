@@ -1,6 +1,6 @@
 //! RegExp.escape and EncodeForRegExpEscape (22.2.5.1, edition 17).
 
-use spite_core::JsString;
+use spite_source::JsString;
 
 /// Streams the UTF-16 result of RegExp.escape for a String argument.
 ///

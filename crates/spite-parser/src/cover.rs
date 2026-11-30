@@ -119,7 +119,7 @@ impl Parser {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use spite_core::DiagnosticKind;
+    use spite_source::DiagnosticKind;
     use std::collections::BTreeSet;
 
     #[test]

@@ -67,7 +67,7 @@ impl Parser {
 mod tests {
     use super::*;
     use crate::ast::Literal;
-    use spite_core::{DiagnosticKind, JsString};
+    use spite_source::{DiagnosticKind, JsString};
 
     #[test]
     fn regexp_rescan_replaces_a_failed_div_suffix_and_preserves_trivia() {

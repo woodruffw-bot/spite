@@ -1,7 +1,7 @@
 //! Update target validation, precedence, and restricted line terminators.
 
-use spite_core::DiagnosticKind;
 use spite_parser::{MAX_DEPTH, parse_script};
+use spite_source::DiagnosticKind;
 
 #[test]
 fn updates_syntax_snapshot() {

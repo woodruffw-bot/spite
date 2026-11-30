@@ -1,11 +1,11 @@
 //! Combined Await/Yield grammar contexts and early errors (15.6).
 
-use spite_core::{DiagnosticKind, JsString};
 use spite_parser::ast::{FunctionKind, StatementKind};
 use spite_parser::{
     MAX_DEPTH, parse_dynamic_async_generator_function,
     parse_dynamic_async_generator_function_utf16, parse_module, parse_script,
 };
+use spite_source::{DiagnosticKind, JsString};
 
 #[test]
 fn async_generator_declarations_retain_kind_source_and_await_yield_nodes() {

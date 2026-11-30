@@ -1,7 +1,7 @@
 //! Optional-chain grouping, references, and early errors (13.3.10).
 
-use spite_core::{DiagnosticKind, Span};
 use spite_parser::parse_script;
+use spite_source::{DiagnosticKind, Span};
 use test_case::test_case;
 
 #[test]

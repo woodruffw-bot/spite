@@ -1,6 +1,6 @@
 //! Literal flags and core Pattern validation with ordinary classes and names.
 
-use spite_core::{Diagnostic, DiagnosticKind, JsString, Span};
+use spite_source::{Diagnostic, DiagnosticKind, JsString, Span};
 use std::cmp::Ordering;
 use std::collections::HashSet;
 use std::mem;
@@ -452,9 +452,9 @@ impl Pattern {
             }
             let Some(character) = char::from_u32(point).filter(|character| {
                 if name.is_empty() {
-                    spite_core::is_identifier_start(*character)
+                    spite_unicode::is_identifier_start(*character)
                 } else {
-                    spite_core::is_identifier_part(*character)
+                    spite_unicode::is_identifier_part(*character)
                 }
             }) else {
                 return Err(syntax("invalid regular expression group name identifier"));
@@ -613,7 +613,7 @@ impl Pattern {
                     // IdentityEscape excludes Unicode ID_Continue, which differs
                     // from IdentifierPartChar exactly by the added '$'.
                     point == 0x24
-                        || !char::from_u32(point).is_some_and(spite_core::is_identifier_part)
+                        || !char::from_u32(point).is_some_and(spite_unicode::is_identifier_part)
                 };
                 if !valid {
                     return Err(syntax("invalid regular expression identity escape"));

@@ -6,7 +6,7 @@ use crate::ast::{
     UnaryOp,
 };
 use crate::{assignment_pattern, binding, class, function, private, using};
-use spite_core::{Diagnostic, DiagnosticKind, Span};
+use spite_source::{Diagnostic, DiagnosticKind, Span};
 use std::collections::BTreeSet;
 
 pub(crate) fn assignment_name(expr: &Expr) -> Option<&str> {

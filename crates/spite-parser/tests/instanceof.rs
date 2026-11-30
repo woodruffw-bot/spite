@@ -1,7 +1,7 @@
 //! Instanceof uses relational precedence and is permitted in NoIn contexts.
 
-use spite_core::DiagnosticKind;
 use spite_parser::parse_script;
+use spite_source::DiagnosticKind;
 
 #[test]
 fn instanceof_precedence_snapshot() {

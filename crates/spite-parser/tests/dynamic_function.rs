@@ -1,7 +1,7 @@
 //! Independent dynamic Function grammar goals and combined early errors.
 
-use spite_core::DiagnosticKind;
 use spite_parser::{MAX_DEPTH, parse_dynamic_function};
+use spite_source::DiagnosticKind;
 
 #[test]
 fn dynamic_function_retains_standard_source_and_combined_syntax() {

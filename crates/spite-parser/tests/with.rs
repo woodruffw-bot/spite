@@ -1,7 +1,7 @@
 //! With grammar, strict early errors, and declaration/control-flow scope (14.11).
 
-use spite_core::DiagnosticKind;
 use spite_parser::parse_script;
+use spite_source::DiagnosticKind;
 
 #[test]
 fn with_syntax_snapshot() {

@@ -1,7 +1,7 @@
 //! Var binding patterns, BoundNames, and header grammar (14.3.2, 14.7).
 
-use spite_core::DiagnosticKind;
 use spite_parser::{MAX_DEPTH, parse_script};
+use spite_source::DiagnosticKind;
 
 #[test]
 fn var_binding_pattern_syntax_snapshot() {

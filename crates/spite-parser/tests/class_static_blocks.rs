@@ -1,7 +1,7 @@
 //! Static block statement grammar, function boundaries, and early errors (15.7).
 
-use spite_core::DiagnosticKind;
 use spite_parser::parse_script;
+use spite_source::DiagnosticKind;
 
 #[test]
 fn static_block_syntax_and_function_boundaries_snapshot() {

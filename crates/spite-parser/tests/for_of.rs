@@ -1,7 +1,7 @@
 //! Synchronous for-of grammar and early errors (14.7.5).
 
-use spite_core::DiagnosticKind;
 use spite_parser::{MAX_DEPTH, parse_script};
+use spite_source::DiagnosticKind;
 
 #[test]
 fn syntax_and_diagnostics_snapshots() {

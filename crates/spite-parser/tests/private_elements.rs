@@ -1,7 +1,7 @@
 //! Private names, lexical class boundaries, and early errors (15.7/16.1).
 
-use spite_core::DiagnosticKind;
 use spite_parser::parse_script;
+use spite_source::DiagnosticKind;
 
 #[test]
 fn private_elements_and_brand_precedence_snapshot() {

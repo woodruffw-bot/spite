@@ -1,7 +1,7 @@
 //! ECMA-404 grammar and source fidelity for ParseJSON and raw JSON.
 
-use spite_core::JsString;
 use spite_parser::json::{JsonKind, parse_json, parse_json_with_work};
+use spite_source::JsString;
 
 #[test]
 fn nested_values_duplicate_names_and_utf16_source_ranges() {

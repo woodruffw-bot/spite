@@ -1,8 +1,8 @@
 //! Template components, restricted escapes, and substitution syntax.
 
-use spite_core::{DiagnosticKind, JsString};
 use spite_parser::ast::{Expr, ExprKind, StatementKind};
 use spite_parser::{MAX_DEPTH, parse_script};
+use spite_source::{DiagnosticKind, JsString};
 
 #[test]
 fn template_syntax_snapshot() {

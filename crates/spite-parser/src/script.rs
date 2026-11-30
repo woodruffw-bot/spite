@@ -5,7 +5,7 @@ use crate::lexer::Kind;
 use crate::{ControlContext, Parser, ScopeKind};
 use crate::{directive, validation};
 use crate::{source, using};
-use spite_core::{Diagnostic, DiagnosticKind, JsString, Span};
+use spite_source::{Diagnostic, DiagnosticKind, JsString, Span};
 use std::collections::BTreeSet;
 use std::rc::Rc;
 

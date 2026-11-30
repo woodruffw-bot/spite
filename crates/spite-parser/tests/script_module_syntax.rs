@@ -1,11 +1,11 @@
 //! Script goal restrictions for static module declarations and ImportMeta (16.1).
 
-use spite_core::{DiagnosticKind, JsString};
 use spite_parser::{
     EvalContext, parse_dynamic_async_function, parse_dynamic_async_generator_function,
     parse_dynamic_function, parse_dynamic_generator_function, parse_eval_utf16, parse_module,
     parse_module_utf16, parse_script, parse_script_utf16,
 };
+use spite_source::{DiagnosticKind, JsString};
 
 #[test]
 fn static_import_export_and_import_meta_are_syntax_errors_in_scripts() {

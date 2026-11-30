@@ -1,9 +1,9 @@
 //! Explicit RegExp goals preserve literal ASTs and precise early errors.
 
-use spite_core::{DiagnosticKind, JsString};
 use spite_parser::{
     EvalContext, parse_dynamic_function, parse_eval_utf16, parse_script, parse_script_utf16,
 };
+use spite_source::{DiagnosticKind, JsString};
 
 #[test]
 fn literal_contents_do_not_substitute_unrelated_javascript_diagnostics() {
@@ -307,7 +307,7 @@ fn required_numeric_digits_highlight_complete_characters_and_preserve_eof() {
     ] {
         let error = parse_script(source).unwrap_err();
         assert_eq!(error.kind, DiagnosticKind::Syntax, "{source}");
-        assert_eq!(error.span, spite_core::Span::new(start, end), "{source}");
+        assert_eq!(error.span, spite_source::Span::new(start, end), "{source}");
         assert_eq!(error.message, "expected a digit", "{source}");
     }
 }

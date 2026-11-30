@@ -1,6 +1,6 @@
 //! Strict ECMA-404 JSON grammar, with UTF-16 source ranges (25.5.1, ParseJSON).
 
-use spite_core::JsString;
+use spite_source::JsString;
 use std::fmt;
 use std::ops::Range;
 

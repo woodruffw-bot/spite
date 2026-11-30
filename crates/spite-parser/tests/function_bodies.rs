@@ -1,8 +1,8 @@
 //! Function-body grammar, strict directives, and control/declaration boundaries.
 
-use spite_core::DiagnosticKind;
 use spite_parser::ast::{ArrowBody, ExprKind, StatementKind};
 use spite_parser::{MAX_DEPTH, parse_script};
+use spite_source::DiagnosticKind;
 
 #[test]
 fn block_arrows_and_returns_snapshot() {

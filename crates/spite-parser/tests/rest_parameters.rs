@@ -1,7 +1,7 @@
 //! Identifier rest parameters, non-simple lists, and static semantics (15.2.3).
 
-use spite_core::DiagnosticKind;
 use spite_parser::{MAX_DEPTH, parse_script};
+use spite_source::DiagnosticKind;
 
 #[test]
 fn syntax_and_diagnostics_snapshots() {

@@ -3,7 +3,7 @@
 use crate::ast::{Expr, ExprKind, Literal, Statement, StatementKind};
 use crate::lexer::Token;
 use crate::validation;
-use spite_core::Diagnostic;
+use spite_source::Diagnostic;
 
 // ECMA-262 14.1: only unescaped, unparenthesized string directives count.
 pub(crate) fn has_use_strict(statements: &[Statement], source: &str) -> bool {

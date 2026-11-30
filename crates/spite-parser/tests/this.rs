@@ -1,7 +1,7 @@
 //! The this primary expression and reserved-token restrictions.
 
-use spite_core::DiagnosticKind;
 use spite_parser::parse_script;
+use spite_source::DiagnosticKind;
 
 #[test]
 fn this_is_a_primary_expression_but_not_an_assignment_or_binding_target() {

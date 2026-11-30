@@ -1,7 +1,7 @@
 //! Try-finally grammar and the early errors of its two block scopes.
 
-use spite_core::DiagnosticKind;
 use spite_parser::{MAX_DEPTH, parse_script};
+use spite_source::DiagnosticKind;
 
 #[test]
 fn try_finally_syntax_snapshot() {

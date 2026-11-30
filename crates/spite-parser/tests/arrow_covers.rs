@@ -1,10 +1,10 @@
 //! Arrow probes refine the parameter grammar with expression-selected goals.
 
-use spite_core::{DiagnosticKind, JsString};
 use spite_parser::{
     EvalContext, MAX_DEPTH, parse_dynamic_function, parse_eval_utf16, parse_script,
     parse_script_utf16,
 };
+use spite_source::{DiagnosticKind, JsString};
 
 #[test]
 fn grammar_selected_literal_boundaries_survive_nested_arrow_covers() {

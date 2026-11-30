@@ -1,6 +1,6 @@
 use crate::ast::{Literal, TemplateElement};
 use crate::source::SourceText;
-use spite_core::{Diagnostic, DiagnosticKind, JsString, Span};
+use spite_source::{Diagnostic, DiagnosticKind, JsString, Span};
 use std::rc::Rc;
 
 // ECMA-262 12: the caller, rather than the scanner, supplies the lexical goal.
@@ -62,7 +62,7 @@ pub(crate) struct Lexer {
 #[derive(Clone, Copy)]
 pub(super) struct Checkpoint(usize);
 
-use spite_core::{
+use spite_unicode::{
     is_identifier_part as id_continue, is_identifier_start as id_start,
     is_line_terminator as is_line, is_whitespace as is_space,
 };
@@ -548,7 +548,7 @@ impl Lexer {
                 .map(|value| (Literal::Number(value), leading_zero))
                 .map_err(|_| self.syntax(start, "invalid decimal literal"))
         } else {
-            spite_core::parse_radix_integer(&clean, radix)
+            spite_source::parse_radix_integer(&clean, radix)
                 .map(|value| (Literal::Number(value), leading_zero))
                 .ok_or_else(|| self.syntax(start, "invalid integer literal"))
         }

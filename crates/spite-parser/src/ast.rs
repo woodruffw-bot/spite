@@ -1,6 +1,6 @@
 //! The supported syntax tree.
 
-use spite_core::{JsString, Span};
+use spite_source::{JsString, Span};
 use std::fmt;
 use std::rc::Rc;
 

@@ -64,7 +64,7 @@ use ast::{
 };
 use lexer::{Kind, Lexer, Token};
 use parser::{AwaitContext, Parser, YieldContext};
-use spite_core::{Diagnostic, DiagnosticKind, JsString, Span};
+use spite_source::{Diagnostic, DiagnosticKind, JsString, Span};
 use std::collections::BTreeSet;
 use validation::{ControlContext, ScopeKind};
 

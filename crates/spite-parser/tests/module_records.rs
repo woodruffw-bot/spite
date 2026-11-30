@@ -1,8 +1,8 @@
 //! ModuleRequests equality/order and ParseModule export entry rewriting (16.2).
 
-use spite_core::JsString;
 use spite_parser::ast::ImportName;
 use spite_parser::parse_module;
+use spite_source::JsString;
 
 #[test]
 fn module_has_tla_finds_awaits_in_expressions_bindings_and_all_statement_positions() {

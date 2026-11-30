@@ -7,7 +7,7 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
-spite-core.workspace = true
+spite-source.workspace = true
 spite-regexp-syntax.workspace = true
 spite-unicode.workspace = true
 regress.workspace = true

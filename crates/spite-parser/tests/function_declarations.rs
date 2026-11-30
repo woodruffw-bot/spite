@@ -1,7 +1,7 @@
 //! Standard function declarations without Annex B block/statement extensions.
 
-use spite_core::DiagnosticKind;
 use spite_parser::{MAX_DEPTH, parse_script};
+use spite_source::DiagnosticKind;
 
 #[test]
 fn function_declaration_snapshot() {

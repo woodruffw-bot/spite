@@ -1,10 +1,10 @@
 //! Scanner diagnostics must survive every lazy parser entry point.
 
-use spite_core::{DiagnosticKind, JsString};
 use spite_parser::{
     EvalContext, parse_dynamic_function, parse_dynamic_function_utf16, parse_eval_utf16,
     parse_script, parse_script_utf16,
 };
+use spite_source::{DiagnosticKind, JsString};
 
 #[test]
 fn lexical_failure_cannot_be_accepted_as_end_of_input() {

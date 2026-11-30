@@ -1,7 +1,7 @@
 //! Catch binding identifiers and the non-browser early-error rules of 14.15.1.
 
-use spite_core::DiagnosticKind;
 use spite_parser::parse_script;
+use spite_source::DiagnosticKind;
 
 #[test]
 fn catch_parameter_syntax_snapshot() {

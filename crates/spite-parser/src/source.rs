@@ -1,6 +1,6 @@
 //! Lossless source code points (11.1), with byte offsets compatible with UTF-8.
 
-use spite_core::{Diagnostic, DiagnosticKind, JsString, Span};
+use spite_source::{Diagnostic, DiagnosticKind, JsString, Span};
 use std::ops::Range;
 
 #[derive(PartialEq)]

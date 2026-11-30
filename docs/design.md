@@ -9,7 +9,8 @@ and the [embedding guide](embedding.md) for the host API.
 | --- | --- |
 | `spite-bigint` | Arbitrary-precision integer arithmetic and conversion |
 | `spite-heap` | Generational handles, roots, and tracing |
-| `spite-core` | Source spans, diagnostics, UTF-16 strings, symbols, and shared language algorithms |
+| `spite-source` | UTF-16 strings, source spans, diagnostics, and digit parsing |
+| `spite-core` | Symbols, property keys, and Date arithmetic |
 | `spite-unicode` | Pinned Unicode properties, casing, and normalization |
 | `spite-regexp-syntax` | Pattern validation, capture metadata, and pattern serialization |
 | `spite-regexp` | UTF-16 matching, text escaping, and replacement syntax |
@@ -28,6 +29,7 @@ JavaScript strings are UTF-16 code-unit sequences and can contain lone
 surrogates. Source spans use UTF-8 byte offsets, with three bytes counted for
 each lone surrogate in dynamically compiled UTF-16 source.
 
+The parser and RegExp syntax share the source types and Unicode tables.
 The parser controls the lexer goals for division, RegExp, and template
 substitutions. Script and module parsing, strict mode, private names, and direct
 eval each carry the context needed to check early errors before evaluation.

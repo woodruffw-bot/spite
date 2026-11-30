@@ -1,7 +1,7 @@
 //! Debugger statements use ordinary statement positions and ASI.
 
-use spite_core::DiagnosticKind;
 use spite_parser::parse_script;
+use spite_source::DiagnosticKind;
 
 #[test]
 fn debugger_syntax_snapshot() {

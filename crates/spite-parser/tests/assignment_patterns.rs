@@ -1,7 +1,7 @@
 //! Assignment cover refinement, member/rest targets, and strict early errors (13.15.5).
 
-use spite_core::DiagnosticKind;
 use spite_parser::{MAX_DEPTH, parse_script};
+use spite_source::DiagnosticKind;
 
 #[test]
 fn assignment_pattern_syntax_snapshot() {

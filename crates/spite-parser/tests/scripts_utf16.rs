@@ -1,7 +1,7 @@
 //! Script grammar from lossless UTF-16 source (11.1, 16.1, 19.2.1.1).
 
-use spite_core::{DiagnosticKind, JsString};
 use spite_parser::{parse_script, parse_script_utf16};
+use spite_source::{DiagnosticKind, JsString};
 
 #[test]
 fn scalar_inputs_share_script_grammar_strictness_and_exact_source() {

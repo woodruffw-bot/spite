@@ -1,7 +1,7 @@
 //! Three-clause for-loop grammar and static semantics.
 
-use spite_core::DiagnosticKind;
 use spite_parser::{MAX_DEPTH, parse_script};
+use spite_source::DiagnosticKind;
 
 #[test]
 fn for_syntax_snapshot() {

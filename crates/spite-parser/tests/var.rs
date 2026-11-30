@@ -1,7 +1,7 @@
 //! Variable statements, declaration collection, and lexical conflicts.
 
-use spite_core::DiagnosticKind;
 use spite_parser::parse_script;
+use spite_source::DiagnosticKind;
 
 #[test]
 fn var_syntax_snapshot() {

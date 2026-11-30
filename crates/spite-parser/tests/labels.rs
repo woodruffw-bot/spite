@@ -1,7 +1,7 @@
 //! Label grammar and control-target early errors.
 
-use spite_core::DiagnosticKind;
 use spite_parser::{MAX_DEPTH, parse_script};
+use spite_source::DiagnosticKind;
 
 #[test]
 fn labelled_syntax_snapshot() {

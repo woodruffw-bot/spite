@@ -398,6 +398,7 @@ version = "0.1.0"
 dependencies = [
  "insta",
  "spite-bigint",
+ "spite-source",
  "spite-unicode",
  "test-case",
 ]
@@ -411,8 +412,9 @@ name = "spite-parser"
 version = "0.1.0"
 dependencies = [
  "insta",
- "spite-core",
  "spite-regexp-syntax",
+ "spite-source",
+ "spite-unicode",
  "test-case",
 ]
 
@@ -422,8 +424,8 @@ version = "0.1.0"
 dependencies = [
  "insta",
  "regress",
- "spite-core",
  "spite-regexp-syntax",
+ "spite-source",
  "spite-unicode",
 ]
 
@@ -432,7 +434,8 @@ name = "spite-regexp-syntax"
 version = "0.1.0"
 dependencies = [
  "insta",
- "spite-core",
+ "spite-source",
+ "spite-unicode",
 ]
 
 [[package]]
@@ -449,6 +452,10 @@ dependencies = [
  "spite-regexp",
  "test-case",
 ]
+
+[[package]]
+name = "spite-source"
+version = "0.1.0"
 
 [[package]]
 name = "spite-test262"

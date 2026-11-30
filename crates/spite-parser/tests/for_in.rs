@@ -1,7 +1,7 @@
 //! For-in headers, declaration inventories, and static semantics (14.7.5).
 
-use spite_core::{DiagnosticKind, JsString};
 use spite_parser::{MAX_DEPTH, parse_script, parse_script_utf16};
+use spite_source::{DiagnosticKind, JsString};
 
 #[test]
 fn syntax_and_diagnostics_snapshots() {

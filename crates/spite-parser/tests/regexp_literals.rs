@@ -1,8 +1,8 @@
 //! Validated RegExp literal ASTs retain original UTF-16 text and source ranges.
 
-use spite_core::{DiagnosticKind, JsString, Span};
 use spite_parser::ast::{ExprKind, Literal, StatementKind};
 use spite_parser::{EvalContext, parse_eval_utf16, parse_script, parse_script_utf16};
+use spite_source::{DiagnosticKind, JsString, Span};
 use std::fmt::Write;
 
 fn literal(source: &JsString) -> (JsString, JsString, Span) {

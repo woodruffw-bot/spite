@@ -1,7 +1,7 @@
 //! Base classes and strict ClassDefinition early errors (15.7).
 
-use spite_core::DiagnosticKind;
 use spite_parser::{MAX_DEPTH, parse_script};
+use spite_source::DiagnosticKind;
 
 #[test]
 fn base_class_syntax_snapshot() {

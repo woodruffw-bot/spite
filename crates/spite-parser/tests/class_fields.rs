@@ -1,10 +1,10 @@
 //! Public field grammar, initializer boundaries, and early errors (15.7).
 
-use spite_core::{DiagnosticKind, JsString};
 use spite_parser::{
     EvalContext, parse_eval_utf16, parse_module, parse_module_utf16, parse_script,
     parse_script_utf16,
 };
+use spite_source::{DiagnosticKind, JsString};
 
 #[test]
 fn field_initializers_reset_suspension_context_but_computed_names_keep_it() {

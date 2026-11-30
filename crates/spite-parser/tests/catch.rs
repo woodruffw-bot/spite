@@ -1,7 +1,7 @@
 //! Catch clauses without a binding parameter, including catch-finally.
 
-use spite_core::DiagnosticKind;
 use spite_parser::{MAX_DEPTH, parse_script};
+use spite_source::DiagnosticKind;
 
 #[test]
 fn catch_syntax_snapshot() {

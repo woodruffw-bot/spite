@@ -1,7 +1,7 @@
 //! Async method grammar, names, boundaries and class/private forms.
 
-use spite_core::DiagnosticKind;
 use spite_parser::parse_script;
+use spite_source::DiagnosticKind;
 
 #[test]
 fn async_object_class_and_private_method_syntax_snapshot() {

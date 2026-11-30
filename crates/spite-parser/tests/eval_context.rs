@@ -1,6 +1,6 @@
 //! Direct eval's inherited Script early errors (19.2.1.1).
-use spite_core::{DiagnosticKind, JsString};
 use spite_parser::{EvalContext, parse_eval_utf16, parse_eval_utf16_with_private_names};
+use spite_source::{DiagnosticKind, JsString};
 use std::collections::BTreeSet;
 
 #[test]

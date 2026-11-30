@@ -1,16 +1,16 @@
 //! Ordinary function expression grammar, source retention, and early errors.
 
-use spite_core::DiagnosticKind;
 use spite_parser::ast::{ExprKind, StatementKind};
 use spite_parser::{MAX_DEPTH, parse_script};
+use spite_source::DiagnosticKind;
 
 #[test]
 fn thirty_two_nested_function_calls_parse_across_goals_on_two_mib() {
-    use spite_core::JsString;
     use spite_parser::{
         EvalContext, parse_dynamic_async_function, parse_dynamic_async_generator_function,
         parse_dynamic_function, parse_dynamic_generator_function, parse_eval_utf16, parse_module,
     };
+    use spite_source::JsString;
 
     std::thread::Builder::new()
         .stack_size(2 * 1024 * 1024)
