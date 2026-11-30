@@ -502,6 +502,7 @@ mod tests {
                 }
             }",
             "for (let i = 2; 0 <= i; i--) box[(i)] = (i);",
+            "for (let i = 0; i < 2; i++) visit(i);",
         ] {
             assert!(eligible(&mut realm, source, Value::Number(0.0)), "{source}");
         }
@@ -520,6 +521,7 @@ mod tests {
             "for (let i = 0; i < 2; i++) (i) = next;",
             "for (let i = 0; i < 2; i++) (i)++;",
             "for (let i = 0; i < 2; i++) box[i = next] = 0;",
+            "for (let i = 0; i < 2; i++) visit(() => i);",
             "for (let i = 0; i < 2; i++) if (false) box.run(() => i);",
             "for (let i = box.run(() => i); i < 2; i++) ;",
             "for (let i = 0; eval('i < 2'); i++) ;",
@@ -582,6 +584,13 @@ mod tests {
         assert_eq!(
             Realm::default().eval("for (let i = 0; i < 2; i++) i;"),
             Ok(Value::Number(1.0))
+        );
+        assert_eq!(
+            Realm::default().eval(
+                "var indirect = eval, seen;
+                 for (let i = 0; i < 2; i++) seen = indirect('typeof i'); seen;"
+            ),
+            Ok(Value::String(JsString::from("undefined")))
         );
         // Intentional failures under explicit caller-selected quotas.
         let mut limited = Realm::new(Limits {

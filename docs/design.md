@@ -99,6 +99,10 @@ A block or switch without direct lexical declarations can use the surrounding
 environment because its own declarative environment would contain no bindings.
 Suspended blocks and switches retain their statement cursors and completions
 even when they can reuse the surrounding environment.
+Numeric `for` loops can reuse their iteration environment when the syntax keeps
+its bindings numeric and prevents captures. The check includes calls through
+identifiers and inspects their arguments. Explicit work and heap-entry limits
+retain per-iteration allocation.
 
 ## Memory and resource accounting
 

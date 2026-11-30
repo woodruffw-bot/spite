@@ -548,7 +548,13 @@ impl Realm {
                         push!(Node::Expression(argument));
                     }
                     ExprKind::Call { callee, arguments } => {
-                        if !matches!(&callee.kind, ExprKind::Member(_, _)) {
+                        // The identifier check above rejects direct eval. A
+                        // named call can pass values without capturing this
+                        // environment, provided its arguments also qualify.
+                        if !matches!(
+                            &callee.kind,
+                            ExprKind::Member(_, _) | ExprKind::Identifier(_)
+                        ) {
                             return false;
                         }
                         push!(Node::Expression(callee));
