@@ -16,6 +16,13 @@ pub(super) enum Hint {
     String,
 }
 
+enum OwnPropertyLookup<T> {
+    Present(T),
+    Proxy,
+    TypedArrayMiss,
+    Absent,
+}
+
 /// An embedding value whose object, if any, remains rooted while this token lives.
 #[must_use = "keep the token across garbage collection to retain the rooted value"]
 #[derive(Clone, Debug)]
@@ -167,26 +174,26 @@ impl Realm {
         let key = key.into();
         let mut next = Some(object.clone());
         while let Some(handle) = next {
-            let (own, numeric_absence, proxy) = self.object_work(span, |objects, budget| {
-                if objects.proxy_state(&handle, budget)?.is_some() {
-                    return Ok((false, false, true));
-                }
-                let own = objects.has_own(&handle, key, budget)?;
-                let numeric_absence = !own
-                    && objects
-                        .typed_array_numeric_index(&handle, key, budget)?
-                        .is_some();
-                Ok((own, numeric_absence, false))
+            let lookup = self.lookup_own_property(&handle, key, span, |objects, budget| {
+                objects
+                    .has_own(&handle, key, budget)
+                    .map(|own| own.then_some(()))
             })?;
-            if proxy {
-                return self.proxy_has_property(&handle, crate::realm_proxy::owned_key(key), span);
+            match lookup {
+                OwnPropertyLookup::Present(()) => return Ok(true),
+                OwnPropertyLookup::Proxy => {
+                    return self.proxy_has_property(
+                        &handle,
+                        crate::realm_proxy::owned_key(key),
+                        span,
+                    );
+                }
+                OwnPropertyLookup::TypedArrayMiss | OwnPropertyLookup::Absent => {}
             }
-            if own || self.missing_intrinsic_property(&handle, key, span)? {
+            if self.missing_intrinsic_property(&handle, key, span)? {
                 return Ok(true);
             }
-            if numeric_absence {
-                // Canonical numeric names are terminal at a TypedArray even
-                // when invalid, detached, or outside its current view bounds.
+            if matches!(lookup, OwnPropertyLookup::TypedArrayMiss) {
                 return Ok(false);
             }
             next = self.object_work(span, |objects, _| {
@@ -194,6 +201,32 @@ impl Realm {
             })?;
         }
         Ok(false)
+    }
+
+    fn lookup_own_property<T>(
+        &mut self,
+        object: &ObjectHandle,
+        key: PropertyKeyRef<'_>,
+        span: Span,
+        read: impl FnOnce(&object::Objects, &mut object::Budget) -> Result<Option<T>, object::Error>,
+    ) -> Result<OwnPropertyLookup<T>, Error> {
+        self.object_work(span, |objects, budget| {
+            if objects.proxy_state(object, budget)?.is_some() {
+                return Ok(OwnPropertyLookup::Proxy);
+            }
+            if let Some(property) = read(objects, budget)? {
+                return Ok(OwnPropertyLookup::Present(property));
+            }
+            // A canonical numeric name is terminal at a TypedArray even when
+            // invalid, detached, or outside the current view bounds (10.4.5).
+            if objects
+                .typed_array_numeric_index(object, key, budget)?
+                .is_some()
+            {
+                return Ok(OwnPropertyLookup::TypedArrayMiss);
+            }
+            Ok(OwnPropertyLookup::Absent)
+        })
     }
 
     pub(super) fn require_object_coercible(base: &Value, span: Span) -> Result<(), Error> {
@@ -412,38 +445,28 @@ impl Realm {
             {
                 return Ok(property.value);
             };
-            let (own, numeric_absence, proxy) = self.object_work(span, |objects, budget| {
-                if objects.proxy_state(&handle, budget)?.is_some() {
-                    return Ok((None, false, true));
+            match self.lookup_own_property(&handle, key, span, |objects, budget| {
+                objects.get_own(&handle, key, budget)
+            })? {
+                OwnPropertyLookup::Proxy => {
+                    return self.proxy_get_property(
+                        &handle,
+                        crate::realm_proxy::owned_key(key),
+                        receiver,
+                        span,
+                    );
                 }
-                let own = objects.get_own(&handle, key, budget)?;
-                let numeric_absence = own.is_none()
-                    && objects
-                        .typed_array_numeric_index(&handle, key, budget)?
-                        .is_some();
-                Ok((own, numeric_absence, false))
-            })?;
-            if proxy {
-                return self.proxy_get_property(
-                    &handle,
-                    crate::realm_proxy::owned_key(key),
-                    receiver,
-                    span,
-                );
-            }
-            if let Some(property) = own {
-                return match property {
-                    Property::Data(data) => Ok(data.value),
-                    Property::Accessor(accessor) => match accessor.get {
+                OwnPropertyLookup::Present(Property::Data(data)) => return Ok(data.value),
+                OwnPropertyLookup::Present(Property::Accessor(accessor)) => {
+                    return match accessor.get {
                         Some(getter) => {
                             self.call(Value::Object(getter), receiver, Vec::new(), span)
                         }
                         None => Ok(Value::Undefined),
-                    },
-                };
-            }
-            if numeric_absence {
-                return Ok(Value::Undefined);
+                    };
+                }
+                OwnPropertyLookup::TypedArrayMiss => return Ok(Value::Undefined),
+                OwnPropertyLookup::Absent => {}
             }
             // Missing standard methods must not appear to be absent. Until
             // callable intrinsics are implemented, accessing one is a host gap.
