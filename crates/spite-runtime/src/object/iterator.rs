@@ -1,7 +1,7 @@
 //! Built-in iterator state and source retention (22.1.3.36, 23.1.5, 27.1.3.2.2).
 
 use super::{Budget, Error, Objects, Value};
-use crate::environment::EnvironmentHandle;
+use crate::realm_record::RealmHandle;
 use spite_core::JsString;
 use spite_heap::{Handle, Trace};
 
@@ -77,7 +77,7 @@ pub(crate) struct ArrayIterator {
 
 #[derive(Clone, Debug)]
 pub(crate) struct MapIterator {
-    pub realm: Option<EnvironmentHandle>,
+    pub realm: Option<RealmHandle>,
     pub map: Option<Handle>,
     pub next_index: usize,
     pub kind: ArrayIterationKind,
@@ -85,7 +85,7 @@ pub(crate) struct MapIterator {
 
 #[derive(Clone, Debug)]
 pub(crate) struct SetIterator {
-    pub realm: Option<EnvironmentHandle>,
+    pub realm: Option<RealmHandle>,
     pub set: Option<Handle>,
     pub next_index: usize,
     pub kind: ArrayIterationKind,
@@ -93,7 +93,7 @@ pub(crate) struct SetIterator {
 
 #[derive(Debug)]
 pub(crate) struct StringIterator {
-    pub realm: Option<EnvironmentHandle>,
+    pub realm: Option<RealmHandle>,
     string: Option<JsString>,
     next_index: usize,
 }

@@ -3,6 +3,7 @@
 use super::{Budget, Error, Objects};
 use crate::Value;
 use crate::environment::EnvironmentHandle;
+use crate::realm_record::RealmHandle;
 use spite_core::JsString;
 use spite_heap::{Handle, Trace};
 use spite_parser::ast::{LocalExportEntry, Module, ModuleEntries, ModuleRequest};
@@ -35,7 +36,7 @@ impl ModuleSource {
 #[derive(Debug)]
 pub(super) struct ModuleData {
     source: ModuleSource,
-    realm: EnvironmentHandle,
+    realm: RealmHandle,
     environment: Option<EnvironmentHandle>,
     evaluation: Option<Value>,
     namespace: Option<Value>,
@@ -294,7 +295,7 @@ impl Objects {
         Ok(record)
     }
 
-    pub(crate) fn module_realm(&self, record: &Handle) -> Result<&EnvironmentHandle, Error> {
+    pub(crate) fn module_realm(&self, record: &Handle) -> Result<&RealmHandle, Error> {
         Ok(&self
             .inspect(record)?
             .module_record

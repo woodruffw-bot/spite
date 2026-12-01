@@ -140,7 +140,7 @@ impl Realm {
             .objects
             .module_realm(record)
             .map_err(Error::InvalidObject)?
-            .clone();
+            .environment();
         let mut bindings = BTreeMap::new();
         for name in body.var_declarations() {
             self.tick(name.span)?;

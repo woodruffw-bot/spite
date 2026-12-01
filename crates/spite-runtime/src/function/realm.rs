@@ -1,17 +1,17 @@
 //! Restore a function's Realm before forwarding to its next target (9.3, 10.3).
 
 use super::Intrinsics;
-use crate::environment::EnvironmentHandle;
 use crate::execution_context::ExecutionContext;
 use crate::object::Error as ObjectError;
+use crate::realm_record::RealmHandle;
 use crate::{Error, ObjectHandle, Realm};
 use spite_core::Span;
 
 #[derive(Debug)]
 #[must_use = "restore this transition with leave_function_realm"]
 pub(crate) struct RealmTransition {
-    previous: EnvironmentHandle,
-    target: EnvironmentHandle,
+    previous: RealmHandle,
+    target: RealmHandle,
     context: ExecutionContext,
     tail_scope: Option<usize>,
 }
@@ -25,31 +25,24 @@ impl Realm {
         span: Span,
         select: impl FnOnce(&Intrinsics) -> ObjectHandle,
     ) -> Result<ObjectHandle, Error> {
-        let realm = self.function_realm_environment(function, span)?;
+        let realm = self.function_realm(function, span)?;
         self.realm_intrinsic(realm.as_ref(), span, select)
     }
 
     pub(super) fn realm_intrinsic(
         &mut self,
-        realm: Option<&EnvironmentHandle>,
+        realm: Option<&RealmHandle>,
         span: Span,
         select: impl FnOnce(&Intrinsics) -> ObjectHandle,
     ) -> Result<ObjectHandle, Error> {
-        if realm.is_none() || realm == self.record.global_environment.as_ref() {
+        if realm.is_none() || realm == self.record.identity.as_ref() {
             return Ok(select(
                 self.record.intrinsics.as_ref().expect("initialized"),
             ));
         }
         let realm = realm.expect("foreign Realm");
         self.object_work(span, |objects, _| {
-            let record = objects
-                .environment(realm)?
-                .inactive_realm
-                .as_ref()
-                .ok_or(ObjectError::WrongKind)?;
-            if record.global_environment.as_ref() != Some(realm) {
-                return Err(ObjectError::WrongKind);
-            }
+            let record = objects.inactive_realm(realm)?;
             let intrinsics = record.intrinsics.as_ref().ok_or(ObjectError::WrongKind)?;
             Ok(select(intrinsics))
         })
@@ -57,11 +50,11 @@ impl Realm {
 
     pub(super) fn with_function_realm<T>(
         &mut self,
-        target: &EnvironmentHandle,
+        target: &RealmHandle,
         span: Span,
         execute: impl FnOnce(&mut Self) -> Result<T, Error>,
     ) -> Result<T, Error> {
-        if self.record.global_environment.as_ref() == Some(target) {
+        if self.record.identity.as_ref() == Some(target) {
             return execute(self);
         }
         let transition = self.enter_function_realm(target, span)?;
@@ -71,15 +64,15 @@ impl Realm {
 
     pub(crate) fn enter_function_realm(
         &mut self,
-        target: &EnvironmentHandle,
+        target: &RealmHandle,
         span: Span,
     ) -> Result<Option<RealmTransition>, Error> {
-        if self.record.global_environment.as_ref() == Some(target) {
+        if self.record.identity.as_ref() == Some(target) {
             return Ok(None);
         }
         let current = self
             .record
-            .global_environment
+            .identity
             .as_ref()
             .ok_or_else(|| Error::Host {
                 span,
@@ -91,47 +84,35 @@ impl Realm {
             span,
             message: "function Realm scope allocation failed".into(),
         })?;
-        scopes.push(target.clone());
+        scopes.push(target.environment());
         // Pay and validate before moving any state. Evaluation and allocation
         // never collect, so these checked environments stay live until restore.
         let mut inactive = self.object_work(span, |objects, budget| {
             budget.charge(1)?;
-            if objects.environment(&current)?.inactive_realm.is_some() {
+            if !objects.is_active_realm(&current)? {
                 return Err(ObjectError::WrongKind);
             }
-            let record = objects
-                .environment(target)?
-                .inactive_realm
-                .as_ref()
-                .ok_or(ObjectError::WrongKind)?;
-            if record.global_environment.as_ref() != Some(target)
-                || record.global_object.is_none()
-                || record.intrinsics.is_none()
-            {
+            let record = objects.inactive_realm(target)?;
+            if record.global_object.is_none() || record.intrinsics.is_none() {
                 return Err(ObjectError::WrongKind);
             }
-            Ok(objects
-                .environment_mut(target)?
-                .inactive_realm
-                .take()
-                .expect("validated inactive Realm"))
+            objects.take_inactive_realm(target)
         })?;
         std::mem::swap(&mut self.record, inactive.as_mut());
         self.agent
             .objects
-            .environment_mut(&current)
-            .expect("validated active global environment")
-            .inactive_realm = Some(inactive);
+            .store_inactive_realm(&current, inactive)
+            .expect("validated active caller Realm");
         self.agent
             .objects
             .set_active_function_realm(target)
-            .expect("validated target global environment");
+            .expect("validated target Realm");
         let tail_scope = self.agent.tail_scope.take();
         // Builtin contexts have null ScriptOrModule; GetActiveScriptOrModule
         // still sees the suspended caller. Source drivers install their own.
         let execution = ExecutionContext::new(
             scopes,
-            Some(target.clone()),
+            Some(target.environment()),
             false,
             self.execution.code.module.clone(),
         );
@@ -152,10 +133,7 @@ impl Realm {
         let Some(transition) = transition else {
             return result;
         };
-        debug_assert_eq!(
-            self.record.global_environment.as_ref(),
-            Some(&transition.target)
-        );
+        debug_assert_eq!(self.record.identity.as_ref(), Some(&transition.target));
         let result = match result {
             Err(error @ Error::Exception { .. }) => {
                 // Create the language Error object before leaving its Realm.
@@ -169,17 +147,13 @@ impl Realm {
         let mut inactive = self
             .agent
             .objects
-            .environment_mut(&transition.previous)
-            .expect("active caller environment remains live")
-            .inactive_realm
-            .take()
+            .take_inactive_realm(&transition.previous)
             .expect("caller Realm was saved");
         std::mem::swap(&mut self.record, inactive.as_mut());
         self.agent
             .objects
-            .environment_mut(&transition.target)
-            .expect("target environment remains live")
-            .inactive_realm = Some(inactive);
+            .store_inactive_realm(&transition.target, inactive)
+            .expect("target Realm remains live");
         self.agent
             .objects
             .set_active_function_realm(&transition.previous)

@@ -2,6 +2,7 @@
 
 use super::OrdinaryObject;
 use crate::environment::Environment;
+use crate::realm_record::RealmRecord;
 use spite_heap::{Handle, Trace};
 
 #[derive(Debug)]
@@ -11,8 +12,30 @@ use spite_heap::{Handle, Trace};
 )]
 pub(super) enum Entry {
     Object(OrdinaryObject),
-    Environment(Environment),
+    Environment(EnvironmentEntry),
     PromiseResolvingCell(Option<Handle>),
+}
+
+/// The global environment and its Realm share one heap slot.
+#[derive(Debug)]
+pub(super) struct EnvironmentEntry {
+    pub environment: Environment,
+    pub realm: Option<RealmStorage>,
+}
+
+#[derive(Debug)]
+pub(super) enum RealmStorage {
+    Active,
+    Inactive(Box<RealmRecord>),
+}
+
+impl EnvironmentEntry {
+    pub(super) fn inactive_realm(&self) -> Option<&RealmRecord> {
+        match &self.realm {
+            Some(RealmStorage::Inactive(record)) => Some(record),
+            Some(RealmStorage::Active) | None => None,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -46,7 +69,14 @@ impl Trace for Entry {
     fn trace(&self) -> impl Iterator<Item = Option<&Handle>> {
         match self {
             Self::Object(object) => EntryTrace::Object(object.trace()),
-            Self::Environment(environment) => EntryTrace::Environment(environment.trace()),
+            Self::Environment(environment) => EntryTrace::Environment(
+                environment.environment.trace().chain(
+                    environment
+                        .inactive_realm()
+                        .into_iter()
+                        .flat_map(Trace::trace),
+                ),
+            ),
             Self::PromiseResolvingCell(promise) => {
                 EntryTrace::PromiseResolvingCell(promise.as_ref())
             }

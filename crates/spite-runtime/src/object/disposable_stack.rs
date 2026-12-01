@@ -2,7 +2,7 @@
 
 use super::{Budget, Error, Objects};
 use crate::Value;
-use crate::environment::EnvironmentHandle;
+use crate::realm_record::RealmHandle;
 use spite_heap::{Handle, Trace};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -36,7 +36,7 @@ pub(crate) struct DisposableResource {
     pub argument: Option<Value>,
     // CreateBuiltinFunction captures the registration Realm for adopt and the
     // async-from-sync wrapper, independently of the eventual disposal method.
-    pub wrapper_realm: Option<EnvironmentHandle>,
+    pub wrapper_realm: Option<RealmHandle>,
 }
 
 impl DisposableResource {
@@ -167,7 +167,7 @@ impl Objects {
         budget.charge(4)?;
         if let Some(realm) = &resource.wrapper_realm {
             budget.charge(1)?;
-            self.environment(realm)?;
+            self.realm_for_environment(&realm.environment())?;
         }
         for value in resource.values() {
             if let Value::Object(object) = value {

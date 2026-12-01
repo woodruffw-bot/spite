@@ -66,11 +66,12 @@ impl Realm {
     ) -> Result<T, Error> {
         // Generator methods may be borrowed across Realms. The saved global
         // environment identifies the source execution's Realm (9.3, 27.5–6).
-        let target = context
-            .scopes
-            .first()
-            .expect("saved global environment")
-            .clone();
+        let environment = context.scopes.first().expect("saved global environment");
+        let target = self
+            .agent
+            .objects
+            .realm_for_environment(environment)
+            .map_err(Error::InvalidObject)?;
         let transition = self.enter_function_realm(&target, span)?;
         let result = self.with_execution_context(context, execute);
         self.leave_function_realm(transition, result)

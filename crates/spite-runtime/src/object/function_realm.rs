@@ -1,16 +1,13 @@
-//! Function creation Realms use traced, checked environment handles (9.3, 7.3.24).
+//! Checked Realm storage and function creation Realms (9.3, 7.3.24).
 
 use super::{Error, Objects};
-use crate::environment::EnvironmentHandle;
 use crate::function::Callable;
+use crate::realm_record::RealmHandle;
 use spite_heap::Handle;
 
 impl Objects {
-    pub(crate) fn set_active_function_realm(
-        &mut self,
-        realm: &EnvironmentHandle,
-    ) -> Result<(), Error> {
-        self.environment(realm)?;
+    pub(crate) fn set_active_function_realm(&mut self, realm: &RealmHandle) -> Result<(), Error> {
+        self.validate_realm(realm)?;
         self.active_realm = Some(realm.clone());
         Ok(())
     }
@@ -19,9 +16,9 @@ impl Objects {
         self.active_realm = None;
     }
 
-    pub(super) fn active_function_realm(&self) -> Result<Option<EnvironmentHandle>, Error> {
+    pub(super) fn active_function_realm(&self) -> Result<Option<RealmHandle>, Error> {
         if let Some(realm) = &self.active_realm {
-            self.environment(realm)?;
+            self.validate_realm(realm)?;
         }
         Ok(self.active_realm.clone())
     }
@@ -44,9 +41,9 @@ impl Objects {
     pub(crate) fn initialize_global_realm(
         &mut self,
         global: &Handle,
-        realm: &EnvironmentHandle,
+        realm: &RealmHandle,
     ) -> Result<(), Error> {
-        self.environment(realm)?;
+        self.validate_realm(realm)?;
         let record = self.object_mut(global)?;
         if record.realm.is_some() || record.global || record.callable.is_some() {
             return Err(Error::WrongKind);
@@ -71,6 +68,8 @@ mod tests {
         let realm = objects
             .create_environment(None, BTreeMap::new(), &mut budget)
             .unwrap();
+        assert_eq!(objects.realm_for_environment(&realm), Err(Error::WrongKind));
+        let realm = objects.register_realm(&realm).unwrap();
         let global = objects.create(None).unwrap();
         objects.initialize_global_realm(&global, &realm).unwrap();
         let object = objects.inspect(&global).unwrap();
@@ -87,9 +86,9 @@ mod tests {
             Err(Error::WrongKind)
         );
         objects.collect([&global], usize::MAX).unwrap();
-        assert!(objects.environment(&realm).is_ok());
+        assert!(objects.environment(&realm.environment()).is_ok());
         objects.collect([], usize::MAX).unwrap();
-        assert!(objects.environment(&realm).is_err());
+        assert!(objects.environment(&realm.environment()).is_err());
     }
 
     #[test]
@@ -116,6 +115,8 @@ mod tests {
         let second = objects
             .create_environment(None, BTreeMap::new(), &mut budget)
             .unwrap();
+        let first = objects.register_realm(&first).unwrap();
+        let second = objects.register_realm(&second).unwrap();
         objects.set_active_function_realm(&first).unwrap();
         let one = objects
             .create_builtin(&prototype, crate::function::Builtin::Number)
@@ -134,9 +135,9 @@ mod tests {
         );
         objects.set_active_function_realm(&first).unwrap();
         objects.collect([&one], usize::MAX).unwrap();
-        assert!(objects.environment(&first).is_ok());
+        assert!(objects.environment(&first.environment()).is_ok());
         assert!(objects.inspect(&held).is_ok());
-        assert!(objects.environment(&second).is_err());
+        assert!(objects.environment(&second.environment()).is_err());
         assert!(objects.inspect(&two).is_err());
     }
 }

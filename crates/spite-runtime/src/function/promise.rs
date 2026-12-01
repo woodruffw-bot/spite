@@ -1,7 +1,7 @@
 //! Promise construction, resolution, capabilities and protocol dispatch (27.2).
 
-use crate::environment::EnvironmentHandle;
 use crate::object::PromiseReaction;
+use crate::realm_record::RealmHandle;
 use crate::{Error, ExceptionKind, ObjectHandle, Realm, Value};
 use spite_core::{JsString, Span, WellKnownSymbol};
 
@@ -26,7 +26,7 @@ pub enum PromiseJobOutcome {
 #[derive(Clone, Debug)]
 pub(crate) struct PromiseJob {
     kind: PromiseJobKind,
-    realm: Option<EnvironmentHandle>,
+    realm: Option<RealmHandle>,
     module: Option<ObjectHandle>,
 }
 
@@ -356,11 +356,9 @@ impl Realm {
         // An already revoked callback uses the enqueueing context's Realm.
         let realm = match callback {
             None => None,
-            Some(callback) => match self.function_realm_environment(callback, span) {
-                Ok(realm) => realm.or_else(|| self.record.global_environment.clone()),
-                Err(error) if error.is_language_exception() => {
-                    self.record.global_environment.clone()
-                }
+            Some(callback) => match self.function_realm(callback, span) {
+                Ok(realm) => realm.or_else(|| self.record.identity.clone()),
+                Err(error) if error.is_language_exception() => self.record.identity.clone(),
                 Err(error) => return Err(error),
             },
         };

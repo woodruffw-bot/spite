@@ -1,8 +1,8 @@
 //! Native iterator-helper suspension state and traced captures (27.1.2).
 
 use super::{Budget, Error, IteratorState, IteratorWrapper, Objects};
-use crate::environment::EnvironmentHandle;
 use crate::iterator_count::Counter;
+use crate::realm_record::RealmHandle;
 use spite_heap::{Handle, Trace};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -66,7 +66,7 @@ pub(crate) enum HelperClosure {
 
 #[derive(Debug)]
 pub(crate) struct IteratorHelper {
-    pub realm: Option<EnvironmentHandle>,
+    pub realm: Option<RealmHandle>,
     pub status: HelperStatus,
     pub(in crate::object) closure: Option<HelperClosure>,
 }

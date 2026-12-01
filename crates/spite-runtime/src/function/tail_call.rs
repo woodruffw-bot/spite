@@ -1,7 +1,7 @@
 //! Owned strict tail transfers (15.10), dispatched after caller restoration.
 
 use super::CallTarget;
-use crate::environment::EnvironmentHandle;
+use crate::realm_record::RealmHandle;
 use crate::{Completion, Error, ExceptionKind, Realm, Value};
 use spite_core::Span;
 use spite_parser::ast::{BinaryOp, ChainStepKind, Expr, ExprKind};
@@ -11,7 +11,7 @@ pub(crate) struct TailCall {
     // Retain only the caller's Realm identity after restoring its local scopes.
     // Proxy [[Call]] errors use this Realm (10.5.12), while ordinary and builtin
     // callees enter their own Realms (10.2.1, 10.3.1).
-    pub realm: Option<EnvironmentHandle>,
+    pub realm: Option<RealmHandle>,
     pub function: Value,
     pub this: Value,
     pub arguments: Vec<Value>,
@@ -197,7 +197,7 @@ impl Realm {
         }
         let CallTarget { function, this, .. } = target;
         Ok(CallOutcome::Tail(Box::new(TailCall {
-            realm: self.record.global_environment.clone(),
+            realm: self.record.identity.clone(),
             function,
             this,
             arguments,

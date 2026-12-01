@@ -278,7 +278,7 @@ impl Realm {
                         method,
                         argument,
                         wrapper_realm: (member == Member::Adopt)
-                            .then(|| self.record.global_environment.clone().expect("initialized")),
+                            .then(|| self.record.identity.clone().expect("initialized")),
                     },
                 )
             }
@@ -381,7 +381,7 @@ impl Realm {
             method,
             argument: None,
             wrapper_realm: (hint == DisposalHint::AsyncFromSync)
-                .then(|| self.record.global_environment.clone().expect("initialized")),
+                .then(|| self.record.identity.clone().expect("initialized")),
         }))
     }
 

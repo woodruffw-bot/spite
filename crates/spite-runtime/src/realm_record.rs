@@ -9,9 +9,19 @@ use spite_parser::ast::TemplateElement;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
+/// The checked heap identity associated with a global environment.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct RealmHandle(pub(crate) ObjectHandle);
+
+impl RealmHandle {
+    pub(crate) fn environment(&self) -> EnvironmentHandle {
+        EnvironmentHandle(self.0.clone())
+    }
+}
+
 #[derive(Debug, Default)]
 pub(crate) struct RealmRecord {
-    pub global_environment: Option<EnvironmentHandle>,
+    pub identity: Option<RealmHandle>,
     pub global_object: Option<ObjectHandle>,
     pub intrinsics: Option<Intrinsics>,
     pub template_map: Vec<(Rc<[TemplateElement]>, ObjectHandle)>,
@@ -23,9 +33,9 @@ pub(crate) struct RealmRecord {
 
 impl Trace for RealmRecord {
     fn trace(&self) -> impl Iterator<Item = Option<&ObjectHandle>> {
-        self.global_environment
+        self.identity
             .iter()
-            .map(|environment| Some(&environment.0))
+            .map(|realm| Some(&realm.0))
             .chain(self.global_object.iter().map(Some))
             .chain(
                 self.intrinsics
@@ -46,15 +56,11 @@ impl Realm {
         &mut self,
         span: Span,
         initialize: impl FnOnce(&mut Self) -> Result<T, Error>,
-    ) -> Result<(EnvironmentHandle, T), Error> {
-        let parent_environment =
-            self.record
-                .global_environment
-                .clone()
-                .ok_or_else(|| Error::Host {
-                    span,
-                    message: "caller Realm is not initialized".into(),
-                })?;
+    ) -> Result<(RealmHandle, T), Error> {
+        let parent_identity = self.record.identity.clone().ok_or_else(|| Error::Host {
+            span,
+            message: "caller Realm is not initialized".into(),
+        })?;
         let child = RealmRecord {
             unsupported_host_globals: self.record.unsupported_host_globals.clone(),
             inspectable_host_absences: self.record.inspectable_host_absences.clone(),
@@ -79,17 +85,13 @@ impl Realm {
             result => result,
         };
         let child = std::mem::replace(&mut self.record, parent);
-        let environment = child.global_environment.clone();
-        if let Some(environment) = &environment {
-            // Keep even a partially initialized record coherent until idle GC.
-            // A thrown language value may also retain this Realm on failure.
-            let target = self
-                .agent
+        let identity = child.identity.clone();
+        if let Some(identity) = &identity {
+            // A thrown language value may retain a partially initialized Realm.
+            self.agent
                 .objects
-                .environment_mut(environment)
-                .expect("bootstrap environment remains live without collection");
-            debug_assert!(target.inactive_realm.is_none());
-            target.inactive_realm = Some(Box::new(child));
+                .store_inactive_realm(identity, Box::new(child))
+                .expect("bootstrap Realm remains live without collection");
         }
         self.execution = caller;
         self.agent.tail_scope = tail_scope;
@@ -97,17 +99,14 @@ impl Realm {
         self.agent.job_active = job;
         self.agent
             .objects
-            .set_active_function_realm(&parent_environment)
+            .set_active_function_realm(&parent_identity)
             .expect("caller remains live without collection");
-        result.map(|value| (environment.expect("initialized child Realm"), value))
+        result.map(|value| (identity.expect("initialized child Realm"), value))
     }
 }
 
 #[cfg(test)]
-pub(crate) fn child_realm_fixture(
-    realm: &mut Realm,
-    source: &str,
-) -> (EnvironmentHandle, crate::Value) {
+pub(crate) fn child_realm_fixture(realm: &mut Realm, source: &str) -> (RealmHandle, crate::Value) {
     realm.initialize_realm().unwrap();
     assert_eq!(realm.agent.call_depth, 0);
     assert_eq!(realm.agent.evaluation_depth, 0);
@@ -138,10 +137,7 @@ mod tests {
         let child = realm
             .agent
             .objects
-            .environment(&child_environment)
-            .unwrap()
-            .inactive_realm
-            .as_ref()
+            .inactive_realm(&child_environment)
             .unwrap();
         let child_global = child.global_object.clone().unwrap();
         let child_object = child
@@ -155,7 +151,13 @@ mod tests {
         assert!(matches!(&function, Value::Object(_)));
         let root = realm.root_value(function, 1000).unwrap();
         realm.collect(usize::MAX).unwrap();
-        assert!(realm.agent.objects.environment(&child_environment).is_ok());
+        assert!(
+            realm
+                .agent
+                .objects
+                .environment(&child_environment.environment())
+                .is_ok()
+        );
         assert!(realm.agent.objects.inspect(&child_global).is_ok());
         assert!(realm.agent.objects.inspect(&child_object).is_ok());
         assert!(realm.agent.objects.inspect(&child_template).is_ok());
@@ -165,7 +167,13 @@ mod tests {
             realm.collect(usize::MAX).unwrap().live,
             crate::test_support::REALM_ENTRIES
         );
-        assert!(realm.agent.objects.environment(&child_environment).is_err());
+        assert!(
+            realm
+                .agent
+                .objects
+                .environment(&child_environment.environment())
+                .is_err()
+        );
         assert!(realm.agent.objects.inspect(&child_global).is_err());
         assert!(realm.agent.objects.inspect(&child_object).is_err());
         assert!(realm.agent.objects.inspect(&child_template).is_err());

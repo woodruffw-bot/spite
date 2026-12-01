@@ -6,6 +6,7 @@ use crate::error::LanguageException;
 use crate::execution_context::ExecutionContext;
 use crate::for_of::ForOfFrame;
 use crate::function::{IteratorRecord, PromiseCapability};
+use crate::realm_record::RealmHandle;
 use crate::try_statement::TryFrame;
 use crate::{Completion, Reference, Value};
 use spite_core::{JsSymbol, Span};
@@ -496,17 +497,15 @@ impl AsyncExecutionData {
 }
 
 impl Objects {
-    pub(crate) fn async_execution_global_environment(
-        &self,
-        state: &Handle,
-    ) -> Result<EnvironmentHandle, Error> {
-        self.inspect(state)?
+    pub(crate) fn async_execution_realm(&self, state: &Handle) -> Result<RealmHandle, Error> {
+        let environment = self
+            .inspect(state)?
             .async_execution
             .as_ref()
             .and_then(|data| data.context.as_ref())
             .and_then(|context| context.scopes.first())
-            .cloned()
-            .ok_or(Error::WrongKind)
+            .ok_or(Error::WrongKind)?;
+        self.realm_for_environment(environment)
     }
 
     pub(crate) fn async_execution_module(&self, state: &Handle) -> Result<Option<Handle>, Error> {

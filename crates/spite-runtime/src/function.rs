@@ -853,14 +853,18 @@ impl Realm {
         if bootstrap_scope {
             self.push_scope(std::collections::BTreeMap::new(), span)?;
         }
-        let realm = self.execution.scopes[0].clone();
-        self.record.global_environment = Some(realm.clone());
+        let realm = self
+            .agent
+            .objects
+            .register_realm(&self.execution.scopes[0])
+            .map_err(Error::InvalidObject)?;
+        self.record.identity = Some(realm.clone());
         let result = self
             .object_work(span, |objects, _| objects.set_active_function_realm(&realm))
             .and_then(|()| self.create_object_intrinsics(span));
         if result.is_err() && bootstrap_scope {
             self.execution.scopes.clear();
-            self.record.global_environment = None;
+            self.record.identity = None;
             self.agent.objects.clear_active_function_realm();
         }
         result
@@ -1273,7 +1277,7 @@ impl Realm {
         mut this: Value,
         arguments: Vec<Value>,
         mut span: Span,
-        mut invocation_realm: Option<crate::environment::EnvironmentHandle>,
+        mut invocation_realm: Option<crate::realm_record::RealmHandle>,
     ) -> Result<Value, Error> {
         self.check_argument_count(arguments.len(), span)?;
         let mut arguments = arguments.into_iter();

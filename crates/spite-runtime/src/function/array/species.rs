@@ -21,8 +21,8 @@ impl Realm {
             let Value::Object(function) = &constructor else {
                 unreachable!("constructors are objects");
             };
-            let realm = self.function_realm_environment(function, span)?;
-            if realm.is_some() && realm != self.record.global_environment {
+            let realm = self.function_realm(function, span)?;
+            if realm.is_some() && realm != self.record.identity {
                 let intrinsic = self.realm_intrinsic(realm.as_ref(), span, |intrinsics| {
                     intrinsics.array.constructor.clone()
                 })?;

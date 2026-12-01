@@ -137,7 +137,7 @@ impl Realm {
                         let owner = self
                             .agent
                             .objects
-                            .async_execution_global_environment(generator)
+                            .async_execution_realm(generator)
                             .map_err(Error::InvalidObject)?;
                         let awaited = self.with_function_realm(&owner, request.span, |realm| {
                             realm.await_native_value(

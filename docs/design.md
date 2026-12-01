@@ -24,8 +24,9 @@ and the [embedding guide](embedding.md) for the host API.
 The `spite` facade re-exports the public parser and runtime APIs.
 Inside `spite-runtime`, the embedding `Realm` owns an agent. The agent owns the
 heap and job queues shared by its realms. Each realm record owns its globals,
-intrinsics, and time zone. A separate execution context holds the active
-scopes and source settings, including when a function suspends.
+intrinsics, and time zone. A realm handle identifies the heap slot shared by
+its global environment and saved realm record. An execution context holds the
+active scopes and source settings, including when a function suspends.
 
 ## Source and parsing
 

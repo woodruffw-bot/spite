@@ -19,7 +19,7 @@ impl Realm {
         span: Span,
     ) -> CallOutcome {
         CallOutcome::Tail(Box::new(TailCall {
-            realm: self.record.global_environment.clone(),
+            realm: self.record.identity.clone(),
             function,
             this,
             arguments,

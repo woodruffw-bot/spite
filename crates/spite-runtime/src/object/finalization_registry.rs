@@ -6,7 +6,7 @@
 
 use super::{Budget, Error, Objects};
 use crate::Value;
-use crate::environment::EnvironmentHandle;
+use crate::realm_record::RealmHandle;
 use spite_core::WeakJsSymbol;
 use spite_heap::{Handle, Trace};
 
@@ -47,7 +47,7 @@ pub(super) struct Cell {
 
 #[derive(Debug)]
 pub(super) struct FinalizationRegistryData {
-    pub(super) realm: Option<EnvironmentHandle>,
+    pub(super) realm: Option<RealmHandle>,
     pub(super) callback: Handle,
     pub(super) cells: Vec<Cell>,
     // Maintained with cell mutation, allowing infallible post-abort completion.
@@ -71,11 +71,11 @@ impl Trace for FinalizationRegistryData {
 pub(crate) struct FinalizationCleanupJob {
     index: usize,
     registry: Handle,
-    realm: Option<EnvironmentHandle>,
+    realm: Option<RealmHandle>,
 }
 
 impl FinalizationCleanupJob {
-    pub(crate) fn realm(&self) -> Option<&EnvironmentHandle> {
+    pub(crate) fn realm(&self) -> Option<&RealmHandle> {
         self.realm.as_ref()
     }
 }

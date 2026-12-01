@@ -138,7 +138,7 @@ pub struct OrdinaryObject {
     callable: Option<Callable>,
     // Checked creation Realm for functions and the branded global object.
     // Bound functions and Proxies resolve through their targets instead.
-    realm: Option<crate::environment::EnvironmentHandle>,
+    realm: Option<crate::realm_record::RealmHandle>,
     global: bool,
     constructible: bool,
     proxy: Option<proxy::ProxyData>,
@@ -243,7 +243,7 @@ impl OrdinaryObject {
         self.callable.is_some() || self.proxy.as_ref().is_some_and(|proxy| proxy.callable)
     }
 
-    pub(crate) fn function_realm(&self) -> Option<&crate::environment::EnvironmentHandle> {
+    pub(crate) fn function_realm(&self) -> Option<&crate::realm_record::RealmHandle> {
         if self.global {
             None
         } else {
@@ -251,7 +251,7 @@ impl OrdinaryObject {
         }
     }
 
-    pub(crate) fn global_realm(&self) -> Option<&crate::environment::EnvironmentHandle> {
+    pub(crate) fn global_realm(&self) -> Option<&crate::realm_record::RealmHandle> {
         if self.global {
             self.realm.as_ref()
         } else {

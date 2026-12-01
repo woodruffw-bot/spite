@@ -3,15 +3,16 @@
 use super::ordinary::OrdinaryInvocation;
 use super::realm::RealmTransition;
 use super::{Builtin, Callable, ClassConstructor};
-use crate::environment::{EnvironmentHandle, FunctionContext};
+use crate::environment::FunctionContext;
 use crate::function::{ArrayBuiltin, StringBuiltin};
 use crate::object::ProxyState;
+use crate::realm_record::RealmHandle;
 use crate::{Error, ExceptionKind, ObjectHandle, Realm, Value};
 use spite_core::{JsString, Span};
 use spite_parser::ast::{ArrowBody, ExprKind, StatementKind};
 
 enum FunctionRealmStep {
-    Known(Option<crate::environment::EnvironmentHandle>),
+    Known(Option<RealmHandle>),
     Target(ObjectHandle),
     Revoked,
 }
@@ -160,9 +161,9 @@ impl Realm {
                 }
                 Callable::ClassConstructor(class) if class.default && class.derived => {
                     let has_elements = !class.elements.is_empty();
-                    let foreign = creation_realm.as_ref().is_some_and(|realm| {
-                        self.record.global_environment.as_ref() != Some(realm)
-                    });
+                    let foreign = creation_realm
+                        .as_ref()
+                        .is_some_and(|realm| self.record.identity.as_ref() != Some(realm));
                     // Reserve before entering: every successful Realm entry
                     // must have an unwind record before the next fallible step.
                     if foreign || has_elements {
@@ -253,12 +254,12 @@ impl Realm {
         &mut self,
         function: &ObjectHandle,
         class: &ClassConstructor,
-        creation_realm: Option<&EnvironmentHandle>,
+        creation_realm: Option<&RealmHandle>,
     ) -> Result<Option<(ObjectHandle, Span)>, Error> {
         if !class.derived
             || !class.elements.is_empty()
             || !class.method.code.parameters.is_empty()
-            || creation_realm != self.record.global_environment.as_ref()
+            || creation_realm != self.record.identity.as_ref()
             || self.agent.limits.max_steps.is_some()
             || self.agent.limits.max_heap_entries.is_some()
         {
@@ -540,7 +541,7 @@ impl Realm {
     fn construct_source(
         &mut self,
         mut invocation: OrdinaryInvocation,
-        creation_realm: Option<EnvironmentHandle>,
+        creation_realm: Option<RealmHandle>,
         span: Span,
     ) -> Result<Value, Error> {
         let base = invocation.context.derived_constructor.is_none();
@@ -590,11 +591,11 @@ impl Realm {
 
     // Bound functions and Proxies do not own [[Realm]]. Follow their checked
     // targets without invoking handlers or inspecting mutable prototypes.
-    pub(super) fn function_realm_environment(
+    pub(super) fn function_realm(
         &mut self,
         function: &ObjectHandle,
         span: Span,
-    ) -> Result<Option<crate::environment::EnvironmentHandle>, Error> {
+    ) -> Result<Option<RealmHandle>, Error> {
         let mut function = function.clone();
         loop {
             let step = self.object_work(span, |objects, budget| {
@@ -716,14 +717,15 @@ mod tests {
         let expected = realm.execution.scopes[0].clone();
         assert_eq!(
             realm
-                .function_realm_environment(&proxy, Span::new(0, 0))
-                .unwrap(),
+                .function_realm(&proxy, Span::new(0, 0))
+                .unwrap()
+                .map(|realm| realm.environment()),
             Some(expected)
         );
         assert_eq!(realm.eval("gets"), Ok(Value::Number(0.0)));
         realm.eval("pair.revoke()").unwrap();
         assert!(matches!(
-            realm.function_realm_environment(&proxy, Span::new(0, 0)),
+            realm.function_realm(&proxy, Span::new(0, 0)),
             Err(Error::Exception {
                 kind: ExceptionKind::TypeError,
                 ..

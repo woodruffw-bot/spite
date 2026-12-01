@@ -1,6 +1,6 @@
 //! Heap context for ordinary and exotic internal methods with bounded work.
 
-use super::entry::{Entry, PromiseResolvingCell};
+use super::entry::{Entry, EnvironmentEntry, PromiseResolvingCell, RealmStorage};
 use super::{
     DataDescriptor, DataProperty, DescriptorKind, OrdinaryObject, PrimitiveData, Property,
     PropertyDescriptor,
@@ -9,6 +9,7 @@ use crate::Value;
 use crate::environment::{BindingState, Environment, EnvironmentHandle};
 use crate::function::{ArrayBuiltin, StringBuiltin};
 use crate::function::{BoundFunction, Builtin, Callable, MethodFunction, ScriptFunction};
+use crate::realm_record::{RealmHandle, RealmRecord};
 use spite_bigint::BigInt;
 use spite_core::{JsString, JsSymbol, PropertyKey, PropertyKeyRef};
 use spite_heap::{Collection, Handle, Heap};
@@ -225,7 +226,7 @@ pub struct Objects {
     heap: Heap<Entry>,
     max_properties: Option<usize>,
     roots: Vec<Weak<Handle>>,
-    pub(super) active_realm: Option<crate::environment::EnvironmentHandle>,
+    pub(super) active_realm: Option<crate::realm_record::RealmHandle>,
     // One-way: only a committed private WeakMap Symbol insertion/overwrite
     // sets this. Never reset it after deletion or collection.
     pub(super) symbol_keys_ever_stored: bool,
@@ -936,28 +937,30 @@ impl Objects {
             }
         }
         Ok(EnvironmentHandle(self.heap.insert(Entry::Environment(
-            Environment {
-                outer,
-                inactive_realm: None,
-                bindings: crate::environment::Bindings::from_map(bindings)?,
-                imports: BTreeMap::new(),
-                private_names: BTreeMap::new(),
-                binding_object: None,
-                #[cfg(feature = "annex_b")]
-                is_catch_parameter: false,
-                this: None,
-                new_target: None,
-                home_object: None,
-                derived_constructor: None,
-                class_field_initializer: false,
-                disposable_resources: None,
+            EnvironmentEntry {
+                realm: None,
+                environment: Environment {
+                    outer,
+                    bindings: crate::environment::Bindings::from_map(bindings)?,
+                    imports: BTreeMap::new(),
+                    private_names: BTreeMap::new(),
+                    binding_object: None,
+                    #[cfg(feature = "annex_b")]
+                    is_catch_parameter: false,
+                    this: None,
+                    new_target: None,
+                    home_object: None,
+                    derived_constructor: None,
+                    class_field_initializer: false,
+                    disposable_resources: None,
+                },
             },
         ))?))
     }
 
     pub(crate) fn environment(&self, handle: &EnvironmentHandle) -> Result<&Environment, Error> {
         match self.heap.get(&handle.0)? {
-            Entry::Environment(environment) => Ok(environment),
+            Entry::Environment(environment) => Ok(&environment.environment),
             Entry::Object(_) | Entry::PromiseResolvingCell(_) => Err(Error::WrongKind),
         }
     }
@@ -967,9 +970,90 @@ impl Objects {
         handle: &EnvironmentHandle,
     ) -> Result<&mut Environment, Error> {
         match self.heap.get_mut(&handle.0)? {
-            Entry::Environment(environment) => Ok(environment),
+            Entry::Environment(environment) => Ok(&mut environment.environment),
             Entry::Object(_) | Entry::PromiseResolvingCell(_) => Err(Error::WrongKind),
         }
+    }
+
+    pub(crate) fn register_realm(
+        &mut self,
+        environment: &EnvironmentHandle,
+    ) -> Result<RealmHandle, Error> {
+        let Entry::Environment(entry) = self.heap.get_mut(&environment.0)? else {
+            return Err(Error::WrongKind);
+        };
+        match entry.realm {
+            None => entry.realm = Some(RealmStorage::Active),
+            Some(RealmStorage::Active) => {}
+            Some(RealmStorage::Inactive(_)) => return Err(Error::WrongKind),
+        }
+        Ok(RealmHandle(environment.0.clone()))
+    }
+
+    pub(crate) fn realm_for_environment(
+        &self,
+        environment: &EnvironmentHandle,
+    ) -> Result<RealmHandle, Error> {
+        let realm = RealmHandle(environment.0.clone());
+        self.realm_storage(&realm)?;
+        Ok(realm)
+    }
+
+    fn realm_storage(&self, realm: &RealmHandle) -> Result<&RealmStorage, Error> {
+        let Entry::Environment(entry) = self.heap.get(&realm.0)? else {
+            return Err(Error::WrongKind);
+        };
+        entry.realm.as_ref().ok_or(Error::WrongKind)
+    }
+
+    fn realm_storage_mut(&mut self, realm: &RealmHandle) -> Result<&mut RealmStorage, Error> {
+        let Entry::Environment(entry) = self.heap.get_mut(&realm.0)? else {
+            return Err(Error::WrongKind);
+        };
+        entry.realm.as_mut().ok_or(Error::WrongKind)
+    }
+
+    pub(crate) fn is_active_realm(&self, realm: &RealmHandle) -> Result<bool, Error> {
+        Ok(matches!(self.realm_storage(realm)?, RealmStorage::Active))
+    }
+
+    pub(crate) fn inactive_realm(&self, realm: &RealmHandle) -> Result<&RealmRecord, Error> {
+        match self.realm_storage(realm)? {
+            RealmStorage::Inactive(record) => Ok(record),
+            RealmStorage::Active => Err(Error::WrongKind),
+        }
+    }
+
+    pub(crate) fn store_inactive_realm(
+        &mut self,
+        realm: &RealmHandle,
+        record: Box<RealmRecord>,
+    ) -> Result<(), Error> {
+        let storage = self.realm_storage_mut(realm)?;
+        if !matches!(storage, RealmStorage::Active) || record.identity.as_ref() != Some(realm) {
+            return Err(Error::WrongKind);
+        }
+        *storage = RealmStorage::Inactive(record);
+        Ok(())
+    }
+
+    pub(crate) fn take_inactive_realm(
+        &mut self,
+        realm: &RealmHandle,
+    ) -> Result<Box<RealmRecord>, Error> {
+        let storage = self.realm_storage_mut(realm)?;
+        if !matches!(storage, RealmStorage::Inactive(_)) {
+            return Err(Error::WrongKind);
+        }
+        let RealmStorage::Inactive(record) = std::mem::replace(storage, RealmStorage::Active)
+        else {
+            unreachable!("validated inactive Realm");
+        };
+        Ok(record)
+    }
+
+    pub(super) fn validate_realm(&self, realm: &RealmHandle) -> Result<(), Error> {
+        self.realm_storage(realm).map(|_| ())
     }
 
     /// Retains an object across collections, validating ownership and liveness.

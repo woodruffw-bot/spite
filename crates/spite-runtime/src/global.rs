@@ -313,11 +313,7 @@ impl Realm {
         for (name, value) in globals {
             self.define_builtin_property(&object, name, Value::Object(value), true, span)?;
         }
-        let realm = self
-            .record
-            .global_environment
-            .clone()
-            .expect("Realm identity");
+        let realm = self.record.identity.clone().expect("Realm identity");
         self.object_work(span, |objects, _| {
             objects.initialize_global_realm(&object, &realm)
         })?;
@@ -601,11 +597,8 @@ impl Realm {
         let record = self
             .agent
             .objects
-            .environment(owner)
-            .map_err(Error::InvalidObject)?
-            .inactive_realm
-            .as_ref()
-            .ok_or(Error::InvalidObject(crate::object::Error::WrongKind))?;
+            .inactive_realm(owner)
+            .map_err(Error::InvalidObject)?;
         if record.global_object.as_ref() != Some(object) {
             return Err(Error::InvalidObject(crate::object::Error::WrongKind));
         }
@@ -921,11 +914,11 @@ mod tests {
                 }
             );
             if result.is_ok() {
-                let creation_realm = realm.execution.scopes[0].clone();
+                let creation_realm = realm.record.identity.clone().unwrap();
                 assert_eq!(realm.eval("Number(7)"), Ok(Value::Number(7.0)));
                 assert_eq!(
                     realm.execution.scopes.as_slice(),
-                    std::slice::from_ref(&creation_realm)
+                    &[creation_realm.environment()]
                 );
                 assert_eq!(
                     realm

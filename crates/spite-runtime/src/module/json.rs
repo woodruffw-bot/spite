@@ -92,7 +92,7 @@ impl Realm {
             .objects
             .module_realm(record)
             .map_err(Error::InvalidObject)?
-            .clone();
+            .environment();
         let mut bindings = BTreeMap::new();
         bindings.insert(
             "default".into(),
