@@ -1243,9 +1243,19 @@ impl Realm {
         arguments: Vec<Value>,
         span: Span,
     ) -> Result<Value, Error> {
+        self.with_call_frame(span, |realm| {
+            realm.call_inner(function, this, arguments, span, None)
+        })
+    }
+
+    fn with_call_frame<T>(
+        &mut self,
+        span: Span,
+        invoke: impl FnOnce(&mut Self) -> Result<T, Error>,
+    ) -> Result<T, Error> {
         self.enter_call(span)?;
         let tail_scope = self.agent.tail_scope.take();
-        let result = self.call_inner(function, this, arguments, span, None);
+        let result = invoke(self);
         self.agent.call_depth -= 1;
         self.agent.tail_scope = tail_scope;
         result

@@ -32,6 +32,17 @@ impl Realm {
         receiver: Value,
         span: Span,
     ) -> Result<Value, Error> {
+        match self.array_iterator_next_value(receiver, span)? {
+            Some(value) => self.iterator_result(value, false, span),
+            None => self.iterator_result(Value::Undefined, true, span),
+        }
+    }
+
+    pub(in crate::function) fn array_iterator_next_value(
+        &mut self,
+        receiver: Value,
+        span: Span,
+    ) -> Result<Option<Value>, Error> {
         let brand_error = || {
             Self::exception(
                 ExceptionKind::TypeError,
@@ -48,7 +59,7 @@ impl Realm {
             })?
             .ok_or_else(brand_error)?;
         let Some(array) = state.array else {
-            return self.iterator_result(Value::Undefined, true, span);
+            return Ok(None);
         };
         // Index is snapshotted before live length lookup. TypedArray iteration
         // uses its internal length and rejects an out-of-bounds view without
@@ -78,7 +89,7 @@ impl Realm {
         };
         if index >= length {
             self.object_work(span, |objects, _| objects.finish_array_iterator(&iterator))?;
-            return self.iterator_result(Value::Undefined, true, span);
+            return Ok(None);
         }
         // LengthOfArrayLike is at most MAX_SAFE_INTEGER, so this cannot overflow.
         // Update only the index: a reentrant length getter may have cleared array.
@@ -98,6 +109,6 @@ impl Realm {
                 Value::Object(entry)
             }
         };
-        self.iterator_result(result, false, span)
+        Ok(Some(result))
     }
 }

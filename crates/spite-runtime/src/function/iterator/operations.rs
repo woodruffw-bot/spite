@@ -165,6 +165,23 @@ impl Realm {
         next: Value,
         span: Span,
     ) -> Result<Option<Value>, Error> {
+        // IteratorStepValue only reads the intrinsic next result's own data
+        // properties. Keep the usual allocation when object or work quotas can
+        // observe that allocation. Foreign or replaced methods use Call below.
+        if let Value::Object(method) = &next
+            && self
+                .record
+                .intrinsics
+                .as_ref()
+                .is_some_and(|intrinsics| &intrinsics.iterator.array_next == method)
+            && self.agent.remaining_steps.is_none()
+            && self.agent.limits.max_heap_entries.is_none()
+            && self.agent.limits.max_properties.is_none()
+        {
+            return self.with_call_frame(span, |realm| {
+                realm.array_iterator_next_value(Value::Object(iterator), span)
+            });
+        }
         let Some(result) = self.iterator_step_direct(iterator, next, span)? else {
             return Ok(None);
         };

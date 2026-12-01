@@ -715,6 +715,41 @@ fn iterable_construction_exhausts_before_numeric_conversion_and_never_reads_leng
 }
 
 #[test]
+fn array_iterator_factory_keeps_captured_next_and_observes_live_entries() {
+    assert_true(
+        r#"
+            const values = [0, 2];
+            const iterator = values.values();
+            const next = iterator.next;
+            let log = '';
+            Object.defineProperty(iterator, 'next', {
+                configurable: true,
+                get() {
+                    log += 'n';
+                    return next;
+                },
+            });
+            Object.defineProperty(values, 0, {
+                get() {
+                    log += 'g';
+                    values.push(3);
+                    Object.defineProperty(iterator, 'next', {
+                        value() { throw 'next was fetched again'; },
+                    });
+                    return 1;
+                },
+            });
+
+            const view = Uint8Array.from(iterator, value => {
+                log += value;
+                return value;
+            });
+            log === 'ng123' && view.join(',') === '1,2,3'
+        "#,
+    );
+}
+
+#[test]
 fn iterator_and_post_exhaustion_conversion_failures_do_not_invent_iterator_close_calls() {
     assert_true(
         r#"
