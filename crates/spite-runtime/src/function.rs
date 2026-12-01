@@ -848,7 +848,7 @@ impl Realm {
         // Establish the Realm identity before allocating any intrinsic function.
         let bootstrap_scope = self.execution.scopes.is_empty();
         if bootstrap_scope {
-            self.push_scope(std::collections::BTreeMap::new(), span)?;
+            self.push_scope(Default::default(), span)?;
         }
         let realm = self
             .agent

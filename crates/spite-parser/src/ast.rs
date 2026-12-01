@@ -726,6 +726,15 @@ pub struct BindingPattern {
 }
 
 impl BindingPattern {
+    /// Iterates over bound identifier names and spans in source order.
+    pub fn iter_bound_names(&self) -> impl Iterator<Item = (&str, Span)> {
+        let (identifier, names) = match &self.kind {
+            BindingPatternKind::Identifier(name) => (Some((name.as_str(), self.span)), Vec::new()),
+            _ => (None, self.bound_names()),
+        };
+        identifier.into_iter().chain(names)
+    }
+
     /// Collects bound identifier names and their source ranges in source order.
     #[must_use]
     pub fn bound_names(&self) -> Vec<(&str, Span)> {
@@ -1030,12 +1039,7 @@ pub struct BoundName<'a> {
 fn variable_names(bindings: &[BindingElement]) -> impl Iterator<Item = BoundName<'_>> {
     bindings
         .iter()
-        .flat_map(|binding| match &binding.pattern.kind {
-            BindingPatternKind::Identifier(name) => Some((name.as_str(), binding.pattern.span))
-                .into_iter()
-                .chain(Vec::new()),
-            _ => None.into_iter().chain(binding.pattern.bound_names()),
-        })
+        .flat_map(|binding| binding.pattern.iter_bound_names())
         .map(|(name, span)| BoundName { name, span })
 }
 

@@ -19,25 +19,31 @@ enum Entries {
     Ordered(BTreeMap<String, BindingState>),
 }
 
-impl Bindings {
-    pub(crate) fn from_map(
-        bindings: BTreeMap<String, BindingState>,
-    ) -> Result<Self, spite_heap::Error> {
-        if bindings.len() > SMALL_SCOPE_LIMIT {
-            return Ok(Self {
-                entries: Entries::Ordered(bindings),
-            });
+impl Default for Bindings {
+    fn default() -> Self {
+        Self {
+            entries: Entries::Small(Vec::new()),
         }
-        let mut entries = Vec::new();
-        entries
-            .try_reserve_exact(bindings.len())
-            .map_err(|_| spite_heap::Error::Capacity)?;
-        entries.extend(bindings);
-        Ok(Self {
-            entries: Entries::Small(entries),
-        })
     }
+}
 
+impl<const N: usize> From<[Binding; N]> for Bindings {
+    fn from(bindings: [Binding; N]) -> Self {
+        bindings.into_iter().collect()
+    }
+}
+
+impl FromIterator<Binding> for Bindings {
+    fn from_iter<T: IntoIterator<Item = Binding>>(bindings: T) -> Self {
+        let mut result = Self::default();
+        for (name, binding) in bindings {
+            result.insert(name, binding);
+        }
+        result
+    }
+}
+
+impl Bindings {
     pub(crate) fn get(&self, name: &str) -> Option<&BindingState> {
         match &self.entries {
             Entries::Small(entries) => find(entries, name).ok().map(|index| &entries[index].1),
@@ -94,7 +100,6 @@ impl Bindings {
         }
     }
 
-    #[cfg(test)]
     pub(crate) fn is_empty(&self) -> bool {
         self.values().next().is_none()
     }
@@ -132,7 +137,6 @@ impl<'a> Iterator for Values<'a> {
 mod tests {
     use super::{BindingState, Bindings, Entries, SMALL_SCOPE_LIMIT};
     use crate::Value;
-    use std::collections::BTreeMap;
 
     fn binding(value: usize) -> BindingState {
         BindingState {
@@ -145,7 +149,7 @@ mod tests {
 
     #[test]
     fn small_bindings_keep_lookup_and_iteration_order_when_promoted() {
-        let mut bindings = Bindings::from_map(BTreeMap::new()).unwrap();
+        let mut bindings = Bindings::default();
         for index in (1..=SMALL_SCOPE_LIMIT).rev() {
             bindings.insert(format!("binding{index}"), binding(index));
         }

@@ -2528,9 +2528,7 @@ fn child_bootstrap_failure_restores_owned_source_context_job_flags_and_allowance
     realm.initialize_realm().unwrap();
     let span = Span::new(0, 0);
     let parent = realm.record.identity.clone().unwrap();
-    realm
-        .push_scope(std::collections::BTreeMap::new(), span)
-        .unwrap();
+    realm.push_scope(Default::default(), span).unwrap();
     let scopes = realm.execution.scopes.clone();
     let variable = realm.execution.scopes.last().cloned();
     realm.execution.code.variable_environment = variable.clone();

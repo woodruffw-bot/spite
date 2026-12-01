@@ -3,7 +3,6 @@
 use crate::object::{DataDescriptor, Property};
 use crate::{Error, ObjectHandle, Realm, Reference, Value};
 use spite_core::{JsString, Span};
-use std::collections::BTreeMap;
 
 impl Realm {
     pub(super) fn initialize_realm(&mut self) -> Result<(), Error> {
@@ -16,7 +15,7 @@ impl Realm {
         self.agent.remaining_steps = None;
         let span = Span::new(0, 0);
         if self.execution.scopes.is_empty() {
-            self.push_scope(BTreeMap::new(), span)?;
+            self.push_scope(Default::default(), span)?;
         }
         let prototype = self.ensure_object_intrinsics(span)?;
         let object = self.object_work(span, |objects, _| objects.create(Some(&prototype)))?;

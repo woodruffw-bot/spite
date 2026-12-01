@@ -1,6 +1,6 @@
 //! BindingInitialization for declarations and catch clauses (8.6.3, 14.3.3).
 
-use crate::environment::EnvironmentHandle;
+use crate::environment::{Bindings, EnvironmentHandle};
 use crate::function::IteratorRecord;
 use crate::object::DataDescriptor;
 use crate::{BindingState, Error, ExceptionKind, Realm, Reference, Value};
@@ -8,17 +8,17 @@ use spite_core::{JsString, PropertyKey, Span, WellKnownSymbol};
 use spite_parser::ast::{
     BindingElement, BindingPattern, BindingPatternKind, BindingProperty, PropertyName,
 };
-use std::collections::{BTreeMap, HashSet};
+use std::collections::HashSet;
 
 impl Realm {
     pub(super) fn pattern_bindings<'a>(
         &mut self,
         patterns: impl IntoIterator<Item = &'a BindingPattern>,
         mutable: bool,
-    ) -> Result<BTreeMap<String, BindingState>, Error> {
-        let mut bindings = BTreeMap::new();
+    ) -> Result<Bindings, Error> {
+        let mut bindings = Bindings::default();
         for pattern in patterns {
-            for (name, span) in pattern.bound_names() {
+            for (name, span) in pattern.iter_bound_names() {
                 self.object_work(span, |_, budget| budget.charge(name.len() + 1))?;
                 bindings.insert(
                     name.to_owned(),

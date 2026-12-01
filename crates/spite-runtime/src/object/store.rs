@@ -6,7 +6,7 @@ use super::{
     PropertyDescriptor,
 };
 use crate::Value;
-use crate::environment::{BindingState, Environment, EnvironmentHandle};
+use crate::environment::{Bindings, Environment, EnvironmentHandle};
 use crate::function::{ArrayBuiltin, StringBuiltin};
 use crate::function::{BoundFunction, Builtin, Callable, MethodFunction, ScriptFunction};
 use crate::realm_record::{RealmHandle, RealmRecord};
@@ -869,7 +869,7 @@ impl Objects {
     pub(crate) fn create_function_environment(
         &mut self,
         outer: EnvironmentHandle,
-        bindings: BTreeMap<String, BindingState>,
+        bindings: Bindings,
         this: Value,
         context: crate::environment::FunctionContext,
         budget: &mut Budget,
@@ -916,7 +916,7 @@ impl Objects {
     ) -> Result<EnvironmentHandle, Error> {
         budget.charge(1)?;
         self.inspect(&object)?;
-        let environment = self.create_environment(outer, BTreeMap::new(), budget)?;
+        let environment = self.create_environment(outer, Bindings::default(), budget)?;
         self.environment_mut(&environment)?.binding_object = Some(object);
         Ok(environment)
     }
@@ -924,7 +924,7 @@ impl Objects {
     pub(crate) fn create_environment(
         &mut self,
         outer: Option<EnvironmentHandle>,
-        bindings: BTreeMap<String, BindingState>,
+        bindings: Bindings,
         budget: &mut Budget,
     ) -> Result<EnvironmentHandle, Error> {
         if let Some(outer) = &outer {
@@ -941,7 +941,7 @@ impl Objects {
                 realm: None,
                 environment: Environment {
                     outer,
-                    bindings: crate::environment::Bindings::from_map(bindings)?,
+                    bindings,
                     imports: BTreeMap::new(),
                     private_names: BTreeMap::new(),
                     binding_object: None,

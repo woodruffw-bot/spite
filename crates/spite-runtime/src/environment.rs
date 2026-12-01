@@ -119,7 +119,7 @@ mod tests {
         let span = Span::new(0, 0);
         realm
             .push_scope(
-                BTreeMap::from([("x".into(), binding(Value::Number(1.0)))]),
+                Bindings::from([("x".into(), binding(Value::Number(1.0)))]),
                 span,
             )
             .unwrap();
@@ -128,7 +128,7 @@ mod tests {
         realm.execution.scopes.pop();
         realm
             .push_scope(
-                BTreeMap::from([("x".into(), binding(Value::Number(2.0)))]),
+                Bindings::from([("x".into(), binding(Value::Number(2.0)))]),
                 span,
             )
             .unwrap();
@@ -137,7 +137,7 @@ mod tests {
         let nested = realm
             .agent
             .objects
-            .create_environment(Some(captured), BTreeMap::new(), &mut Budget::new(100))
+            .create_environment(Some(captured), Bindings::default(), &mut Budget::new(100))
             .unwrap();
         realm.execution.scopes.push(nested);
         assert_eq!(realm.eval("x"), Ok(Value::Number(7.0)));
@@ -159,7 +159,7 @@ mod tests {
             let span = Span::new(0, 0);
             realm
                 .push_scope(
-                    BTreeMap::from([(
+                    Bindings::from([(
                         "x".into(),
                         BindingState {
                             value: Some(Value::Number(3.0)),
@@ -290,7 +290,7 @@ mod tests {
         let span = Span::new(0, 0);
         realm
             .push_scope(
-                BTreeMap::from([("i".into(), binding(Value::Number(1.0)))]),
+                Bindings::from([("i".into(), binding(Value::Number(1.0)))]),
                 span,
             )
             .unwrap();
@@ -323,7 +323,7 @@ mod tests {
         let mut objects = Objects::new(5, 2);
         let object = objects.create(None).unwrap();
         let environment = objects
-            .create_environment(None, BTreeMap::new(), &mut Budget::new(100))
+            .create_environment(None, Bindings::default(), &mut Budget::new(100))
             .unwrap();
         assert!(matches!(
             objects.inspect(&environment.0),
@@ -352,12 +352,12 @@ mod tests {
         assert_eq!(
             objects.create_environment(
                 Some(EnvironmentHandle(object.clone())),
-                BTreeMap::new(),
+                Bindings::default(),
                 &mut Budget::new(100)
             ),
             Err(ObjectError::WrongKind)
         );
-        let bad = BTreeMap::from([("bad".into(), binding(Value::Object(environment.0.clone())))]);
+        let bad = Bindings::from([("bad".into(), binding(Value::Object(environment.0.clone())))]);
         assert_eq!(
             objects.create_environment(None, bad, &mut Budget::new(100)),
             Err(ObjectError::WrongKind)
@@ -368,7 +368,11 @@ mod tests {
             Err(ObjectError::Heap(spite_heap::Error::StaleHandle))
         ));
         assert_eq!(
-            objects.create_environment(Some(environment), BTreeMap::new(), &mut Budget::new(100)),
+            objects.create_environment(
+                Some(environment),
+                Bindings::default(),
+                &mut Budget::new(100)
+            ),
             Err(ObjectError::Heap(spite_heap::Error::StaleHandle))
         );
     }
@@ -378,7 +382,7 @@ mod tests {
         let mut objects = Objects::new(8, 0);
         let object = objects.create(None).unwrap();
         let outer = objects
-            .create_environment(None, BTreeMap::new(), &mut Budget::new(100))
+            .create_environment(None, Bindings::default(), &mut Budget::new(100))
             .unwrap();
         assert_eq!(
             objects.create_with_environment(None, outer.0.clone(), &mut Budget::new(100)),
@@ -421,7 +425,7 @@ mod tests {
         let outer = objects
             .create_environment(
                 None,
-                BTreeMap::from([("object".into(), binding(Value::Object(value.clone())))]),
+                Bindings::from([("object".into(), binding(Value::Object(value.clone())))]),
                 &mut Budget::new(100),
             )
             .unwrap();

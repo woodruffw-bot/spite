@@ -9,7 +9,6 @@ use crate::object::async_execution::{AsyncStatementFrame, AsyncSwitchCursor};
 use crate::object::async_expression::ExprRoot;
 use crate::{Completion, Error, Realm, Value};
 use spite_parser::ast::{StatementChild, StatementKind};
-use std::collections::BTreeMap;
 
 impl Realm {
     pub(super) fn enter_async_switch(
@@ -29,7 +28,7 @@ impl Realm {
         let statements = clauses.iter().flat_map(|clause| clause.statements.iter());
         let instantiate = declaration::needs_lexical_environment(statements.clone(), true);
         let environment = if instantiate {
-            self.push_scope(BTreeMap::new(), statement.span)?;
+            self.push_scope(Default::default(), statement.span)?;
             Some(
                 self.execution
                     .scopes

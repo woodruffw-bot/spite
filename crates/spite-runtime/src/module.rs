@@ -15,7 +15,7 @@ mod resolution;
 pub(crate) use binding::ModuleBinding;
 mod namespace;
 
-use crate::environment::ThisBinding;
+use crate::environment::{Bindings, ThisBinding};
 use crate::{BindingState, Error, ObjectHandle, Realm, Value};
 use spite_core::Span;
 use spite_parser::ast::{BindingPattern, BindingPatternKind, ExportKind, Module, StatementKind};
@@ -141,18 +141,19 @@ impl Realm {
             .module_realm(record)
             .map_err(Error::InvalidObject)?
             .environment();
-        let mut bindings = BTreeMap::new();
-        for name in body.var_declarations() {
+        let mut bindings = Bindings::default();
+        for name in body.declared_var_names() {
             self.tick(name.span)?;
             self.object_work(name.span, |_, budget| budget.charge(name.name.len() + 1))?;
-            bindings
-                .entry(name.name.to_owned())
-                .or_insert(BindingState {
+            bindings.insert(
+                name.name.to_owned(),
+                BindingState {
                     value: Some(Value::Undefined),
                     mutable: true,
                     deletable: false,
                     strict: true,
-                });
+                },
+            );
         }
         if default_export.is_some() {
             self.object_work(span, |_, budget| budget.charge("*default*".len() + 1))?;

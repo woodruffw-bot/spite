@@ -2,7 +2,7 @@
 
 use super::ScriptFunction;
 use super::source_context::SourceCallContext;
-use crate::environment::EnvironmentHandle;
+use crate::environment::{Bindings, EnvironmentHandle};
 use crate::object::DataDescriptor;
 use crate::{BindingState, Error, ObjectHandle, Realm, Value};
 use spite_core::{JsString, Span};
@@ -10,7 +10,7 @@ use spite_parser::ast::{
     ArrowBody, BindingPattern, BindingPatternKind, Function, FunctionBody, FunctionKind,
     FunctionSource, Parameter,
 };
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 /// Inputs consumed by ordinary and method call setup before body execution.
 pub(super) struct OrdinaryInvocation {
@@ -168,7 +168,7 @@ impl Realm {
         let parameters = if separate_parameters {
             std::mem::take(&mut bindings)
         } else {
-            BTreeMap::new()
+            Bindings::default()
         };
         let environment = self.object_work(span, |objects, budget| {
             objects.create_function_environment(code.environment, bindings, this, context, budget)
@@ -311,7 +311,7 @@ impl Realm {
         let local_name = syntax.name.as_ref().filter(|_| expression);
         if let Some(name) = local_name {
             self.object_work(name.span, |_, budget| budget.charge(name.name.len() + 1))?;
-            let bindings = BTreeMap::from([(
+            let bindings = Bindings::from([(
                 name.name.clone(),
                 BindingState {
                     value: None,

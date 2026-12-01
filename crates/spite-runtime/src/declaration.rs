@@ -1,17 +1,13 @@
 //! Lexical and global declaration instantiation.
 
-use crate::environment::BindingState;
+use crate::environment::{BindingState, Bindings};
 use crate::{Error, ExceptionKind, Realm, Value};
 use spite_core::{JsString, Span};
 use spite_parser::ast::{BindingElement, BindingPatternKind, Script, Statement, StatementKind};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 impl Realm {
-    pub(crate) fn push_scope(
-        &mut self,
-        bindings: BTreeMap<String, BindingState>,
-        span: Span,
-    ) -> Result<(), Error> {
+    pub(crate) fn push_scope(&mut self, bindings: Bindings, span: Span) -> Result<(), Error> {
         let outer = self.execution.scopes.last().cloned();
         let scope = self.object_work(span, |objects, budget| {
             objects.create_environment(outer, bindings, budget)
@@ -255,7 +251,7 @@ fn lexical_declarations(
     };
     bindings
         .iter()
-        .flat_map(|binding| binding.pattern.bound_names())
+        .flat_map(|binding| binding.pattern.iter_bound_names())
         .map(move |(name, span)| (name, span, mutable))
         .chain(declaration.map(|name| (name.name.as_str(), name.span, true)))
 }

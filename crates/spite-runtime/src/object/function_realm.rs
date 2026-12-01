@@ -57,16 +57,16 @@ impl Objects {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::environment::Bindings;
     use crate::object::Budget;
     use crate::{BindingState, Value};
-    use std::collections::BTreeMap;
 
     #[test]
     fn global_realm_is_immutable_traced_and_separate_from_function_realm() {
         let mut objects = Objects::with_limits(None, None);
         let mut budget = Budget::with_limits(None, None);
         let realm = objects
-            .create_environment(None, BTreeMap::new(), &mut budget)
+            .create_environment(None, Bindings::default(), &mut budget)
             .unwrap();
         assert_eq!(objects.realm_for_environment(&realm), Err(Error::WrongKind));
         let realm = objects.register_realm(&realm).unwrap();
@@ -100,7 +100,7 @@ mod tests {
         let first = objects
             .create_environment(
                 None,
-                BTreeMap::from([(
+                Bindings::from([(
                     "held".into(),
                     BindingState {
                         value: Some(Value::Object(held.clone())),
@@ -113,7 +113,7 @@ mod tests {
             )
             .unwrap();
         let second = objects
-            .create_environment(None, BTreeMap::new(), &mut budget)
+            .create_environment(None, Bindings::default(), &mut budget)
             .unwrap();
         let first = objects.register_realm(&first).unwrap();
         let second = objects.register_realm(&second).unwrap();

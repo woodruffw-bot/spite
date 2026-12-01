@@ -1,14 +1,13 @@
 //! Statement evaluation, loop environments and catch completions.
 
 use crate::declaration;
-use crate::environment::{BindingState, EnvironmentHandle};
+use crate::environment::{BindingState, Bindings, EnvironmentHandle};
 use crate::error::LanguageException;
 use crate::{Completion, Error, Realm, Value};
 use spite_parser::ast::{
     Argument, BinaryOp, BindingElement, BindingPatternKind, CatchClause, Expr, ExprKind,
     ForInitializer, Literal, PropertyName, Statement, StatementKind, SwitchClause,
 };
-use std::collections::BTreeMap;
 
 impl Realm {
     pub(crate) fn statements(&mut self, statements: &[Statement]) -> Result<Completion, Error> {
@@ -133,7 +132,7 @@ impl Realm {
                 self.statements(body)
             }
             StatementKind::Block(body) => {
-                self.push_scope(BTreeMap::new(), statement.span)?;
+                self.push_scope(Bindings::default(), statement.span)?;
                 let environment = self
                     .execution
                     .scopes
@@ -169,7 +168,7 @@ impl Realm {
                         .case_block(clauses, &input)
                         .map(Completion::consume_unlabelled_break);
                 }
-                self.push_scope(BTreeMap::new(), statement.span)?;
+                self.push_scope(Bindings::default(), statement.span)?;
                 let result = self
                     .instantiate(statements, false, true)
                     .and_then(|()| self.case_block(clauses, &input));
@@ -570,7 +569,7 @@ impl Realm {
         if bindings.is_empty() {
             return Ok(());
         }
-        let mut next = BTreeMap::new();
+        let mut next = Bindings::default();
         for (name, span) in bindings
             .iter()
             .flat_map(|binding| binding.pattern.bound_names())
@@ -652,7 +651,7 @@ impl Realm {
             return Ok(None);
         };
         let value = self.materialize_language_exception(error)?;
-        let mut bindings = BTreeMap::new();
+        let mut bindings = Bindings::default();
         for (name, span) in parameter.bound_names() {
             self.object_work(span, |_, budget| budget.charge(name.len() + 1))?;
             bindings.insert(

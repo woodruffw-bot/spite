@@ -6,7 +6,6 @@ use crate::object::async_execution::{AsyncBlockCursor, AsyncStatementFrame};
 use crate::{Completion, Error, Realm};
 use spite_core::Span;
 use spite_parser::ast::{ArrowBody, StatementChild, StatementKind};
-use std::collections::BTreeMap;
 
 fn allocation_error(span: Span) -> Error {
     Error::Limit {
@@ -95,7 +94,7 @@ impl Realm {
             .map_err(|_| allocation_error(span))?;
         let instantiate = declaration::needs_lexical_environment(body.iter(), true);
         let environment = if instantiate {
-            self.push_scope(BTreeMap::new(), span)?;
+            self.push_scope(Default::default(), span)?;
             Some(
                 self.execution
                     .scopes

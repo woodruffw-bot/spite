@@ -1,6 +1,6 @@
 //! ClassDefinitionEvaluation and immutable internal names (15.7.14–16).
 
-use crate::environment::BindingState;
+use crate::environment::{BindingState, Bindings};
 use crate::object::DataDescriptor;
 use crate::{Error, Realm, Value};
 use spite_core::{JsString, PropertyKey};
@@ -138,7 +138,7 @@ impl Realm {
     ) -> Result<ClassDefinitionContext, Error> {
         let span = syntax.source.span();
         self.ensure_object_intrinsics(span)?;
-        let mut bindings = BTreeMap::new();
+        let mut bindings = Bindings::default();
         if let Some(name) = &syntax.name {
             self.object_work(name.span, |_, budget| budget.charge(name.name.len() + 1))?;
             bindings.insert(
@@ -266,7 +266,7 @@ impl Realm {
         // Use a separate child record so heritage closures cannot later
         // acquire the class body's shadowing private names.
         if !private_names.is_empty() {
-            self.push_scope(BTreeMap::new(), span)?;
+            self.push_scope(Bindings::default(), span)?;
             let environment = self
                 .execution
                 .scopes
@@ -611,7 +611,7 @@ mod tests {
         ] {
             let result = realm.agent.objects.create_function_environment(
                 realm.execution.scopes.last().unwrap().clone(),
-                BTreeMap::new(),
+                Bindings::default(),
                 Value::Undefined,
                 crate::environment::FunctionContext {
                     new_target: Some(constructor.clone()),

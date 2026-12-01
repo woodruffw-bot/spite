@@ -1,8 +1,6 @@
 //! JSON default-export Synthetic Modules (ParseJSONModule).
 
-use super::{
-    BTreeMap, BindingState, Error, ModuleHandle, ObjectHandle, Realm, Span, ThisBinding, Value,
-};
+use super::{BindingState, Error, ModuleHandle, ObjectHandle, Realm, Span, ThisBinding, Value};
 use spite_core::JsString;
 
 impl Realm {
@@ -93,7 +91,7 @@ impl Realm {
             .module_realm(record)
             .map_err(Error::InvalidObject)?
             .environment();
-        let mut bindings = BTreeMap::new();
+        let mut bindings = crate::environment::Bindings::default();
         bindings.insert(
             "default".into(),
             BindingState {

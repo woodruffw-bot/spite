@@ -1,13 +1,13 @@
 //! Arrow closures, shared formal binding initialization, and function name inference.
 
 use super::source_context::SourceCallContext;
-use crate::environment::EnvironmentHandle;
+use crate::environment::{Bindings, EnvironmentHandle};
 use crate::{BindingState, Completion, Error, Realm, Value};
 use spite_core::{JsString, Span};
 use spite_parser::ast::{
     ArrowBody, Expr, ExprKind, FunctionBody, FunctionSource, Parameter, StatementKind,
 };
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 #[derive(Clone, Debug)]
@@ -125,7 +125,7 @@ impl Realm {
         let parameters = if separate_parameters {
             std::mem::take(&mut bindings)
         } else {
-            BTreeMap::new()
+            Bindings::default()
         };
         let environment = self.object_work(span, |objects, budget| {
             objects.create_environment(Some(arrow.environment), bindings, budget)
@@ -167,7 +167,7 @@ impl Realm {
         if !matches!(parameters, [parameter] if parameter.is_simple()) {
             for (name, _) in parameters
                 .iter()
-                .flat_map(|parameter| parameter.binding().pattern.bound_names())
+                .flat_map(|parameter| parameter.binding().pattern.iter_bound_names())
             {
                 duplicates |= !names.insert(name);
             }
@@ -220,7 +220,7 @@ impl Realm {
         if separate {
             // ECMA-262 10.2.11: pattern expressions cannot see body vars, even
             // through closures created by defaults or computed property keys.
-            self.push_scope(BTreeMap::new(), span)?;
+            self.push_scope(Bindings::default(), span)?;
         }
         let environment = self
             .execution
@@ -331,7 +331,7 @@ impl Realm {
             .clone();
         let has_lexical_declarations = body.has_lexical_declarations();
         if !self.execution.code.strict && has_lexical_declarations {
-            self.push_scope(BTreeMap::new(), span)?;
+            self.push_scope(Bindings::default(), span)?;
         }
         for statement in body.statements() {
             self.tick(statement.span)?;
@@ -340,7 +340,7 @@ impl Realm {
             {
                 for (name, span) in bindings
                     .iter()
-                    .flat_map(|binding| binding.pattern.bound_names())
+                    .flat_map(|binding| binding.pattern.iter_bound_names())
                 {
                     self.object_work(span, |_, budget| budget.charge(name.len() + 1))?;
                 }
