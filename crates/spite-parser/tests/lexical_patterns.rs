@@ -183,6 +183,43 @@ fn lexical_binding_pattern_diagnostics_snapshot() {
 }
 
 #[test]
+fn late_script_lexical_declarations_check_earlier_var_names() {
+    insta::assert_debug_snapshot!([
+        "if (false) { var name; } let name;",
+        "function name() {} class name {}",
+        "var name; const {name} = {};",
+    ]
+    .map(|source| parse_script(source).unwrap_err()), @r#"
+        [
+            Diagnostic {
+                kind: Syntax,
+                span: Span {
+                    start: 29,
+                    end: 33,
+                },
+                message: "lexical declaration conflicts with var",
+            },
+            Diagnostic {
+                kind: Syntax,
+                span: Span {
+                    start: 25,
+                    end: 29,
+                },
+                message: "lexical declaration conflicts with var",
+            },
+            Diagnostic {
+                kind: Syntax,
+                span: Span {
+                    start: 17,
+                    end: 21,
+                },
+                message: "lexical declaration conflicts with var",
+            },
+        ]
+        "#);
+}
+
+#[test]
 fn patterns_work_in_statement_lists_and_all_lexical_loop_headers() {
     for pattern in [
         "{}",

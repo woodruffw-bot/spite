@@ -1,6 +1,6 @@
 //! Script and direct-eval parsing entry points.
 
-use crate::ast::Script;
+use crate::ast::{Script, StatementKind};
 use crate::lexer::Kind;
 use crate::{ControlContext, Parser, ScopeKind};
 use crate::{directive, validation};
@@ -115,8 +115,14 @@ pub(crate) fn parse_script_contents_with_strictness(
     inherited_strict: bool,
 ) -> Result<Script, Diagnostic> {
     let mut statements = Vec::new();
+    let mut has_lexical_declarations = false;
     while parser.current().kind != Kind::Eof {
-        statements.push(parser.statement(true)?);
+        let statement = parser.statement(true)?;
+        has_lexical_declarations |= matches!(
+            statement.kind,
+            StatementKind::Lexical { .. } | StatementKind::Class(_)
+        );
+        statements.push(statement);
     }
     using::reject_direct_using(
         &statements,
@@ -127,12 +133,22 @@ pub(crate) fn parse_script_contents_with_strictness(
     if strict {
         directive::reject_legacy_tokens(&parser.tokens)?;
     }
-    validation::validate_scope(
-        &statements,
-        strict,
-        ControlContext::default(),
-        &mut Vec::new(),
-        ScopeKind::Variable,
-    )?;
+    let control = ControlContext::default();
+    let mut labels = Vec::new();
+    // Script early errors (16.1.1) only need VarDeclaredNames when a lexical
+    // declaration could conflict with them.
+    if has_lexical_declarations {
+        validation::validate_scope(
+            &statements,
+            strict,
+            control,
+            &mut labels,
+            ScopeKind::Variable,
+        )?;
+    } else {
+        for statement in &statements {
+            validation::validate_statement(statement, strict, control, &mut labels)?;
+        }
+    }
     Ok(Script { statements, strict })
 }

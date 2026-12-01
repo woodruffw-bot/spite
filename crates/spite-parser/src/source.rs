@@ -107,6 +107,9 @@ impl SourceText {
     }
 
     pub(crate) fn original_code_point(&self, offset: usize, scalar: char) -> u32 {
+        if scalar != char::REPLACEMENT_CHARACTER {
+            return scalar as u32;
+        }
         match self
             .surrogates
             .binary_search_by_key(&offset, |&(pos, _)| pos)

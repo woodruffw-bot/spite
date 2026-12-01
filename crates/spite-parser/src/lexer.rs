@@ -125,11 +125,12 @@ impl Lexer {
         let mut newline = false;
         loop {
             while let Some(c) = self.peek() {
-                if !is_space(c) && !is_line(c) {
+                let line_terminator = is_line(c);
+                if !line_terminator && !is_space(c) {
                     break;
                 }
-                newline |= is_line(c);
-                self.bump();
+                newline |= line_terminator;
+                self.pos += c.len_utf8();
             }
             if self.rest().starts_with("//")
                 || self.html_comment(goal, newline)
@@ -167,7 +168,7 @@ impl Lexer {
         let mut escaped = false;
         let mut legacy = false;
         let kind = if id_start(c) || c == '\\' {
-            let (name, had_escape) = self.identifier()?;
+            let (name, had_escape) = self.identifier(c)?;
             escaped = had_escape;
             match (name.as_str(), escaped) {
                 ("null", false) => Kind::Literal(Literal::Null),
@@ -392,15 +393,15 @@ impl Lexer {
     }
 
     // https://262.ecma-international.org/17.0/#sec-identifier-names
-    fn identifier(&mut self) -> Result<(String, bool), Diagnostic> {
+    fn identifier(&mut self, first: char) -> Result<(String, bool), Diagnostic> {
         let mut name = String::new();
+        // The caller already checked the first literal code point.
+        if first != '\\' {
+            self.pos += first.len_utf8();
+            name.push(first);
+        }
         let mut escaped = false;
         while let Some(c) = self.peek() {
-            let valid = if name.is_empty() {
-                id_start
-            } else {
-                id_continue
-            };
             if c == '\\' {
                 let start = self.pos;
                 self.bump();
@@ -408,6 +409,11 @@ impl Lexer {
                     return Err(self.syntax(start, "identifier escape must use \\u"));
                 }
                 let cp = self.unicode_escape(start)?;
+                let valid = if name.is_empty() {
+                    id_start
+                } else {
+                    id_continue
+                };
                 let c = char::from_u32(cp).filter(|c| valid(*c)).ok_or_else(|| {
                     self.syntax(
                         start,
@@ -420,8 +426,8 @@ impl Lexer {
                 })?;
                 name.push(c);
                 escaped = true;
-            } else if valid(c) {
-                self.bump();
+            } else if id_continue(c) {
+                self.pos += c.len_utf8();
                 name.push(c);
             } else {
                 break;
