@@ -131,10 +131,7 @@ impl Realm {
                 let value = self.expression(value)?;
                 self.private_in(&name.name, value, expr.span)?
             }
-            ExprKind::Identifier(name) => {
-                let mut reference = self.resolve(name, expr.span)?;
-                self.get(&mut reference, expr.span)?
-            }
+            ExprKind::Identifier(name) => self.read_identifier(name, expr.span)?,
             ExprKind::Parenthesized(inner) => self.expression(inner)?,
             ExprKind::Member(..) | ExprKind::SuperProperty(_) | ExprKind::OptionalChain { .. } => {
                 let mut reference = self.reference(expr)?;

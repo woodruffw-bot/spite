@@ -1,6 +1,6 @@
 //! Identifier resolution and Reference GetValue/PutValue.
 
-use crate::environment::BindingState;
+use crate::environment::{BindingState, EnvironmentHandle};
 use crate::reference::Reference;
 use crate::{Error, ExceptionKind, ObjectHandle, Realm, Value};
 use spite_core::{JsString, Span};
@@ -12,6 +12,30 @@ impl Realm {
         name: &'a str,
         span: Span,
     ) -> Result<Reference<'a>, Error> {
+        self.resolve_identifier(
+            name,
+            span,
+            |handle, _| Ok(Reference::Lexical(handle, name.into())),
+            |_, reference| Ok(reference),
+        )
+    }
+
+    pub(crate) fn read_identifier(&mut self, name: &str, span: Span) -> Result<Value, Error> {
+        self.resolve_identifier(
+            name,
+            span,
+            |_, binding| lexical_value(binding, name, span),
+            |realm, mut reference| realm.get(&mut reference, span),
+        )
+    }
+
+    fn resolve_identifier<'a, T>(
+        &mut self,
+        name: &'a str,
+        span: Span,
+        lexical: impl FnOnce(EnvironmentHandle, &BindingState) -> Result<T, Error>,
+        non_lexical: impl FnOnce(&mut Self, Reference<'a>) -> Result<T, Error>,
+    ) -> Result<T, Error> {
         let mut next = self.execution.scopes.last().cloned();
         while let Some(handle) = next {
             self.tick(span)?;
@@ -20,11 +44,12 @@ impl Realm {
                 .objects
                 .environment(&handle)
                 .expect("active environment");
-            if scope.bindings.contains_key(name) {
-                return Ok(Reference::Lexical(handle, name.into()));
+            if let Some(binding) = scope.bindings.get(name) {
+                return lexical(handle, binding);
             }
             if let Some(binding) = scope.imports.get(name) {
-                return Ok(Reference::Import(binding.clone()));
+                let reference = Reference::Import(binding.clone());
+                return non_lexical(self, reference);
             }
 
             // Release the heap borrow before observable unscopables getters.
@@ -33,27 +58,31 @@ impl Realm {
             if let Some(object) = object
                 && self.with_has_binding(&object, name, span)?
             {
-                return Ok(Reference::ObjectBinding {
-                    object,
-                    name: name.into(),
-                });
+                return non_lexical(
+                    self,
+                    Reference::ObjectBinding {
+                        object,
+                        name: name.into(),
+                    },
+                );
             }
         }
         if self.record.unsupported_host_globals.contains(name)
             && self.global_own(name, span)?.is_none()
         {
-            return Ok(Reference::UnsupportedGlobal(name.into()));
+            return non_lexical(self, Reference::UnsupportedGlobal(name.into()));
         }
         let object = self.global_object();
         let key = JsString::from(name);
-        Ok(if self.has_property(&object, &key, span)? {
+        let reference = if self.has_property(&object, &key, span)? {
             Reference::Global {
                 name: name.into(),
                 key,
             }
         } else {
             Reference::Unresolvable(name.into())
-        })
+        };
+        non_lexical(self, reference)
     }
 
     pub(crate) fn reference<'a>(&mut self, target: &'a Expr) -> Result<Reference<'a>, Error> {
@@ -125,21 +154,14 @@ impl Realm {
                 let key = JsString::from(name.as_ref());
                 self.get_object_binding(object, name, &key, span)
             }
-            Reference::Lexical(handle, name) => self
-                .agent
-                .objects
-                .environment(handle)
-                .expect("resolved environment")
-                .bindings[name.as_ref()]
-            .value
-            .clone()
-            .ok_or_else(|| {
-                Self::exception(
-                    ExceptionKind::ReferenceError,
-                    span,
-                    format!("{name} is uninitialized"),
-                )
-            }),
+            Reference::Lexical(handle, name) => {
+                let environment = self
+                    .agent
+                    .objects
+                    .environment(handle)
+                    .expect("resolved environment");
+                lexical_value(&environment.bindings[name.as_ref()], name, span)
+            }
             Reference::Global { name, key } => self.get_global(name, key, span),
             Reference::Unresolvable(name) => Err(Self::exception(
                 ExceptionKind::ReferenceError,
@@ -322,4 +344,14 @@ impl Realm {
         }
         Ok(())
     }
+}
+
+fn lexical_value(binding: &BindingState, name: &str, span: Span) -> Result<Value, Error> {
+    binding.value.clone().ok_or_else(|| {
+        Realm::exception(
+            ExceptionKind::ReferenceError,
+            span,
+            format!("{name} is uninitialized"),
+        )
+    })
 }
