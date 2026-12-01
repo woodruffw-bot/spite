@@ -1,3 +1,5 @@
+mod punctuator;
+
 use crate::ast::{Literal, TemplateElement};
 use crate::source::SourceText;
 use spite_source::{Diagnostic, DiagnosticKind, JsString, Span};
@@ -200,31 +202,7 @@ impl Lexer {
                 continuation,
             }
         } else {
-            // Maximal munch keeps multi-character operators intact.
-            const PUNCT: &[&str] = &[
-                ">>>=", "===", "!==", ">>>", "**=", "<<=", ">>=", "&&=", "||=", "??=", "...", "=>",
-                "++", "--", "**", "==", "!=", "<=", ">=", "&&", "||", "??", "<<", ">>", "+=", "-=",
-                "*=", "/=", "%=", "&=", "|=", "^=", "?.", "(", ")", "{", "}", "[", "]", ";", ",",
-                ":", "?", "+", "-", "*", "/", "%", "!", "~", "<", ">", "&", "|", "^", "=", ".",
-                "#",
-            ];
-            let Some(punct) = PUNCT.iter().find(|p| {
-                self.rest().starts_with(**p)
-                    // PrivateIdentifier's hash must immediately precede an
-                    // IdentifierName; malformed hashes stay lexical errors.
-                    && !(**p == "#"
-                        && !self
-                            .rest()
-                            .chars()
-                            .nth(1)
-                            .is_some_and(|c| id_start(c) || c == '\\'))
-                    && !(**p == "?."
-                        && self
-                            .rest()
-                            .as_bytes()
-                            .get(2)
-                            .is_some_and(u8::is_ascii_digit))
-            }) else {
+            let Some(punct) = punctuator::scan(self.rest()) else {
                 self.bump();
                 return Err(self.syntax(start, "unexpected character"));
             };
@@ -701,6 +679,32 @@ mod tests {
 
     fn scan(source: &str, goal: Goal) -> Result<Token, Diagnostic> {
         Lexer::new(Rc::new(SourceText::from_str(source)), SourceGoal::Script).next(goal)
+    }
+
+    #[test]
+    fn punctuators_take_the_longest_prefix_allowed_by_the_grammar() {
+        assert_eq!(
+            tokens(">>>= >>> >>= >> >= > ??= ?? ?. ?.5 ... . #π").unwrap(),
+            [
+                Kind::Punct(">>>="),
+                Kind::Punct(">>>"),
+                Kind::Punct(">>="),
+                Kind::Punct(">>"),
+                Kind::Punct(">="),
+                Kind::Punct(">"),
+                Kind::Punct("??="),
+                Kind::Punct("??"),
+                Kind::Punct("?."),
+                Kind::Punct("?"),
+                Kind::Literal(Literal::Number(0.5)),
+                Kind::Punct("..."),
+                Kind::Punct("."),
+                Kind::Punct("#"),
+                Kind::Word("π".into()),
+                Kind::Eof,
+            ]
+        );
+        assert_eq!(scan("#5", Goal::Div).unwrap_err().span, Span::new(0, 1));
     }
 
     #[test]
