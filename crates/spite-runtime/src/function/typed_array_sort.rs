@@ -207,10 +207,12 @@ mod tests {
         const SETUP: &str =
             "let numbers=new Uint8Array([2,1]);let integers=BigUint64Array.of(256n);";
 
-        // Derive the explicit fixture cap from the identical unlimited setup,
-        // including its unreachable temporaries before the first collection.
-        // No intrinsic-count constant or extra per-test allowance is needed.
-        let mut probe = Realm::default();
+        // Both realms use the heap-quota path. Include unreachable temporaries
+        // from setup when deriving the cap for the second realm.
+        let mut probe = Realm::new(Limits {
+            max_heap_entries: Some(usize::MAX),
+            ..Limits::default()
+        });
         probe.eval(SETUP).unwrap();
         probe.eval("numbers").unwrap();
         probe.eval("integers").unwrap();
