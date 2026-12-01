@@ -727,12 +727,14 @@ pub struct BindingPattern {
 
 impl BindingPattern {
     /// Iterates over bound identifier names and spans in source order.
+    #[inline]
     pub fn iter_bound_names(&self) -> impl Iterator<Item = (&str, Span)> {
-        let (identifier, names) = match &self.kind {
-            BindingPatternKind::Identifier(name) => (Some((name.as_str(), self.span)), Vec::new()),
-            _ => (None, self.bound_names()),
-        };
-        identifier.into_iter().chain(names)
+        match &self.kind {
+            BindingPatternKind::Identifier(name) => Some((name.as_str(), self.span))
+                .into_iter()
+                .chain(Vec::new()),
+            _ => None.into_iter().chain(self.bound_names()),
+        }
     }
 
     /// Collects bound identifier names and their source ranges in source order.

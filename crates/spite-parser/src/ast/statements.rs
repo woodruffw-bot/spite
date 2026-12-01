@@ -71,7 +71,7 @@ pub(crate) struct StatementList(Rc<StatementListData>);
 
 struct StatementListData {
     statements: Box<[Statement]>,
-    index: Mutex<Option<StatementIndex>>,
+    index: Mutex<Option<Box<StatementIndex>>>,
     declarations: OnceCell<Box<DeclarationIndex>>,
 }
 
@@ -195,7 +195,7 @@ impl StatementList {
         child: StatementChild,
     ) -> Result<Option<StatementId>, TryReserveError> {
         let mut index = self.0.index.lock().expect("statement index");
-        let index = index.get_or_insert_with(StatementIndex::default);
+        let index = index.get_or_insert_with(Box::default);
         if let Some(&id) = index.ids.get(&(parent, child)) {
             return Ok(Some(id));
         }
