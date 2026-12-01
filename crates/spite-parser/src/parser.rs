@@ -40,7 +40,7 @@ pub(crate) struct Parser {
     pub(crate) scan_error: Option<Diagnostic>,
     pub(crate) lookahead_error: Option<Diagnostic>,
     pub(crate) tokens: Vec<Token>,
-    pub(crate) scan_checkpoints: Vec<checkpoint::ScanCheckpoint>,
+    pub(crate) regexp_checkpoints: Vec<checkpoint::RegExpCheckpoint>,
     pub(crate) index: usize,
     pub(crate) depth: usize,
     pub(crate) allow_in: bool,
@@ -70,7 +70,6 @@ impl Parser {
         goal: SourceGoal,
     ) -> Result<Self, Diagnostic> {
         let mut lexer = Lexer::new(source.clone(), goal);
-        let checkpoint = checkpoint::ScanCheckpoint::new(&lexer, &[]);
         let initial = if goal == SourceGoal::Function {
             Goal::RegExp
         } else {
@@ -95,7 +94,7 @@ impl Parser {
             scan_error: None,
             lookahead_error: None,
             tokens,
-            scan_checkpoints: vec![checkpoint],
+            regexp_checkpoints: Vec::new(),
             index: 0,
             depth: 0,
             allow_in: true,
@@ -156,6 +155,7 @@ impl Parser {
             (true, false) => Goal::RegExp,
             (true, true) => Goal::RegExpOrTemplateTail,
         };
+        let start = self.lexer.checkpoint();
         let token = self.lexer.next(goal)?;
         match &token.kind {
             Kind::Template {
@@ -175,6 +175,7 @@ impl Parser {
                     self.template_braces.push(0);
                 }
             }
+            Kind::Punct("/" | "/=") => self.checkpoint_regexp(start),
             Kind::Punct(punct) => {
                 if let Some(depth) = self.template_braces.last_mut() {
                     if *punct == "{" {

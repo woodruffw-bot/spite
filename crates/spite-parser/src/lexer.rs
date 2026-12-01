@@ -132,16 +132,19 @@ impl Lexer {
                 newline |= line_terminator;
                 self.pos += c.len_utf8();
             }
-            if self.rest().starts_with("//")
+            let rest = self.rest();
+            // The comment forms below all start with one of these bytes.
+            if !matches!(rest.as_bytes().first(), Some(b'/' | b'<' | b'-' | b'#')) {
+                break;
+            }
+            if rest.starts_with("//")
                 || self.html_comment(goal, newline)
-                || (goal == Goal::HashbangOrRegExp
-                    && self.pos == 0
-                    && self.rest().starts_with("#!"))
+                || (goal == Goal::HashbangOrRegExp && self.pos == 0 && rest.starts_with("#!"))
             {
                 while self.peek().is_some_and(|c| !is_line(c)) {
                     self.bump();
                 }
-            } else if self.rest().starts_with("/*") {
+            } else if rest.starts_with("/*") {
                 let start = self.pos;
                 self.pos += 2;
                 while !self.rest().starts_with("*/") {

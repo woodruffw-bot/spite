@@ -62,7 +62,7 @@ use ast::{
     ModuleRequest, ObjectElement, ObjectProperty, Parameter, PrivateIdentifier, PropertyKind,
     PropertyName, Statement, StatementKind, SwitchClause, TemplateElement, UnaryOp, UpdateOp,
 };
-use lexer::{Kind, Lexer, Token};
+use lexer::{Kind, Token};
 use parser::{AwaitContext, Parser, YieldContext};
 use spite_source::{Diagnostic, DiagnosticKind, JsString, Span};
 use std::collections::BTreeSet;
