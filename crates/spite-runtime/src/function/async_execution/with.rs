@@ -1,9 +1,9 @@
 //! Suspended WithStatement object evaluation and scope restoration (14.11.2).
 
-use super::{AsyncExecutionData, Step, active_statement, child_location};
-use crate::object::async_execution::{AsyncStatementFrame, StatementChild};
+use super::{AsyncExecutionData, Step, active_statement, child_statement_id};
+use crate::object::async_execution::AsyncStatementFrame;
 use crate::{Error, Realm, Value};
-use spite_parser::ast::StatementKind;
+use spite_parser::ast::{StatementChild, StatementKind};
 
 impl Realm {
     pub(super) fn enter_async_with(
@@ -20,7 +20,7 @@ impl Realm {
             message: "async with continuation allocation failed".into(),
         })?;
         let location = data.statement.take().expect("with source location");
-        let body = child_location(&location, StatementChild::WithBody, statement.span)?;
+        let body = child_statement_id(&data.body, location, StatementChild::Body, statement.span)?;
         let environment = self.enter_with_environment(value, object.span, statement.span)?;
         data.frames.push(AsyncStatementFrame::With(environment));
         data.next = Some(body);

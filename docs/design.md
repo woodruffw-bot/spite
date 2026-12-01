@@ -55,7 +55,8 @@ and restore the caller's state on return or failure.
 Ordinary and exotic object operations share property descriptor validation.
 The evaluator tracks normal and abrupt completions separately from host
 failures. Ordinary and resumable execution share frames for `try` completions
-and synchronous iterator loops.
+and synchronous iterator loops. Resumable frames refer to statements by IDs
+scoped to their shared source body.
 
 ## Memory and resource accounting
 

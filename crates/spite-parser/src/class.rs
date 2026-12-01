@@ -244,7 +244,7 @@ impl Parser {
                 name: None,
                 parameters: Rc::from([]),
                 body: FunctionBody {
-                    statements: Rc::from([]),
+                    statements: Vec::new().into(),
                     strict: false,
                 },
                 source: source.clone(),

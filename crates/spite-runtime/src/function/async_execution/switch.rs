@@ -1,14 +1,14 @@
 //! CaseBlock selection, shared lexical scope and fall-through (14.12.2–4).
 
 use super::{
-    AsyncAwaitAction, AsyncExecutionData, FrameStep, Step, active_statement, child_location,
+    AsyncAwaitAction, AsyncExecutionData, FrameStep, Step, active_statement, child_statement_id,
     expression,
 };
 use crate::declaration;
-use crate::object::async_execution::{AsyncStatementFrame, AsyncSwitchCursor, StatementChild};
+use crate::object::async_execution::{AsyncStatementFrame, AsyncSwitchCursor};
 use crate::object::async_expression::ExprRoot;
 use crate::{Completion, Error, Realm, Value};
-use spite_parser::ast::StatementKind;
+use spite_parser::ast::{StatementChild, StatementKind};
 use std::collections::BTreeMap;
 
 impl Realm {
@@ -119,9 +119,10 @@ impl Realm {
                     cursor.statement = 0;
                     continue;
                 }
-                let location = child_location(
-                    &cursor.location,
-                    StatementChild::SwitchBody {
+                let location = child_statement_id(
+                    &data.body,
+                    cursor.location,
+                    StatementChild::Switch {
                         clause: cursor.clause,
                         statement: cursor.statement,
                     },

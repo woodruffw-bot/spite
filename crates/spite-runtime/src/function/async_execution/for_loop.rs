@@ -1,16 +1,14 @@
 //! Suspended ForStatement and CreatePerIterationEnvironment (14.7.4.2–4).
 
 use super::{
-    AsyncAwaitAction, AsyncExecutionData, FrameStep, Step, active_statement, child_location,
+    AsyncAwaitAction, AsyncExecutionData, FrameStep, Step, active_statement, child_statement_id,
     expression,
 };
-use crate::object::async_execution::{
-    AsyncForCursor, AsyncForPhase, AsyncStatementFrame, StatementChild,
-};
+use crate::object::async_execution::{AsyncForCursor, AsyncForPhase, AsyncStatementFrame};
 use crate::object::async_expression::ExprRoot;
 use crate::{Completion, Error, Realm, Value};
 use spite_core::Span;
-use spite_parser::ast::{Expr, ForInitializer, StatementKind};
+use spite_parser::ast::{Expr, ForInitializer, StatementChild, StatementKind};
 
 pub(super) fn header_expression(data: &AsyncExecutionData) -> &Expr {
     let Some(AsyncStatementFrame::For(cursor)) = data.frames.last() else {
@@ -143,9 +141,10 @@ impl Realm {
             AsyncForPhase::Test => {
                 if self.to_boolean(&value) {
                     let span = active_statement(&data.body, Some(&cursor.location)).span;
-                    data.next = Some(child_location(
-                        &cursor.location,
-                        StatementChild::ForBody,
+                    data.next = Some(child_statement_id(
+                        &data.body,
+                        cursor.location,
+                        StatementChild::Body,
                         span,
                     )?);
                     cursor.phase = AsyncForPhase::Body;

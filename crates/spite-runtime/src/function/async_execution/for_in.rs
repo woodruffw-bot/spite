@@ -1,8 +1,9 @@
 //! Suspended EnumerateObjectProperties with live descriptors and prototypes (14.7.5.9–10).
 
-use super::{AsyncExecutionData, FrameStep, Step, active_statement, child_location};
-use crate::object::async_execution::{AsyncStatementFrame, StatementChild};
+use super::{AsyncExecutionData, FrameStep, Step, active_statement, child_statement_id};
+use crate::object::async_execution::AsyncStatementFrame;
 use crate::{Completion, Error, Realm, Value};
+use spite_parser::ast::StatementChild;
 
 impl Realm {
     pub(super) fn async_for_in_step(
@@ -16,9 +17,10 @@ impl Realm {
             let span = active_statement(&data.body, Some(&cursor.location)).span;
             let next = self.for_in_next(&mut cursor.iterator, span)?;
             let body = if next.is_some() {
-                Some(child_location(
-                    &cursor.location,
-                    StatementChild::ForInBody,
+                Some(child_statement_id(
+                    &data.body,
+                    cursor.location,
+                    StatementChild::Body,
                     span,
                 )?)
             } else {

@@ -6,12 +6,13 @@ use crate::object::async_binding::{
     AsyncPatternBinding, BindingChild, BindingCursor, BindingCursorKind, BindingRoot,
     ObjectBindingCursor, ObjectBindingPhase,
 };
-use crate::object::async_execution::{AsyncStatementFrame, StatementLocation};
+use crate::object::async_execution::AsyncStatementFrame;
 use crate::object::async_expression::ExprRoot;
 use crate::{Completion, Error, Realm, Value};
 use spite_core::Span;
 use spite_parser::ast::{
-    ArrowBody, BindingPattern, BindingPatternKind, Expr, ForBinding, PropertyName, StatementKind,
+    ArrowBody, BindingPattern, BindingPatternKind, Expr, ForBinding, PropertyName, StatementId,
+    StatementKind,
 };
 
 pub(super) fn has_binding_await(pattern: &BindingPattern) -> bool {
@@ -40,7 +41,7 @@ pub(super) fn has_binding_await(pattern: &BindingPattern) -> bool {
 
 pub(super) fn pattern_at<'a>(
     body: &'a ArrowBody,
-    location: Option<&StatementLocation>,
+    location: Option<&StatementId>,
     frames: &[AsyncStatementFrame],
     root: BindingRoot,
     path: &[BindingChild],

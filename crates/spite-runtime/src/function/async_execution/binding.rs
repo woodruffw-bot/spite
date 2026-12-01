@@ -2,17 +2,16 @@
 
 use super::{AsyncExecutionData, Step, active_statement, expression};
 use crate::object::async_binding::BindingRoot;
-use crate::object::async_execution::{AsyncForPhase, AsyncStatementFrame, StatementLocation};
-use crate::object::async_expression::ExprRoot;
-use crate::object::async_expression::ExpressionCompletion;
+use crate::object::async_execution::{AsyncForPhase, AsyncStatementFrame};
+use crate::object::async_expression::{ExprRoot, ExpressionCompletion};
 use crate::{Completion, Error, Realm, Value};
 #[cfg(feature = "annex_b")]
 use spite_parser::ast::ForBinding;
 use spite_parser::ast::{
-    ArrowBody, BindingElement, BindingPatternKind, ForInitializer, StatementKind,
+    ArrowBody, BindingElement, BindingPatternKind, ForInitializer, StatementId, StatementKind,
 };
 
-pub(super) fn binding_location(data: &AsyncExecutionData) -> Option<&StatementLocation> {
+pub(super) fn binding_location(data: &AsyncExecutionData) -> Option<&StatementId> {
     match data.frames.last() {
         Some(AsyncStatementFrame::For(cursor))
             if matches!(cursor.phase, AsyncForPhase::Initialize) =>
@@ -38,7 +37,7 @@ pub(super) struct BindingSource<'body> {
 
 pub(super) fn binding_source<'body>(
     body: &'body ArrowBody,
-    location: Option<&StatementLocation>,
+    location: Option<&StatementId>,
 ) -> BindingSource<'body> {
     let (elements, kind): (&[BindingElement], _) = match &active_statement(body, location).kind {
         StatementKind::Lexical { bindings, .. }

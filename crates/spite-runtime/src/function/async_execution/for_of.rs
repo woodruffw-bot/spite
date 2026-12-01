@@ -1,8 +1,9 @@
 //! Synchronous ForOf iteration with suspended source expressions and bodies.
 
-use super::{AsyncExecutionData, FrameStep, Step, active_statement, child_location};
-use crate::object::async_execution::{AsyncStatementFrame, StatementChild};
+use super::{AsyncExecutionData, FrameStep, Step, active_statement, child_statement_id};
+use crate::object::async_execution::AsyncStatementFrame;
 use crate::{Completion, Error, Realm};
+use spite_parser::ast::StatementChild;
 
 impl Realm {
     pub(super) fn async_for_of_step(
@@ -16,9 +17,10 @@ impl Realm {
             let span = active_statement(&data.body, Some(&cursor.location)).span;
             let next = self.step_for_of(&mut cursor.frame, span)?;
             let body = if next.is_some() {
-                Some(child_location(
-                    &cursor.location,
-                    StatementChild::ForOfBody,
+                Some(child_statement_id(
+                    &data.body,
+                    cursor.location,
+                    StatementChild::Body,
                     span,
                 )?)
             } else {

@@ -1,16 +1,14 @@
 //! Awaited while/do-while conditions, body completions and unlabelled control.
 
 use super::{
-    AsyncAwaitAction, AsyncExecutionData, FrameStep, Step, active_statement, child_location,
+    AsyncAwaitAction, AsyncExecutionData, FrameStep, Step, active_statement, child_statement_id,
     expression,
 };
-use crate::object::async_execution::{
-    AsyncLoopCursor, AsyncLoopPhase, AsyncStatementFrame, StatementChild,
-};
+use crate::object::async_execution::{AsyncLoopCursor, AsyncLoopPhase, AsyncStatementFrame};
 use crate::object::async_expression::ExprRoot;
 use crate::{Completion, Error, Realm, Value};
 use spite_core::Span;
-use spite_parser::ast::StatementKind;
+use spite_parser::ast::{StatementChild, StatementKind};
 
 fn allocation_error(span: Span) -> Error {
     Error::Limit {
@@ -39,7 +37,12 @@ impl Realm {
             AsyncLoopPhase::Test
         };
         if body_first {
-            data.next = Some(child_location(&location, StatementChild::LoopBody, span)?);
+            data.next = Some(child_statement_id(
+                &data.body,
+                location,
+                StatementChild::Body,
+                span,
+            )?);
         }
         data.frames.push(AsyncStatementFrame::Loop(AsyncLoopCursor {
             location,
@@ -79,7 +82,7 @@ impl Realm {
             return Ok(Step::Complete(Completion::Normal(Some(cursor.value))));
         }
         let span = active_statement(&data.body, Some(&cursor.location)).span;
-        let body = child_location(&cursor.location, StatementChild::LoopBody, span)?;
+        let body = child_statement_id(&data.body, cursor.location, StatementChild::Body, span)?;
         cursor.phase = AsyncLoopPhase::Body;
         data.frames.push(AsyncStatementFrame::Loop(cursor));
         data.next = Some(body);

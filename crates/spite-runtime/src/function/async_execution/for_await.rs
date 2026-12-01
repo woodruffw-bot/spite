@@ -1,13 +1,14 @@
 //! Async ForIn/OfBodyEvaluation and AsyncIteratorClose (14.7.5, 7.4).
 
 use super::{
-    AsyncAwaitAction, AsyncExecutionData, FrameStep, Step, active_statement, child_location,
+    AsyncAwaitAction, AsyncExecutionData, FrameStep, Step, active_statement, child_statement_id,
 };
 use crate::error::{LanguageException, language_result};
 use crate::function::IteratorRecord;
-use crate::object::async_execution::{AsyncForAwaitPhase, AsyncStatementFrame, StatementChild};
+use crate::object::async_execution::{AsyncForAwaitPhase, AsyncStatementFrame};
 use crate::{Completion, Error, ExceptionKind, Realm, Value};
 use spite_core::{JsString, Span, WellKnownSymbol};
+use spite_parser::ast::StatementChild;
 
 impl Realm {
     pub(super) fn get_async_iterator(
@@ -91,7 +92,7 @@ impl Realm {
         }
         // Async iterator values are raw. Only the sync adapter unwraps values.
         let value = self.get_property(&result, &JsString::from("value"), span)?;
-        let body = child_location(&cursor.location, StatementChild::ForOfBody, span)?;
+        let body = child_statement_id(&data.body, cursor.location, StatementChild::Body, span)?;
         let Some(AsyncStatementFrame::ForAwait(cursor)) = data.frames.last_mut() else {
             unreachable!("async binding cursor")
         };

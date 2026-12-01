@@ -1,13 +1,11 @@
 //! Nested source BlockStatement cursors and lexical disposal (14.2.3).
 
-use super::{AsyncExecutionData, Step, active_statement, child_location};
+use super::{AsyncExecutionData, Step, active_statement, child_statement_id};
 use crate::declaration;
-use crate::object::async_execution::{
-    AsyncBlockCursor, AsyncStatementFrame, StatementChild, StatementLocation,
-};
+use crate::object::async_execution::{AsyncBlockCursor, AsyncStatementFrame};
 use crate::{Completion, Error, Realm};
 use spite_core::Span;
-use spite_parser::ast::{ArrowBody, StatementKind};
+use spite_parser::ast::{ArrowBody, StatementChild, StatementKind};
 use std::collections::BTreeMap;
 
 fn allocation_error(span: Span) -> Error {
@@ -52,8 +50,9 @@ impl Realm {
                 let completion = self.finish_async_block(block, Ok(Completion::Normal(None)))?;
                 return Ok(Step::Complete(completion));
             }
-            let location = child_location(
-                &block.location,
+            let location = child_statement_id(
+                &data.body,
+                block.location,
                 StatementChild::Block(block.index),
                 block.span,
             )?;
@@ -69,10 +68,7 @@ impl Realm {
             if data.index == body.statements().len() {
                 return Ok(Step::Finish(Completion::Normal(data.normal.take())));
             }
-            let location = StatementLocation {
-                root: data.index,
-                children: Vec::new(),
-            };
+            let location = body.statement_id(data.index).expect("top-level statement");
             data.index += 1;
             location
         };

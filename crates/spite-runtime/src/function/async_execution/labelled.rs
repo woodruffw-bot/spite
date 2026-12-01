@@ -1,10 +1,10 @@
 //! LabelledEvaluation without a lexical environment (14.13).
 
-use super::{AsyncExecutionData, Step, active_statement, child_location};
-use crate::object::async_execution::{AsyncStatementFrame, StatementChild};
+use super::{AsyncExecutionData, Step, active_statement, child_statement_id};
+use crate::object::async_execution::AsyncStatementFrame;
 use crate::{Completion, Error, Realm};
 use spite_core::Span;
-use spite_parser::ast::StatementKind;
+use spite_parser::ast::{StatementChild, StatementKind};
 
 // Only a direct chain of labels belongs to an iteration statement. The caller
 // has popped its loop cursor, leaving those label frames immediately below it.
@@ -40,7 +40,7 @@ impl Realm {
             message: "async label continuation allocation failed".into(),
         })?;
         let location = data.statement.take().expect("label source location");
-        let body = child_location(&location, StatementChild::LabelBody, span)?;
+        let body = child_statement_id(&data.body, location, StatementChild::Body, span)?;
         data.frames.push(AsyncStatementFrame::Label(location));
         data.next = Some(body);
         Ok(Step::Continue)

@@ -21,7 +21,7 @@ mod source;
 mod switch;
 mod with;
 
-use source::{active_statement, child_location};
+use source::{active_statement, child_statement_id};
 
 use super::async_native::AsyncResumeKind;
 use super::ordinary::OrdinaryInvocation;
@@ -479,12 +479,7 @@ impl Realm {
     }
 
     fn async_source_statement(&mut self, data: &mut AsyncExecutionData) -> Result<Step, Error> {
-        if let Some(index) = data.function.module_default()
-            && data
-                .statement
-                .as_ref()
-                .is_some_and(|location| location.root == index && location.children.is_empty())
-        {
+        if data.is_module_default() {
             return self.async_module_default_step(data);
         }
         let statement = active_statement(&data.body, data.statement.as_ref());

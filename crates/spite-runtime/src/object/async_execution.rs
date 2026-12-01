@@ -11,7 +11,7 @@ use crate::try_statement::TryFrame;
 use crate::{Completion, Reference, Value};
 use spite_core::{JsSymbol, Span};
 use spite_heap::{Handle, Trace};
-use spite_parser::ast::ArrowBody;
+use spite_parser::ast::{ArrowBody, StatementId};
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum AsyncAwaitAction {
@@ -39,32 +39,9 @@ pub(crate) enum AsyncAwaitAction {
     BindingKey,
 }
 
-#[derive(Clone, Copy, Debug)]
-pub(crate) enum StatementChild {
-    Block(usize),
-    IfConsequent,
-    IfAlternate,
-    TryBody,
-    CatchBody,
-    FinallyBody,
-    LoopBody,
-    ForOfBody,
-    ForBody,
-    ForInBody,
-    LabelBody,
-    WithBody,
-    SwitchBody { clause: usize, statement: usize },
-}
-
-#[derive(Debug)]
-pub(crate) struct StatementLocation {
-    pub root: usize,
-    pub children: Vec<StatementChild>,
-}
-
 #[derive(Debug)]
 pub(crate) struct AsyncBlockCursor {
-    pub location: StatementLocation,
+    pub location: StatementId,
     pub index: usize,
     pub environment: Option<EnvironmentHandle>,
     pub span: Span,
@@ -73,13 +50,13 @@ pub(crate) struct AsyncBlockCursor {
 
 #[derive(Debug)]
 pub(crate) struct AsyncTryCursor {
-    pub location: StatementLocation,
+    pub location: StatementId,
     pub frame: TryFrame,
 }
 
 #[derive(Debug)]
 pub(crate) struct AsyncLoopCursor {
-    pub location: StatementLocation,
+    pub location: StatementId,
     pub phase: AsyncLoopPhase,
     pub value: Value,
 }
@@ -100,7 +77,7 @@ pub(crate) enum AsyncForPhase {
 
 #[derive(Debug)]
 pub(crate) struct AsyncForCursor {
-    pub location: StatementLocation,
+    pub location: StatementId,
     pub phase: AsyncForPhase,
     pub environment: Option<EnvironmentHandle>,
     pub disposable: bool,
@@ -109,13 +86,13 @@ pub(crate) struct AsyncForCursor {
 
 #[derive(Debug)]
 pub(crate) struct AsyncIterationHead {
-    pub location: StatementLocation,
+    pub location: StatementId,
     pub environment: Option<EnvironmentHandle>,
 }
 
 #[derive(Debug)]
 pub(crate) struct AsyncForOfCursor {
-    pub location: StatementLocation,
+    pub location: StatementId,
     pub frame: ForOfFrame,
 }
 
@@ -138,7 +115,7 @@ impl AsyncForAwaitPhase {
 
 #[derive(Debug)]
 pub(crate) struct AsyncForAwaitCursor {
-    pub location: StatementLocation,
+    pub location: StatementId,
     pub iterator: IteratorRecord,
     pub value: Value,
     pub phase: AsyncForAwaitPhase,
@@ -146,14 +123,14 @@ pub(crate) struct AsyncForAwaitCursor {
 
 #[derive(Debug)]
 pub(crate) struct AsyncForInCursor {
-    pub location: StatementLocation,
+    pub location: StatementId,
     pub iterator: crate::for_in::ForInIterator,
     pub value: Value,
 }
 
 #[derive(Debug)]
 pub(crate) struct AsyncSwitchCursor {
-    pub location: StatementLocation,
+    pub location: StatementId,
     pub environment: Option<EnvironmentHandle>,
     pub clause: usize,
     pub statement: usize,
@@ -184,7 +161,7 @@ pub(crate) enum AsyncStatementFrame {
     ForOf(AsyncForOfCursor),
     ForAwait(AsyncForAwaitCursor),
     ForIn(AsyncForInCursor),
-    Label(StatementLocation),
+    Label(StatementId),
     #[cfg(feature = "annex_b")]
     LegacyIterationTarget(Span),
 }
@@ -322,8 +299,8 @@ pub(crate) struct AsyncExecutionData {
     pub expression_classes: Vec<super::async_expression::AsyncClassExpression>,
     pub assignment_patterns: Vec<super::async_assignment::AsyncAssignmentPattern>,
     pub index: usize,
-    pub statement: Option<StatementLocation>,
-    pub next: Option<StatementLocation>,
+    pub statement: Option<StatementId>,
+    pub next: Option<StatementId>,
     pub frames: Vec<AsyncStatementFrame>,
     pub normal: Option<Value>,
     pub pending: AsyncAwaitAction,
@@ -333,6 +310,16 @@ pub(crate) struct AsyncExecutionData {
 }
 
 impl AsyncExecutionData {
+    pub(crate) fn is_module_default(&self) -> bool {
+        let ArrowBody::Block(body) = &self.body else {
+            return false;
+        };
+        self.function
+            .module_default()
+            .and_then(|index| body.statement_id(index))
+            .is_some_and(|default| self.statement == Some(default))
+    }
+
     fn pattern_cursors(&self) -> impl Iterator<Item = &super::async_binding::BindingCursor> {
         self.pattern_binding
             .iter()

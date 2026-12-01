@@ -1,8 +1,13 @@
 //! The supported syntax tree.
 
 use spite_source::{JsString, Span};
+use std::collections::TryReserveError;
 use std::fmt;
 use std::rc::Rc;
+
+mod statements;
+use statements::StatementList;
+pub use statements::{StatementChild, StatementId};
 
 #[cfg(feature = "annex_b")]
 mod annex_b;
@@ -13,7 +18,7 @@ mod annex_b;
 /// runtime linking and evaluation use a distinct Module entry point.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Module {
-    pub(crate) statements: Vec<Statement>,
+    pub(crate) statements: StatementList,
     pub(crate) imports: Vec<ImportDeclaration>,
     pub(crate) exports: Vec<ExportDeclaration>,
 }
@@ -44,7 +49,7 @@ impl Module {
     #[must_use]
     pub fn body(&self) -> FunctionBody {
         FunctionBody {
-            statements: self.statements.clone().into(),
+            statements: self.statements.clone(),
             strict: true,
         }
     }
@@ -376,7 +381,7 @@ pub struct Function {
 /// A shared statement list for functions, class static blocks and Modules.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FunctionBody {
-    pub(crate) statements: Rc<[Statement]>,
+    pub(crate) statements: StatementList,
     pub(crate) strict: bool,
 }
 
@@ -386,6 +391,27 @@ impl FunctionBody {
     pub fn statements(&self) -> &[Statement] {
         &self.statements
     }
+    /// Returns the ID of a top-level statement in source order.
+    #[must_use]
+    pub fn statement_id(&self, index: usize) -> Option<StatementId> {
+        self.statements.root_id(index)
+    }
+
+    /// Looks up a statement by an ID from this body or one of its clones.
+    #[must_use]
+    pub fn statement(&self, id: StatementId) -> Option<&Statement> {
+        self.statements.statement(id)
+    }
+
+    /// Returns the stable ID of an immediate child, indexing it on first use.
+    pub fn child_statement_id(
+        &self,
+        parent: StatementId,
+        child: StatementChild,
+    ) -> Result<Option<StatementId>, TryReserveError> {
+        self.statements.child_id(parent, child)
+    }
+
     /// Returns the strictness recorded for this statement list.
     #[must_use]
     pub fn is_strict(&self) -> bool {

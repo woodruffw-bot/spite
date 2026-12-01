@@ -114,7 +114,7 @@ fn contents(parser: &mut Parser) -> Result<Module, Diagnostic> {
     )?;
     exports::validate(&statements, &imports, &exports)?;
     Ok(Module {
-        statements,
+        statements: statements.into(),
         imports,
         exports,
     })

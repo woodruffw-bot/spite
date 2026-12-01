@@ -1,11 +1,11 @@
 //! Try/Catch/Finally completion transitions across source suspension (14.15.3).
 
-use super::{AsyncExecutionData, FrameStep, Step, active_statement, child_location};
-use crate::object::async_execution::{AsyncStatementFrame, AsyncTryCursor, StatementChild};
+use super::{AsyncExecutionData, FrameStep, Step, active_statement, child_statement_id};
+use crate::object::async_execution::{AsyncStatementFrame, AsyncTryCursor};
 use crate::try_statement::{TryFrame, TryStep};
 use crate::{Completion, Error, Realm};
 use spite_core::Span;
-use spite_parser::ast::StatementKind;
+use spite_parser::ast::{StatementChild, StatementKind};
 
 fn allocation_error(span: Span) -> Error {
     Error::Limit {
@@ -24,7 +24,7 @@ impl Realm {
             .try_reserve(1)
             .map_err(|_| allocation_error(span))?;
         let location = data.statement.take().expect("try source location");
-        let body = child_location(&location, StatementChild::TryBody, span)?;
+        let body = child_statement_id(&data.body, location, StatementChild::Body, span)?;
         data.frames.push(AsyncStatementFrame::Try(AsyncTryCursor {
             location,
             frame: TryFrame::Body,
@@ -57,7 +57,12 @@ impl Realm {
             TryStep::Catch(error) => {
                 let handler = handler.as_ref().expect("catch clause");
                 cursor.frame = TryFrame::Catch;
-                let body = match child_location(&cursor.location, StatementChild::CatchBody, span) {
+                let body = match child_statement_id(
+                    &data.body,
+                    cursor.location,
+                    StatementChild::Catch,
+                    span,
+                ) {
                     Ok(body) => body,
                     Err(error) => return FrameStep::Complete(Err(error)),
                 };
@@ -101,8 +106,12 @@ impl Realm {
                 FrameStep::Continue
             }
             TryStep::Finally(protected) => {
-                let body = match child_location(&cursor.location, StatementChild::FinallyBody, span)
-                {
+                let body = match child_statement_id(
+                    &data.body,
+                    cursor.location,
+                    StatementChild::Finally,
+                    span,
+                ) {
                     Ok(body) => body,
                     Err(error) => return FrameStep::Complete(Err(error)),
                 };

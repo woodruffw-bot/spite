@@ -19,14 +19,6 @@ fn syntax(data: &AsyncExecutionData) -> Rc<Class> {
     class.clone()
 }
 
-fn is_default(data: &AsyncExecutionData) -> bool {
-    data.function.module_default().is_some_and(|index| {
-        data.statement
-            .as_ref()
-            .is_some_and(|location| location.root == index && location.children.is_empty())
-    })
-}
-
 impl Realm {
     pub(super) fn start_class_heritage(
         &mut self,
@@ -68,7 +60,7 @@ impl Realm {
     ) -> Result<Step, Error> {
         data.class_definition = Some(self.prepare_class_definition(
             &syntax(data),
-            is_default(data).then(|| "default".into()),
+            data.is_module_default().then(|| "default".into()),
             superclass,
         )?);
         self.advance_async_class(data, 0)
@@ -106,7 +98,7 @@ impl Realm {
             .take()
             .expect("active class definition");
         let value = self.finish_class_definition(&class, context, state)?;
-        if is_default(data) {
+        if data.is_module_default() {
             self.initialize_module_default(
                 data.root_scope.as_ref().expect("module environment"),
                 value,
