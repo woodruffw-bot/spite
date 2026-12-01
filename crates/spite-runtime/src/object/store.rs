@@ -7,7 +7,7 @@ use super::{
 };
 use crate::Value;
 use crate::environment::{BindingState, Environment, EnvironmentHandle};
-use crate::function::ArrayBuiltin;
+use crate::function::{ArrayBuiltin, StringBuiltin};
 use crate::function::{BoundFunction, Builtin, Callable, MethodFunction, ScriptFunction};
 use spite_bigint::BigInt;
 use spite_core::{JsString, JsSymbol, PropertyKey, PropertyKeyRef};
@@ -355,7 +355,7 @@ impl Objects {
                 | Builtin::Iterator
                 | Builtin::Number
                 | Builtin::Array(ArrayBuiltin::Constructor)
-                | Builtin::String
+                | Builtin::String(StringBuiltin::Constructor)
                 | Builtin::Object
                 | Builtin::Error(_)
         );

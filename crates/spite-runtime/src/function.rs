@@ -68,6 +68,7 @@ mod regexp;
 mod set;
 mod spread;
 mod string;
+pub(crate) use string::StringBuiltin;
 mod symbol;
 mod template;
 mod test262_host;
@@ -119,8 +120,6 @@ pub(crate) enum Builtin {
     Eval,
     #[cfg(feature = "annex_b")]
     AnnexBGlobal(annex_b::Global),
-    #[cfg(feature = "annex_b")]
-    AnnexBString(string::LegacyMethod),
     EncodeUri,
     EncodeUriComponent,
     DecodeUri,
@@ -201,6 +200,7 @@ pub(crate) enum Builtin {
     BigIntAsUintN,
     Array(ArrayBuiltin),
     Math(math::MathBuiltin),
+    String(StringBuiltin),
 
     ArrayBuffer,
     ArrayBufferIsView,
@@ -241,8 +241,6 @@ pub(crate) enum Builtin {
     IteratorConstructorSet,
     IteratorTagGet,
     IteratorTagSet,
-    StringIterator,
-    StringIteratorNext,
 
     Symbol,
     SymbolFor,
@@ -251,44 +249,6 @@ pub(crate) enum Builtin {
     SymbolValueOf,
     SymbolDescription,
     SymbolToPrimitive,
-    String,
-    StringToString,
-    StringValueOf,
-    StringFromCharCode,
-    StringFromCodePoint,
-    StringRaw,
-    StringAt,
-    StringCharAt,
-    StringCharCodeAt,
-    StringCodePointAt,
-    StringIsWellFormed,
-    StringToWellFormed,
-    StringToLowerCase,
-    StringToUpperCase,
-    StringToLocaleLowerCase,
-    StringToLocaleUpperCase,
-    StringNormalize,
-    StringLocaleCompare,
-    StringMatch,
-    StringMatchAll,
-    StringSearch,
-    StringConcat,
-    StringSlice,
-    StringSubstring,
-    StringTrim,
-    StringTrimStart,
-    StringTrimEnd,
-    StringRepeat,
-    StringPadStart,
-    StringPadEnd,
-    StringIndexOf,
-    StringLastIndexOf,
-    StringIncludes,
-    StringStartsWith,
-    StringEndsWith,
-    StringSplit,
-    StringReplace,
-    StringReplaceAll,
     Number,
     NumberValueOf,
     NumberToString,
@@ -361,6 +321,7 @@ impl Builtin {
         match self {
             Self::Array(builtin) => builtin.name(),
             Self::Math(builtin) => builtin.name(),
+            Self::String(builtin) => builtin.name(),
             Self::DetachArrayBuffer => "detachArrayBuffer",
             Self::EvalScript => "evalScript",
             Self::CreateRealm => "createRealm",
@@ -404,15 +365,13 @@ impl Builtin {
             | Self::BooleanToString
             | Self::BigIntToString
             | Self::SymbolToString
-            | Self::StringToString
             | Self::ErrorToString
             | Self::NumberToString => "toString",
             Self::ObjectValueOf
             | Self::BooleanValueOf
             | Self::BigIntValueOf
             | Self::NumberValueOf
-            | Self::SymbolValueOf
-            | Self::StringValueOf => "valueOf",
+            | Self::SymbolValueOf => "valueOf",
             Self::Boolean => "Boolean",
             Self::Date => "Date",
             Self::DateNow => "now",
@@ -442,8 +401,7 @@ impl Builtin {
             Self::TypedArraySpecies => "get [Symbol.species]",
             Self::TypedArrayMember(member) => member.initial_name(),
 
-            Self::StringIteratorNext
-            | Self::RegExpStringIteratorNext
+            Self::RegExpStringIteratorNext
             | Self::IteratorWrapperNext
             | Self::IteratorHelperNext => "next",
             Self::IteratorWrapperReturn | Self::IteratorHelperReturn => "return",
@@ -458,7 +416,7 @@ impl Builtin {
             Self::IteratorToArray => "toArray",
             Self::IteratorTake => "take",
             Self::IteratorDrop => "drop",
-            Self::IteratorIdentity | Self::StringIterator => "[Symbol.iterator]",
+            Self::IteratorIdentity => "[Symbol.iterator]",
             Self::IteratorConstructorGet => "get constructor",
             Self::IteratorConstructorSet => "set constructor",
             Self::IteratorTagGet => "get [Symbol.toStringTag]",
@@ -482,42 +440,6 @@ impl Builtin {
             Self::SymbolKeyFor => "keyFor",
             Self::SymbolDescription => "get description",
             Self::SymbolToPrimitive => "[Symbol.toPrimitive]",
-            Self::String => "String",
-            Self::StringFromCharCode => "fromCharCode",
-            Self::StringFromCodePoint => "fromCodePoint",
-            Self::StringRaw => "raw",
-            Self::StringAt => "at",
-            Self::StringCharAt => "charAt",
-            Self::StringCharCodeAt => "charCodeAt",
-            Self::StringCodePointAt => "codePointAt",
-            Self::StringIsWellFormed => "isWellFormed",
-            Self::StringToWellFormed => "toWellFormed",
-            Self::StringToLowerCase => "toLowerCase",
-            Self::StringToUpperCase => "toUpperCase",
-            Self::StringToLocaleLowerCase => "toLocaleLowerCase",
-            Self::StringToLocaleUpperCase => "toLocaleUpperCase",
-            Self::StringNormalize => "normalize",
-            Self::StringLocaleCompare => "localeCompare",
-            Self::StringMatch => "match",
-            Self::StringMatchAll => "matchAll",
-            Self::StringSearch => "search",
-            Self::StringConcat => "concat",
-            Self::StringSlice => "slice",
-            Self::StringSubstring => "substring",
-            Self::StringTrim => "trim",
-            Self::StringTrimStart => "trimStart",
-            Self::StringTrimEnd => "trimEnd",
-            Self::StringRepeat => "repeat",
-            Self::StringPadStart => "padStart",
-            Self::StringPadEnd => "padEnd",
-            Self::StringIndexOf => "indexOf",
-            Self::StringLastIndexOf => "lastIndexOf",
-            Self::StringIncludes => "includes",
-            Self::StringStartsWith => "startsWith",
-            Self::StringEndsWith => "endsWith",
-            Self::StringSplit => "split",
-            Self::StringReplace => "replace",
-            Self::StringReplaceAll => "replaceAll",
             Self::Object => "Object",
             Self::ObjectHasOwnProperty => "hasOwnProperty",
             Self::ObjectPropertyIsEnumerable => "propertyIsEnumerable",
@@ -611,8 +533,6 @@ impl Builtin {
             Self::JsonStringify => "stringify",
             #[cfg(feature = "annex_b")]
             Self::AnnexBGlobal(method) => method.name(),
-            #[cfg(feature = "annex_b")]
-            Self::AnnexBString(method) => method.name(),
             Self::EncodeUri => "encodeURI",
             Self::EncodeUriComponent => "encodeURIComponent",
             Self::DecodeUri => "decodeURI",
@@ -625,6 +545,7 @@ impl Builtin {
         match self {
             Self::Array(builtin) => builtin.length(),
             Self::Math(builtin) => builtin.length(),
+            Self::String(builtin) => builtin.length(),
             Self::DetachArrayBuffer => 1.0,
             Self::EvalScript => 1.0,
             Self::CreateRealm => 0.0,
@@ -637,8 +558,6 @@ impl Builtin {
             Self::GlobalMetadataMember(member) => member.length(),
             #[cfg(feature = "annex_b")]
             Self::AnnexBGlobal(_) => 1.0,
-            #[cfg(feature = "annex_b")]
-            Self::AnnexBString(method) => method.length(),
             Self::Date | Self::DateUtc => 7.0,
             Self::DateNow => 0.0,
             Self::DateParse => 1.0,
@@ -713,27 +632,6 @@ impl Builtin {
             | Self::SymbolFor
             | Self::SymbolKeyFor
             | Self::SymbolToPrimitive
-            | Self::String
-            | Self::StringFromCharCode
-            | Self::StringFromCodePoint
-            | Self::StringRaw
-            | Self::StringAt
-            | Self::StringCharAt
-            | Self::StringCharCodeAt
-            | Self::StringCodePointAt
-            | Self::StringConcat
-            | Self::StringRepeat
-            | Self::StringPadStart
-            | Self::StringPadEnd
-            | Self::StringIndexOf
-            | Self::StringLastIndexOf
-            | Self::StringIncludes
-            | Self::StringStartsWith
-            | Self::StringEndsWith
-            | Self::StringLocaleCompare
-            | Self::StringMatch
-            | Self::StringMatchAll
-            | Self::StringSearch
             | Self::Object
             | Self::ObjectHasOwnProperty
             | Self::ObjectPropertyIsEnumerable
@@ -780,11 +678,6 @@ impl Builtin {
             Self::FunctionApply
             | Self::BigIntAsIntN
             | Self::BigIntAsUintN
-            | Self::StringSlice
-            | Self::StringSubstring
-            | Self::StringSplit
-            | Self::StringReplace
-            | Self::StringReplaceAll
             | Self::ReflectConstruct
             | Self::ReflectDeleteProperty
             | Self::ReflectGet

@@ -4,7 +4,7 @@ use super::ordinary::OrdinaryInvocation;
 use super::realm::RealmTransition;
 use super::{Builtin, Callable, ClassConstructor};
 use crate::environment::{EnvironmentHandle, FunctionContext};
-use crate::function::ArrayBuiltin;
+use crate::function::{ArrayBuiltin, StringBuiltin};
 use crate::object::ProxyState;
 use crate::{Error, ExceptionKind, ObjectHandle, Realm, Value};
 use spite_core::{JsString, Span};
@@ -462,7 +462,7 @@ impl Realm {
                 self.object_work(span, |objects, _| objects.create(Some(&prototype)))
                     .map(Value::Object)
             }
-            Builtin::String => {
+            Builtin::String(StringBuiltin::Constructor) => {
                 self.string_constructor(Some(new_target), arguments.into_iter().next(), span)
             }
             Builtin::Error(kind) => {

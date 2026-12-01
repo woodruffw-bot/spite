@@ -1,13 +1,13 @@
 //! TrimString and its three mandatory methods (22.1.3.32–34).
 
-use super::Builtin;
+use super::StringBuiltin;
 use crate::{Error, Realm, Value};
 use spite_core::Span;
 
 impl Realm {
-    pub(crate) fn string_trim(
+    pub(super) fn string_trim(
         &mut self,
-        builtin: Builtin,
+        builtin: StringBuiltin,
         receiver: Value,
         span: Span,
     ) -> Result<Value, Error> {
@@ -15,14 +15,14 @@ impl Realm {
         let string = self.string(receiver, span)?;
         self.object_work(span, |_, budget| budget.charge(string.len()))?;
         let mut units = string.code_units();
-        if !matches!(builtin, Builtin::StringTrimEnd) {
+        if !matches!(builtin, StringBuiltin::TrimEnd) {
             let start = units
                 .iter()
                 .position(|&unit| !is_space(unit))
                 .unwrap_or(units.len());
             units = &units[start..];
         }
-        if !matches!(builtin, Builtin::StringTrimStart) {
+        if !matches!(builtin, StringBuiltin::TrimStart) {
             let end = units
                 .iter()
                 .rposition(|&unit| !is_space(unit))

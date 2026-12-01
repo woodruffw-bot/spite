@@ -210,10 +210,6 @@ impl Realm {
             Builtin::AnnexBGlobal(method) => {
                 self.annex_b_global(method, arguments.next().unwrap_or(Value::Undefined), span)
             }
-            #[cfg(feature = "annex_b")]
-            Builtin::AnnexBString(method) => {
-                self.legacy_string_method(method, this, arguments, span)
-            }
             Builtin::DecodeUri | Builtin::DecodeUriComponent => self.decode_uri(
                 arguments.next().unwrap_or(Value::Undefined),
                 matches!(builtin, Builtin::DecodeUriComponent),
@@ -475,8 +471,6 @@ impl Realm {
                 arguments.next().unwrap_or(Value::Undefined),
                 span,
             ),
-            Builtin::StringIterator => self.string_iterator(this, span),
-            Builtin::StringIteratorNext => self.string_iterator_next(this, span),
             Builtin::RegExpStringIteratorNext => self.regexp_string_iterator_next(this, span),
             Builtin::Object => {
                 self.object_constructor(None, arguments.next().unwrap_or(Value::Undefined), span)
@@ -642,119 +636,7 @@ impl Realm {
                 self.to_boolean(&arguments.next().unwrap_or(Value::Undefined)),
             )),
             Builtin::Array(_) => unreachable!("Array has a family dispatcher"),
-            Builtin::String => self.string_constructor(None, arguments.next(), span),
-            Builtin::StringRaw => {
-                let template = arguments.next().unwrap_or(Value::Undefined);
-                self.string_raw(template, arguments, span)
-            }
-            Builtin::StringConcat => self.string_concat(this, arguments, span),
-            Builtin::StringNormalize => {
-                self.string_normalize(this, arguments.next().unwrap_or(Value::Undefined), span)
-            }
-            Builtin::StringLocaleCompare => {
-                self.string_locale_compare(this, arguments.next().unwrap_or(Value::Undefined), span)
-            }
-            Builtin::StringMatch | Builtin::StringMatchAll | Builtin::StringSearch => {
-                let symbol = match builtin {
-                    Builtin::StringMatch => WellKnownSymbol::Match,
-                    Builtin::StringMatchAll => WellKnownSymbol::MatchAll,
-                    _ => WellKnownSymbol::Search,
-                };
-                self.string_pattern_hook(
-                    this,
-                    arguments.next().unwrap_or(Value::Undefined),
-                    symbol,
-                    span,
-                )
-            }
-            Builtin::StringToLowerCase
-            | Builtin::StringToUpperCase
-            | Builtin::StringToLocaleLowerCase
-            | Builtin::StringToLocaleUpperCase => {
-                // Without ECMA-402, the host locale is fixed to Unicode's
-                // locale-neutral default. Reserved locale arguments are ignored.
-                self.string_case(
-                    this,
-                    matches!(
-                        builtin,
-                        Builtin::StringToUpperCase | Builtin::StringToLocaleUpperCase
-                    ),
-                    span,
-                )
-            }
-            Builtin::StringSplit => self.string_split(
-                this,
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                span,
-            ),
-            Builtin::StringReplace => self.string_replace(
-                this,
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                span,
-            ),
-            Builtin::StringReplaceAll => self.string_replace_all(
-                this,
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                span,
-            ),
-            Builtin::StringIncludes | Builtin::StringStartsWith | Builtin::StringEndsWith => self
-                .string_search_predicate(
-                    builtin,
-                    this,
-                    arguments.next().unwrap_or(Value::Undefined),
-                    arguments.next().unwrap_or(Value::Undefined),
-                    span,
-                ),
-            Builtin::StringIndexOf | Builtin::StringLastIndexOf => self.string_index_of(
-                this,
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                matches!(builtin, Builtin::StringLastIndexOf),
-                span,
-            ),
-            Builtin::StringRepeat => {
-                self.string_repeat(this, arguments.next().unwrap_or(Value::Undefined), span)
-            }
-            Builtin::StringPadStart | Builtin::StringPadEnd => self.string_pad(
-                this,
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                matches!(builtin, Builtin::StringPadStart),
-                span,
-            ),
-            Builtin::StringTrim | Builtin::StringTrimStart | Builtin::StringTrimEnd => {
-                self.string_trim(builtin, this, span)
-            }
-            Builtin::StringSlice | Builtin::StringSubstring => self.string_substring(
-                this,
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                matches!(builtin, Builtin::StringSlice),
-                span,
-            ),
-            Builtin::StringFromCharCode | Builtin::StringFromCodePoint => self.string_from_codes(
-                arguments,
-                matches!(builtin, Builtin::StringFromCodePoint),
-                span,
-            ),
-            Builtin::StringAt
-            | Builtin::StringCharAt
-            | Builtin::StringCharCodeAt
-            | Builtin::StringCodePointAt => self.string_character(
-                builtin,
-                this,
-                arguments.next().unwrap_or(Value::Undefined),
-                span,
-            ),
-            Builtin::StringToString | Builtin::StringValueOf => {
-                self.this_string_value(&this, span).map(Value::String)
-            }
-            Builtin::StringIsWellFormed | Builtin::StringToWellFormed => {
-                self.string_well_formed(this, matches!(builtin, Builtin::StringToWellFormed), span)
-            }
+            Builtin::String(_) => unreachable!("String has a family dispatcher"),
             Builtin::BooleanValueOf => Ok(Value::Boolean(self.this_boolean_value(&this, span)?)),
             Builtin::BooleanToString => Ok(Value::String(JsString::from(
                 if self.this_boolean_value(&this, span)? {

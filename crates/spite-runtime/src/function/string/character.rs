@@ -1,6 +1,6 @@
 //! UTF-16 character construction/access (22.1.2.1–2, 22.1.3.1–4).
 
-use super::Builtin;
+use super::StringBuiltin;
 use crate::value;
 use crate::{Error, ExceptionKind, Realm, Value};
 use spite_core::{JsString, Span};
@@ -68,9 +68,9 @@ impl Realm {
         Ok(Value::String(JsString::from_code_units(result)))
     }
 
-    pub(crate) fn string_character(
+    pub(super) fn string_character(
         &mut self,
-        builtin: Builtin,
+        builtin: StringBuiltin,
         receiver: Value,
         position: Value,
         span: Span,
@@ -80,22 +80,22 @@ impl Realm {
         let string = self.string(receiver, span)?;
         let number = self.number(position, span)?;
         let relative = if number.is_nan() { 0.0 } else { number.trunc() };
-        let index = if matches!(builtin, Builtin::StringAt) && relative < 0.0 {
+        let index = if matches!(builtin, StringBuiltin::At) && relative < 0.0 {
             string.len() as f64 + relative
         } else {
             relative
         };
         if index < 0.0 || index >= string.len() as f64 {
             return Ok(match builtin {
-                Builtin::StringCharAt => Value::String(JsString::from("")),
-                Builtin::StringCharCodeAt => Value::Number(f64::NAN),
+                StringBuiltin::CharAt => Value::String(JsString::from("")),
+                StringBuiltin::CharCodeAt => Value::Number(f64::NAN),
                 _ => Value::Undefined,
             });
         }
         let index = index as usize;
         let first = string.code_units()[index];
         match builtin {
-            Builtin::StringAt | Builtin::StringCharAt => {
+            StringBuiltin::At | StringBuiltin::CharAt => {
                 // A complete one-unit result can share the converted receiver.
                 Ok(Value::String(if string.len() == 1 {
                     string
@@ -103,8 +103,8 @@ impl Realm {
                     JsString::from([first])
                 }))
             }
-            Builtin::StringCharCodeAt => Ok(Value::Number(f64::from(first))),
-            Builtin::StringCodePointAt => {
+            StringBuiltin::CharCodeAt => Ok(Value::Number(f64::from(first))),
+            StringBuiltin::CodePointAt => {
                 let mut point = u32::from(first);
                 if (0xd800..=0xdbff).contains(&first)
                     && let Some(&second) = string.code_units().get(index + 1)

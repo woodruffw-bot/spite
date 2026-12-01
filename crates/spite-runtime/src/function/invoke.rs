@@ -359,6 +359,7 @@ impl Realm {
             }
             Builtin::Array(builtin) => self.call_array_builtin(builtin, this, arguments, span),
             Builtin::Math(builtin) => self.call_math_builtin(builtin, arguments, span),
+            Builtin::String(builtin) => self.call_string_builtin(builtin, this, arguments, span),
             builtin => self.call_builtin(builtin, this, arguments, span),
         }?;
         self.check_string(&result, span)?;

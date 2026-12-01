@@ -9,7 +9,9 @@ use spite_core::{JsString, Span, WellKnownSymbol};
 #[cfg(feature = "annex_b")]
 mod annex_b;
 #[cfg(feature = "annex_b")]
-pub(crate) use annex_b::LegacyMethod;
+use annex_b::LegacyMethod;
+mod builtin;
+pub(crate) use builtin::StringBuiltin;
 mod case;
 mod character;
 mod iteration;
@@ -56,12 +58,24 @@ impl Realm {
         function_prototype: &ObjectHandle,
         span: Span,
     ) -> Result<StringIntrinsics, Error> {
-        let constructor = self.new_builtin(function_prototype, Builtin::String, span)?;
+        let constructor = self.new_builtin(
+            function_prototype,
+            Builtin::String(StringBuiltin::Constructor),
+            span,
+        )?;
         let prototype = self.object_work(span, |objects, budget| {
             objects.create_string(object_prototype, JsString::from(""), budget)
         })?;
-        let to_string = self.new_builtin(function_prototype, Builtin::StringToString, span)?;
-        let value_of = self.new_builtin(function_prototype, Builtin::StringValueOf, span)?;
+        let to_string = self.new_builtin(
+            function_prototype,
+            Builtin::String(StringBuiltin::ToString),
+            span,
+        )?;
+        let value_of = self.new_builtin(
+            function_prototype,
+            Builtin::String(StringBuiltin::ValueOf),
+            span,
+        )?;
         self.object_work(span, |objects, budget| {
             objects.define(
                 &constructor,
@@ -90,46 +104,46 @@ impl Realm {
         }
         let mut methods = Vec::new();
         for builtin in [
-            Builtin::StringFromCharCode,
-            Builtin::StringFromCodePoint,
-            Builtin::StringRaw,
-            Builtin::StringAt,
-            Builtin::StringCharAt,
-            Builtin::StringCharCodeAt,
-            Builtin::StringCodePointAt,
-            Builtin::StringIsWellFormed,
-            Builtin::StringToWellFormed,
-            Builtin::StringToLowerCase,
-            Builtin::StringToUpperCase,
-            Builtin::StringToLocaleLowerCase,
-            Builtin::StringToLocaleUpperCase,
-            Builtin::StringNormalize,
-            Builtin::StringLocaleCompare,
-            Builtin::StringMatch,
-            Builtin::StringMatchAll,
-            Builtin::StringSearch,
-            Builtin::StringConcat,
-            Builtin::StringSlice,
-            Builtin::StringSubstring,
-            Builtin::StringTrim,
-            Builtin::StringTrimStart,
-            Builtin::StringTrimEnd,
-            Builtin::StringRepeat,
-            Builtin::StringPadStart,
-            Builtin::StringPadEnd,
-            Builtin::StringIndexOf,
-            Builtin::StringLastIndexOf,
-            Builtin::StringIncludes,
-            Builtin::StringStartsWith,
-            Builtin::StringEndsWith,
-            Builtin::StringSplit,
-            Builtin::StringReplace,
-            Builtin::StringReplaceAll,
+            StringBuiltin::FromCharCode,
+            StringBuiltin::FromCodePoint,
+            StringBuiltin::Raw,
+            StringBuiltin::At,
+            StringBuiltin::CharAt,
+            StringBuiltin::CharCodeAt,
+            StringBuiltin::CodePointAt,
+            StringBuiltin::IsWellFormed,
+            StringBuiltin::ToWellFormed,
+            StringBuiltin::ToLowerCase,
+            StringBuiltin::ToUpperCase,
+            StringBuiltin::ToLocaleLowerCase,
+            StringBuiltin::ToLocaleUpperCase,
+            StringBuiltin::Normalize,
+            StringBuiltin::LocaleCompare,
+            StringBuiltin::Match,
+            StringBuiltin::MatchAll,
+            StringBuiltin::Search,
+            StringBuiltin::Concat,
+            StringBuiltin::Slice,
+            StringBuiltin::Substring,
+            StringBuiltin::Trim,
+            StringBuiltin::TrimStart,
+            StringBuiltin::TrimEnd,
+            StringBuiltin::Repeat,
+            StringBuiltin::PadStart,
+            StringBuiltin::PadEnd,
+            StringBuiltin::IndexOf,
+            StringBuiltin::LastIndexOf,
+            StringBuiltin::Includes,
+            StringBuiltin::StartsWith,
+            StringBuiltin::EndsWith,
+            StringBuiltin::Split,
+            StringBuiltin::Replace,
+            StringBuiltin::ReplaceAll,
         ] {
-            let method = self.new_builtin(function_prototype, builtin, span)?;
+            let method = self.new_builtin(function_prototype, Builtin::String(builtin), span)?;
             let target = if matches!(
                 builtin,
-                Builtin::StringFromCharCode | Builtin::StringFromCodePoint | Builtin::StringRaw
+                StringBuiltin::FromCharCode | StringBuiltin::FromCodePoint | StringBuiltin::Raw
             ) {
                 &constructor
             } else {
@@ -137,15 +151,15 @@ impl Realm {
             };
             self.define_builtin_property(
                 target,
-                builtin.initial_name(),
+                builtin.name(),
                 Value::Object(method.clone()),
                 true,
                 span,
             )?;
             #[cfg(feature = "annex_b")]
             if let Some(alias) = match builtin {
-                Builtin::StringTrimStart => Some("trimLeft"),
-                Builtin::StringTrimEnd => Some("trimRight"),
+                StringBuiltin::TrimStart => Some("trimLeft"),
+                StringBuiltin::TrimEnd => Some("trimRight"),
                 _ => None,
             } {
                 self.define_builtin_property(
@@ -160,8 +174,11 @@ impl Realm {
         }
         #[cfg(feature = "annex_b")]
         for legacy in LegacyMethod::ALL {
-            let function =
-                self.new_builtin(function_prototype, Builtin::AnnexBString(legacy), span)?;
+            let function = self.new_builtin(
+                function_prototype,
+                Builtin::String(StringBuiltin::Legacy(legacy)),
+                span,
+            )?;
             self.define_builtin_property(
                 &prototype,
                 legacy.name(),
@@ -171,7 +188,11 @@ impl Realm {
             )?;
             methods.push(function);
         }
-        let iterator = self.new_builtin(function_prototype, Builtin::StringIterator, span)?;
+        let iterator = self.new_builtin(
+            function_prototype,
+            Builtin::String(StringBuiltin::Iterator),
+            span,
+        )?;
         self.object_work(span, |objects, budget| {
             objects.define(
                 &prototype,

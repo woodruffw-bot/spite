@@ -1,4 +1,4 @@
-use super::{Builtin, Error, JsString, Realm, Span, Value};
+use super::{Error, JsString, Realm, Span, StringBuiltin, Value};
 
 #[test]
 fn new_target_prototype_is_observed_after_string_conversion_with_intrinsic_fallback() {
@@ -281,9 +281,9 @@ fn trimming_bounds_scans_and_copies_only_the_result() {
     let span = Span::new(0, 0);
     let input = Value::String(JsString::from(" ".repeat(100).as_str()));
     for builtin in [
-        Builtin::StringTrim,
-        Builtin::StringTrimStart,
-        Builtin::StringTrimEnd,
+        StringBuiltin::Trim,
+        StringBuiltin::TrimStart,
+        StringBuiltin::TrimEnd,
     ] {
         realm.agent.remaining_steps = Some(50);
         assert!(matches!(
@@ -389,9 +389,9 @@ fn search_predicates_charge_comparisons_before_inspecting_code_units() {
     let mut realm = Realm::default();
     let input = Value::String(JsString::from("a".repeat(100).as_str()));
     for builtin in [
-        Builtin::StringIncludes,
-        Builtin::StringStartsWith,
-        Builtin::StringEndsWith,
+        StringBuiltin::Includes,
+        StringBuiltin::StartsWith,
+        StringBuiltin::EndsWith,
     ] {
         realm.agent.remaining_steps = Some(50);
         assert!(matches!(

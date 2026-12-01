@@ -1,6 +1,6 @@
 //! UTF-16 substring search and predicates (22.1.3.7–9/11/24, 6.1.4.1–2).
 
-use super::Builtin;
+use super::StringBuiltin;
 use crate::{Error, ExceptionKind, Realm, Value};
 use spite_core::{JsString, Span, WellKnownSymbol};
 
@@ -29,9 +29,9 @@ impl Realm {
         Ok(Value::Number(result.map_or(-1.0, |index| index as f64)))
     }
 
-    pub(crate) fn string_search_predicate(
+    pub(super) fn string_search_predicate(
         &mut self,
-        builtin: Builtin,
+        builtin: StringBuiltin,
         receiver: Value,
         search: Value,
         position: Value,
@@ -50,19 +50,19 @@ impl Realm {
         }
         let search = self.string(search, span)?;
         let position =
-            if matches!(builtin, Builtin::StringEndsWith) && matches!(position, Value::Undefined) {
+            if matches!(builtin, StringBuiltin::EndsWith) && matches!(position, Value::Undefined) {
                 string.len()
             } else {
                 let number = self.number(position, span)?;
                 let integer = if number.is_nan() { 0.0 } else { number.trunc() };
                 clamp_position(integer, string.len())
             };
-        if matches!(builtin, Builtin::StringIncludes) {
+        if matches!(builtin, StringBuiltin::Includes) {
             return self
                 .find_string(&string, &search, position, false, span)
                 .map(|result| Value::Boolean(result.is_some()));
         }
-        let range = if matches!(builtin, Builtin::StringEndsWith) {
+        let range = if matches!(builtin, StringBuiltin::EndsWith) {
             position
                 .checked_sub(search.len())
                 .map(|start| start..position)
