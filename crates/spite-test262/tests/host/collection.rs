@@ -1,14 +1,8 @@
 //! Collection requests run between executions, with rooted responses and jobs.
 
-use crate::common::{assert_true_in, drain_promise_jobs};
+use super::{assert_true_in, drain_promise_jobs, host};
 
 use spite_runtime::{Error, FinalizationCleanupOutcome, PromiseJobOutcome, Realm, Value};
-
-fn host() -> Realm {
-    let mut realm = Realm::default();
-    spite_test262::install_host(&mut realm).unwrap();
-    realm
-}
 
 #[test]
 fn an_empty_collection_queue_is_inert_without_installing_host_globals() {

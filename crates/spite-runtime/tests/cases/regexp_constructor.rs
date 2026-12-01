@@ -53,11 +53,11 @@ fn compile_replaces_regexp_slots_before_exec_reads_them() {
         "#,
     );
     let mut realm = Realm::default();
-    spite_test262::install_host(&mut realm).unwrap();
+    crate::common::native_host::install_realm_factory(&mut realm);
     assert_eq!(
         realm.eval(
             r#"
-                const foreign = $262.createRealm().global;
+                const foreign = createTestRealm();
                 class Subclass extends foreign.RegExp {}
                 const regexp = new Subclass('old');
                 RegExp.prototype.compile.call(regexp, 'new', 'i') === regexp &&

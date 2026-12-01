@@ -448,7 +448,6 @@ dependencies = [
  "spite-heap",
  "spite-parser",
  "spite-regexp",
- "spite-test262",
  "spite-time-zone",
  "test-case",
 ]

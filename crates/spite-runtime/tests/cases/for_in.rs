@@ -103,7 +103,7 @@ fn annex_b_initializer_skips_get_after_global_binding_disappears() {
 #[cfg(feature = "annex_b")]
 fn annex_b_initializer_reads_lexical_binding_added_during_resolution() {
     let mut realm = Realm::default();
-    spite_test262::install_host(&mut realm).unwrap();
+    crate::common::native_host::install_script_evaluator(&mut realm);
     crate::common::assert_true_in(
         &mut realm,
         r#"
@@ -113,7 +113,7 @@ fn annex_b_initializer_reads_lexical_binding_added_during_resolution() {
                 has(object, key) {
                     if (key === 'liveInput') {
                         checks++;
-                        $262.evalScript('let liveInput = 7;');
+                        evalTestScript('let liveInput = 7;');
                         return true;
                     }
                     return Reflect.has(object, key);

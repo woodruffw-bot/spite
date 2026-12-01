@@ -7,9 +7,9 @@ use spite_runtime::{Error, PromiseJobOutcome, Realm};
 #[test]
 fn internal_disposer_wrappers_keep_registration_realms_across_borrowed_disposal_methods() {
     let mut realm = Realm::default();
-    spite_test262::install_host(&mut realm).unwrap();
+    crate::common::native_host::install_realm_factory(&mut realm);
     realm.eval(r#"
-        const globals = [globalThis, $262.createRealm().global],
+        const globals = [globalThis, createTestRealm()],
             jobs = [];
         let correct = true,
             seen = 0,
@@ -79,11 +79,11 @@ fn internal_disposer_wrappers_keep_registration_realms_across_borrowed_disposal_
 #[test]
 fn sync_fallback_promise_uses_the_registration_realm_before_awaiting() {
     let mut realm = Realm::default();
-    spite_test262::install_host(&mut realm).unwrap();
+    crate::common::native_host::install_realm_factory(&mut realm);
     realm
         .eval(
             r#"
-                const G=$262.createRealm().global,marker={},stack=new AsyncDisposableStack;
+                const G=createTestRealm(),marker={},stack=new AsyncDisposableStack;
                 let calls=0,thenReads=0,rejected=false;
                 Reflect.apply(G.AsyncDisposableStack.prototype.use,stack,[{
                     [Symbol.dispose](){calls++;return {get then(){thenReads++;throw 9}}}
@@ -105,7 +105,7 @@ fn internal_disposer_wrappers_retain_then_release_their_unreachable_registration
         ("AsyncDisposableStack", "use", "[{[Symbol.dispose](){}}]"),
     ] {
         let mut realm = Realm::default();
-        spite_test262::install_host(&mut realm).unwrap();
+        crate::common::native_host::install_realm_factory(&mut realm);
         let delay = if constructor == "DisposableStack" {
             ""
         } else {
@@ -114,13 +114,13 @@ fn internal_disposer_wrappers_retain_then_release_their_unreachable_registration
         realm
             .eval(&format!(
                 r#"
-                    let child=$262.createRealm(),G=child.global;
+                    let G = createTestRealm();
                     let release;
                     const weakRealm=new WeakRef(G),original=new {constructor};
                     Reflect.apply(G.{constructor}.prototype.{member},original,{arguments});
                     {delay}
                     const stack=original.move();
-                    child=null;G=null;
+                    G = null;
                 "#
             ))
             .unwrap();

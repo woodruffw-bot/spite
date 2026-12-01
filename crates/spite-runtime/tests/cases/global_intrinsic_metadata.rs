@@ -531,7 +531,7 @@ fn declarations_remain_separate_and_keep_ordinary_global_descriptors() {
 #[test]
 fn delete_identifier_uses_a_global_lexical_binding_added_during_resolution() {
     let mut realm = Realm::default();
-    spite_test262::install_host(&mut realm).unwrap();
+    crate::common::native_host::install_script_evaluator(&mut realm);
     crate::common::assert_true_in(
         &mut realm,
         r#"
@@ -539,7 +539,7 @@ fn delete_identifier_uses_a_global_lexical_binding_added_during_resolution() {
             const prototype = new Proxy(Object.create(original), {
                 has(target, key) {
                     if (key !== 'lateBinding') return Reflect.has(target, key);
-                    $262.evalScript('let lateBinding = 42;');
+                    evalTestScript('let lateBinding = 42;');
                     Object.defineProperty(globalThis, key, {value: 7, configurable: true});
                     return true;
                 }

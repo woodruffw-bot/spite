@@ -1,13 +1,7 @@
 //! Explicit host capabilities invoke native detachment, without public hooks.
 
-use crate::common::assert_true_in;
+use super::{assert_true_in, drain_promise_jobs, host};
 use spite_runtime::{Error, ExceptionKind, Limits, PromiseJobOutcome, Realm, Value};
-
-fn host() -> Realm {
-    let mut realm = Realm::default();
-    spite_test262::install_host(&mut realm).unwrap();
-    realm
-}
 
 #[test]
 #[cfg(feature = "annex_b")]
@@ -792,16 +786,6 @@ fn broadcast_workers_keep_gc_roots_and_resume_foreign_async_notifications() {
     assert_true_in(&mut realm, "Atomics.notify(a,0)===0");
 }
 
-fn drain_host_jobs(realm: &mut Realm) {
-    loop {
-        match realm.run_next_promise_job().unwrap() {
-            PromiseJobOutcome::NoJob => break,
-            PromiseJobOutcome::Completed => (),
-            PromiseJobOutcome::Reported(error) => panic!("unexpected job failure: {error:?}"),
-        }
-    }
-}
-
 #[test]
 fn child_realms_have_independent_globals_intrinsics_and_native_host_metadata() {
     let mut realm = host();
@@ -822,7 +806,7 @@ fn child_realms_have_independent_globals_intrinsics_and_native_host_metadata() {
         s.evalScript('typeof own')==='undefined' && !Object.getOwnPropertyDescriptor($262,'createRealm').enumerable
     "#,
     );
-    drain_host_jobs(&mut realm);
+    drain_promise_jobs(&mut realm);
 }
 
 #[test]
@@ -936,7 +920,7 @@ fn child_realms_share_agent_symbols_atomic_backings_and_promise_jobs() {
                 .global.Symbol('unique')
         "#,
     );
-    drain_host_jobs(&mut realm);
+    drain_promise_jobs(&mut realm);
     assert_true_in(
         &mut realm,
         "values.includes(13) && values.includes(true) && r.global.seen && Object.getPrototypeOf([])===Array.prototype",

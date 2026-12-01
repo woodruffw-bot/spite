@@ -484,16 +484,16 @@ fn eval_block_function_write_checks_the_live_global_property() {
 #[cfg(feature = "annex_b")]
 fn legacy_global_writes_use_lexical_bindings_added_by_reentrant_scripts() {
     let mut realm = Realm::default();
-    spite_test262::install_host(&mut realm).unwrap();
+    crate::common::native_host::install_script_evaluator(&mut realm);
     common::assert_true_in(
         &mut realm,
         r#"
             eval(`
-                $262.evalScript('let annexAlias = 7');
+                evalTestScript('let annexAlias = 7');
                 { function annexAlias() { return 42; } }
             `);
             eval(`
-                for (var initialized = ($262.evalScript('let initialized = 8'), 9) in null) {}
+                for (var initialized = (evalTestScript('let initialized = 8'), 9) in null) {}
             `);
             annexAlias() === 42 && globalThis.annexAlias === undefined &&
                 initialized === 9 && globalThis.initialized === undefined

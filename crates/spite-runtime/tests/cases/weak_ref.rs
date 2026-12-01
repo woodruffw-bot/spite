@@ -7,10 +7,13 @@ use spite_runtime::{Error, ExceptionKind, Limits, Realm, Value};
 #[test]
 fn child_realm_targets_share_the_agents_kept_object_checkpoint() {
     let mut realm = Realm::default();
-    spite_test262::install_host(&mut realm).unwrap();
+    crate::common::native_host::install_realm_factory(&mut realm);
     realm
         .eval(
-            "let child=$262.createRealm();let reference=child.evalScript('new WeakRef({value:7})')",
+            r#"
+                const child = createTestRealm();
+                const reference = child.Function('return new WeakRef({value: 7})')();
+            "#,
         )
         .unwrap();
     realm.collect(usize::MAX).unwrap();

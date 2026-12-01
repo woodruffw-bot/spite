@@ -1462,10 +1462,6 @@ mod tagged_templates;
 mod tail_calls;
 #[path = "cases/templates.rs"]
 mod templates;
-#[path = "cases/test262_gc.rs"]
-mod test262_gc;
-#[path = "cases/test262_host.rs"]
-mod test262_host;
 #[path = "cases/try_finally.rs"]
 mod try_finally;
 #[path = "cases/typed_array.rs"]

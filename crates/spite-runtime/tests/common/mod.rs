@@ -5,6 +5,7 @@ use spite_runtime::{PromiseJobOutcome, Realm, Value};
 mod realm_entries;
 pub use realm_entries::REALM_ENTRIES;
 
+pub mod native_host;
 pub mod regexp_captures;
 pub mod regexp_matches;
 pub mod regexp_oracle;
