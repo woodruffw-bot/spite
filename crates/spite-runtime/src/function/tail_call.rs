@@ -2,7 +2,7 @@
 
 use super::CallTarget;
 use crate::environment::EnvironmentHandle;
-use crate::{Completion, CompletionKind, Error, ExceptionKind, Realm, Value};
+use crate::{Completion, Error, ExceptionKind, Realm, Value};
 use spite_core::Span;
 use spite_parser::ast::{BinaryOp, ChainStepKind, Expr, ExprKind};
 
@@ -33,15 +33,9 @@ impl Realm {
             Some(expression) => self.return_expression(expression)?,
             None => CallOutcome::Value(Value::Undefined),
         };
-        let (value, tail_call) = match outcome {
-            CallOutcome::Value(value) => (Some(value), None),
-            CallOutcome::Tail(call) => (None, Some(call)),
-        };
-        Ok(Completion {
-            kind: CompletionKind::Return,
-            value,
-            target: None,
-            tail_call,
+        Ok(match outcome {
+            CallOutcome::Value(value) => Completion::Return(value),
+            CallOutcome::Tail(call) => Completion::TailCall(call),
         })
     }
 

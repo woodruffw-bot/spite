@@ -162,6 +162,6 @@ impl Realm {
         ) {
             return self.evaluate_async_iteration_source(data);
         }
-        Ok(Step::Complete(Completion::normal(None)))
+        Ok(Step::Complete(Completion::Normal(None)))
     }
 }

@@ -18,7 +18,7 @@ impl ForOfFrame {
     }
 
     pub(crate) fn exhausted(self) -> Completion {
-        Completion::normal(Some(self.value))
+        Completion::Normal(Some(self.value))
     }
 }
 
@@ -83,7 +83,7 @@ impl Realm {
         has_label: impl FnOnce(&str) -> bool,
         span: Span,
     ) -> Result<Option<Completion>, Error> {
-        let mut completion = match result {
+        let completion = match result {
             Ok(completion) => {
                 completion.update_empty(Some(std::mem::replace(&mut frame.value, Value::Undefined)))
             }
@@ -92,8 +92,7 @@ impl Realm {
         };
         if completion.loop_continues(has_label) {
             frame.value = completion
-                .value
-                .take()
+                .into_value()
                 .expect("loop UpdateEmpty supplies a value");
             Ok(None)
         } else {

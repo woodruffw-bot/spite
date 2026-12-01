@@ -128,7 +128,7 @@ impl Realm {
                 .expect("instantiated class binding")
                 .value = Some(value);
         }
-        Ok(Step::Complete(Completion::normal(None)))
+        Ok(Step::Complete(Completion::Normal(None)))
     }
 
     pub(super) fn finish_async_class_key(

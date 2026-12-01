@@ -7,7 +7,7 @@ use super::{
 use crate::declaration;
 use crate::object::async_execution::{AsyncStatementFrame, AsyncSwitchCursor, StatementChild};
 use crate::object::async_expression::ExprRoot;
-use crate::{Completion, CompletionKind, Error, Realm, Value};
+use crate::{Completion, Error, Realm, Value};
 use spite_parser::ast::StatementKind;
 use std::collections::BTreeMap;
 
@@ -80,7 +80,7 @@ impl Realm {
                         continue;
                     }
                     return self
-                        .finish_async_switch(data, Ok(Completion::normal(None)))
+                        .finish_async_switch(data, Ok(Completion::Normal(None)))
                         .map(Step::Complete);
                 }
                 let clause = &clauses[cursor.clause];
@@ -104,7 +104,7 @@ impl Realm {
             } else {
                 if cursor.clause == clauses.len() {
                     return self
-                        .finish_async_switch(data, Ok(Completion::normal(None)))
+                        .finish_async_switch(data, Ok(Completion::Normal(None)))
                         .map(Step::Complete);
                 }
                 let clause = &clauses[cursor.clause];
@@ -166,15 +166,13 @@ impl Realm {
     pub(super) fn advance_async_switch(
         &mut self,
         data: &mut AsyncExecutionData,
-        mut result: Result<Completion, Error>,
+        result: Result<Completion, Error>,
     ) -> FrameStep {
-        if let Ok(completion) = &mut result
-            && completion.kind == CompletionKind::Normal
-        {
+        if let Ok(Completion::Normal(value)) = result {
             let Some(AsyncStatementFrame::Switch(cursor)) = data.frames.last_mut() else {
                 unreachable!("switch completion cursor")
             };
-            if let Some(value) = completion.value.take() {
+            if let Some(value) = value {
                 cursor.value = value;
             }
             return FrameStep::Continue;

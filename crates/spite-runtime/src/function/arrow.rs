@@ -2,7 +2,7 @@
 
 use super::source_context::SourceCallContext;
 use crate::environment::EnvironmentHandle;
-use crate::{BindingState, CompletionKind, Error, Realm, Value};
+use crate::{BindingState, Completion, Error, Realm, Value};
 use spite_core::{JsString, Span};
 use spite_parser::ast::{
     ArrowBody, Expr, ExprKind, FunctionBody, FunctionSource, Parameter, StatementKind,
@@ -302,17 +302,12 @@ impl Realm {
         self.with_tail_calls(|realm| {
             let environment = realm.prepare_function_body(body, span)?;
             let completion = realm.statements(body.statements());
-            let mut completion =
-                realm.dispose_environment_resources(&environment, completion, span)?;
-            match completion.kind {
-                CompletionKind::Return => match completion.tail_call.take() {
-                    Some(call) => Ok(super::CallOutcome::Tail(call)),
-                    None => Ok(super::CallOutcome::Value(
-                        completion.value.expect("return has a value"),
-                    )),
-                },
-                CompletionKind::Normal => Ok(super::CallOutcome::Value(Value::Undefined)),
-                CompletionKind::Break | CompletionKind::Continue => {
+            let completion = realm.dispose_environment_resources(&environment, completion, span)?;
+            match completion {
+                Completion::Return(value) => Ok(super::CallOutcome::Value(value)),
+                Completion::TailCall(call) => Ok(super::CallOutcome::Tail(call)),
+                Completion::Normal(_) => Ok(super::CallOutcome::Value(Value::Undefined)),
+                Completion::Break { .. } | Completion::Continue { .. } => {
                     unreachable!("validated control target")
                 }
             }

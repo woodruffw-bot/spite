@@ -28,7 +28,7 @@ use super::ordinary::OrdinaryInvocation;
 use super::{PromiseCapability, ScriptFunction};
 use crate::object::async_execution::{AsyncAwaitAction, AsyncExecutionData, SourceFunctionMode};
 use crate::object::async_expression::ExprRoot;
-use crate::{Completion, CompletionKind, Error, ObjectHandle, Realm, Value};
+use crate::{Completion, Error, ObjectHandle, Realm, Value};
 use spite_core::Span;
 use spite_parser::ast::{ArrowBody, StatementKind};
 
@@ -309,12 +309,7 @@ impl Realm {
             }
             match completion {
                 SourceResume::Throw(error) => Err(error),
-                SourceResume::Return(value) => Ok(Step::Complete(Completion {
-                    tail_call: None,
-                    kind: CompletionKind::Return,
-                    value: Some(value),
-                    target: None,
-                })),
+                SourceResume::Return(value) => Ok(Step::Complete(Completion::Return(value))),
                 SourceResume::Value(value) => {
                     let action = data.pending;
                     self.with_resumable_frames(data.span, |realm| {
@@ -449,14 +444,8 @@ impl Realm {
                 if expression::has_supported_await(expression) {
                     self.start_async_expression(data, ExprRoot::Arrow, AsyncAwaitAction::Return)
                 } else {
-                    self.expression(expression).map(|value| {
-                        Step::Complete(Completion {
-                            tail_call: None,
-                            kind: CompletionKind::Return,
-                            value: Some(value),
-                            target: None,
-                        })
-                    })
+                    self.expression(expression)
+                        .map(|value| Step::Complete(Completion::Return(value)))
                 }
             }
             ArrowBody::Block(_) => self.async_block_step(data),
@@ -468,7 +457,7 @@ impl Realm {
         self.tick(statement.span)?;
         let value = match &statement.kind {
             StatementKind::Function(_) => {
-                return Ok(Step::Complete(Completion::normal(None)));
+                return Ok(Step::Complete(Completion::Normal(None)));
             }
             StatementKind::Class(class) => {
                 if class_definition::has_class_await(class) {
@@ -619,7 +608,7 @@ impl Realm {
         value: Value,
     ) -> Result<Step, Error> {
         match action {
-            AsyncAwaitAction::Discard => Ok(Step::Complete(Completion::normal(Some(value)))),
+            AsyncAwaitAction::Discard => Ok(Step::Complete(Completion::Normal(Some(value)))),
             AsyncAwaitAction::ClassHeritage => self.finish_class_heritage(data, value),
             AsyncAwaitAction::ClassElement { element } => {
                 self.finish_async_class_key(data, element, value)
@@ -628,7 +617,7 @@ impl Realm {
                 let environment = data.root_scope.as_ref().expect("module environment");
                 let span = active_statement(&data.body, data.statement.as_ref()).span;
                 self.initialize_module_default(environment, value, span)?;
-                Ok(Step::Complete(Completion::normal(None)))
+                Ok(Step::Complete(Completion::Normal(None)))
             }
             AsyncAwaitAction::Return if data.function.is_async_generator() => {
                 // ReturnStatement awaits its expression in async generators
@@ -646,12 +635,7 @@ impl Realm {
                 Ok(Step::Yield(value, AsyncAwaitAction::Expression, span))
             }
             AsyncAwaitAction::Return | AsyncAwaitAction::AsyncGeneratorReturn => {
-                Ok(Step::Complete(Completion {
-                    tail_call: None,
-                    kind: CompletionKind::Return,
-                    value: Some(value),
-                    target: None,
-                }))
+                Ok(Step::Complete(Completion::Return(value)))
             }
             AsyncAwaitAction::Throw => Err(Error::Thrown(value)),
             AsyncAwaitAction::WithObject => self.enter_async_with(data, value),
@@ -708,10 +692,10 @@ impl Realm {
         } else {
             completion?
         };
-        Ok(AsyncBodyOutcome::Complete(match completion.kind {
-            CompletionKind::Return => completion.value.expect("return value"),
-            CompletionKind::Normal => Value::Undefined,
-            CompletionKind::Break | CompletionKind::Continue => {
+        Ok(AsyncBodyOutcome::Complete(match completion {
+            Completion::Return(value) => value,
+            Completion::Normal(_) => Value::Undefined,
+            Completion::Break { .. } | Completion::Continue { .. } | Completion::TailCall(_) => {
                 unreachable!("validated function control target")
             }
         }))

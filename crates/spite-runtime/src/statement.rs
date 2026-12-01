@@ -2,7 +2,7 @@
 
 use crate::declaration;
 use crate::environment::{BindingState, EnvironmentHandle};
-use crate::{Completion, CompletionKind, Error, Realm, Value};
+use crate::{Completion, Error, Realm, Value};
 use spite_parser::ast::{
     Argument, BinaryOp, BindingElement, BindingPatternKind, CatchClause, Expr, ExprKind,
     ForInitializer, Literal, PropertyName, Statement, StatementKind, SwitchClause,
@@ -11,12 +11,14 @@ use std::collections::BTreeMap;
 
 impl Realm {
     pub(crate) fn statements(&mut self, statements: &[Statement]) -> Result<Completion, Error> {
-        let mut completion = Completion::normal(None);
+        let mut completion = Completion::Normal(None);
         for statement in statements {
             // ECMA-262 14.2.2: even an abrupt statement inherits the previous
             // value when its own value is empty, then stops the statement list.
-            completion = self.statement(statement)?.update_empty(completion.value);
-            if completion.kind != CompletionKind::Normal {
+            completion = self
+                .statement(statement)?
+                .update_empty(completion.into_value());
+            if !completion.is_normal() {
                 break;
             }
         }
@@ -38,7 +40,7 @@ impl Realm {
             self.tick(statement.span)?;
             return self
                 .expression(expression)
-                .map(|value| Completion::normal(Some(value)));
+                .map(|value| Completion::Normal(Some(value)));
         }
         if let StatementKind::Return(expression) = &statement.kind {
             // As with expression statements, the value expression owns the
@@ -66,12 +68,12 @@ impl Realm {
         self.tick(statement.span)?;
         match &statement.kind {
             // ECMA-262 14.16.1: no debugging facility is active in this host.
-            StatementKind::Empty | StatementKind::Debugger => Ok(Completion::normal(None)),
+            StatementKind::Empty | StatementKind::Debugger => Ok(Completion::Normal(None)),
             // 15.2.6: declaration evaluation is empty; instantiation made the value.
             StatementKind::Function(_function) => {
                 #[cfg(feature = "annex_b")]
                 self.evaluate_annex_b_function_alias(_function)?;
-                Ok(Completion::normal(None))
+                Ok(Completion::Normal(None))
             }
             StatementKind::Class(class) => {
                 let value = self.class_definition(class, None)?;
@@ -89,48 +91,40 @@ impl Realm {
                     .get_mut(&name.name)
                     .expect("instantiated class binding")
                     .value = Some(value);
-                Ok(Completion::normal(None))
+                Ok(Completion::Normal(None))
             }
             StatementKind::Expression(_) => {
                 unreachable!("expression statement dispatched separately")
             }
-            StatementKind::Break(target) | StatementKind::Continue(target) => Ok(Completion {
-                tail_call: None,
-                kind: if matches!(statement.kind, StatementKind::Break(_)) {
-                    CompletionKind::Break
-                } else {
-                    CompletionKind::Continue
-                },
-                value: None,
+            StatementKind::Break(target) => Ok(Completion::Break {
                 target: target.as_ref().map(|label| label.name.clone()),
+                value: None,
+            }),
+            StatementKind::Continue(target) => Ok(Completion::Continue {
+                target: target.as_ref().map(|label| label.name.clone()),
+                value: None,
             }),
             StatementKind::Labelled { label, body } => {
                 // Only a chain of labels passes its label set into a loop.
                 // Blocks and conditional branches call statement with a fresh set.
                 let mut nested = labels.to_vec();
                 nested.push(&label.name);
-                let mut result = self.labelled_statement(body, &nested)?;
-                if result.kind == CompletionKind::Break
-                    && result.target.as_deref() == Some(&label.name)
-                {
-                    result.kind = CompletionKind::Normal;
-                    result.target = None;
-                }
-                Ok(result)
+                self.labelled_statement(body, &nested)
+                    .map(|completion| completion.consume_break(Some(&label.name)))
             }
             StatementKind::Return(_) => unreachable!("return dispatched separately"),
             StatementKind::Throw(expr) => Err(Error::Thrown(self.expression(expr)?)),
             StatementKind::Using(bindings) => {
                 self.initialize_using_bindings(bindings)?;
-                Ok(Completion::normal(None))
+                Ok(Completion::Normal(None))
             }
             StatementKind::Lexical { bindings, .. } => {
                 self.initialize_bindings(bindings)?;
-                Ok(Completion::normal(None))
+                Ok(Completion::Normal(None))
             }
             StatementKind::Var(bindings) => {
                 self.evaluate_var_bindings(bindings)?;
-                Ok(Completion::normal(None))
+                Ok(Completion::Normal(None))
             }
             StatementKind::Block(body)
                 if !declaration::needs_lexical_environment(body.iter(), true) =>
@@ -190,9 +184,11 @@ impl Realm {
                     if !result.loop_continues(|target| labels.contains(&target)) {
                         return Ok(result.consume_unlabelled_break());
                     }
-                    value = result.value.expect("loop UpdateEmpty supplies a value");
+                    value = result
+                        .into_value()
+                        .expect("loop UpdateEmpty supplies a value");
                 }
-                Ok(Completion::normal(Some(value)))
+                Ok(Completion::Normal(Some(value)))
             }
             // ECMA-262 14.7.2.2: the first body precedes the first condition.
             StatementKind::DoWhile { body, test } => {
@@ -202,9 +198,11 @@ impl Realm {
                     if !result.loop_continues(|target| labels.contains(&target)) {
                         return Ok(result.consume_unlabelled_break());
                     }
-                    value = result.value.expect("loop UpdateEmpty supplies a value");
+                    value = result
+                        .into_value()
+                        .expect("loop UpdateEmpty supplies a value");
                     if !self.expression_is_truthy(test)? {
-                        return Ok(Completion::normal(Some(value)));
+                        return Ok(Completion::Normal(Some(value)));
                     }
                 }
             }
@@ -302,7 +300,7 @@ impl Realm {
                 } else if let Some(alternate) = alternate {
                     self.statement(alternate)?
                 } else {
-                    Completion::normal(None)
+                    Completion::Normal(None)
                 };
                 // ECMA-262 14.6.2 applies UpdateEmpty even to break/continue.
                 Ok(result.update_empty(Some(Value::Undefined)))
@@ -341,15 +339,15 @@ impl Realm {
                 let result = self
                     .statements(&clause.statements)?
                     .update_empty(Some(value));
-                if result.kind != CompletionKind::Normal {
+                if !result.is_normal() {
                     return Ok(result);
                 }
                 value = result
-                    .value
+                    .into_value()
                     .expect("case-block UpdateEmpty supplies a value");
             }
         }
-        Ok(Completion::normal(Some(value)))
+        Ok(Completion::Normal(Some(value)))
     }
 
     // ECMA-262 14.7.4.3 ForBodyEvaluation. The body's completion determines
@@ -369,14 +367,16 @@ impl Realm {
             if let Some(test) = test
                 && !self.expression_is_truthy(test)?
             {
-                return Ok(Completion::normal(Some(value)));
+                return Ok(Completion::Normal(Some(value)));
             }
             // Statement evaluation consumes host budget even for `for (;;) ;`.
             let result = self.statement(body)?.update_empty(Some(value));
             if !result.loop_continues(|target| labels.contains(&target)) {
                 return Ok(result.consume_unlabelled_break());
             }
-            value = result.value.expect("loop UpdateEmpty supplies a value");
+            value = result
+                .into_value()
+                .expect("loop UpdateEmpty supplies a value");
             if !reuse_environment {
                 self.create_per_iteration_environment(per_iteration)?;
             }

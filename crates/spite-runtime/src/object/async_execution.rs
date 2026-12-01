@@ -220,7 +220,7 @@ impl AsyncStatementFrame {
         };
         let pending = match self {
             Self::ForAwait(cursor) => match cursor.pending.as_ref() {
-                Some(Ok(completion)) => completion.value.as_ref(),
+                Some(Ok(completion)) => completion.value(),
                 Some(Err(crate::Error::Thrown(value))) => Some(value),
                 _ => None,
             },

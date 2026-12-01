@@ -2,7 +2,7 @@
 
 use crate::environment::{EnvironmentHandle, ThisBinding};
 use crate::execution_context::ExecutionContext;
-use crate::{BindingState, CompletionKind, Error, ExceptionKind, Realm, Reference, Value};
+use crate::{BindingState, Error, ExceptionKind, Realm, Reference, Value};
 use spite_core::{DiagnosticKind, JsString, Span};
 use spite_parser::EvalContext;
 use spite_parser::ast::Script;
@@ -152,8 +152,8 @@ impl Realm {
         self.with_execution_context(context, |realm| {
             realm.instantiate_eval(&script, &variable)?;
             let completion = realm.statements(script.statements())?;
-            debug_assert_eq!(completion.kind, CompletionKind::Normal);
-            Ok(completion.value.unwrap_or(Value::Undefined))
+            debug_assert!(completion.is_normal());
+            Ok(completion.into_value().unwrap_or(Value::Undefined))
         })
     }
 

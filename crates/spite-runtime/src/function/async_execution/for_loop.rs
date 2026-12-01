@@ -109,7 +109,7 @@ impl Realm {
                     | ForInitializer::Using(_)
                     | ForInitializer::Var(_),
                 ) => return self.async_binding_step(data, 0, None),
-                None => return Ok(Step::Complete(Completion::normal(None))),
+                None => return Ok(Step::Complete(Completion::Normal(None))),
                 Some(ForInitializer::Expression(_)) => (),
             },
             AsyncForPhase::Test if test.is_none() => {
@@ -139,7 +139,7 @@ impl Realm {
             unreachable!("for header frame")
         };
         match cursor.phase {
-            AsyncForPhase::Initialize => Ok(Step::Complete(Completion::normal(None))),
+            AsyncForPhase::Initialize => Ok(Step::Complete(Completion::Normal(None))),
             AsyncForPhase::Test => {
                 if self.to_boolean(&value) {
                     let span = active_statement(&data.body, Some(&cursor.location)).span;
@@ -155,7 +155,7 @@ impl Realm {
                         unreachable!("for exit")
                     };
                     let value = std::mem::replace(&mut cursor.value, Value::Undefined);
-                    self.finish_async_for_scope(cursor, Ok(Completion::normal(Some(value))), data)
+                    self.finish_async_for_scope(cursor, Ok(Completion::Normal(Some(value))), data)
                         .map(Step::Complete)
                 }
             }
@@ -239,7 +239,7 @@ impl Realm {
                         data,
                     ));
                 }
-                cursor.value = completion.value.take().expect("nonempty for value");
+                cursor.value = completion.into_value().expect("nonempty for value");
                 cursor.phase = AsyncForPhase::Update;
             }
             AsyncForPhase::Test | AsyncForPhase::Update => {

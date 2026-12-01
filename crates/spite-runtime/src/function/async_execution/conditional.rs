@@ -37,7 +37,7 @@ impl Realm {
             data.next = Some(location);
             Ok(Step::Continue)
         } else {
-            Ok(Step::Complete(Completion::normal(None)))
+            Ok(Step::Complete(Completion::Normal(None)))
         }
     }
 }

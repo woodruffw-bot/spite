@@ -2,7 +2,7 @@
 
 use super::{AsyncExecutionData, FrameStep};
 use crate::object::async_execution::AsyncStatementFrame;
-use crate::{Completion, CompletionKind, Error, Realm, Value};
+use crate::{Completion, Error, Realm, Value};
 
 impl Realm {
     pub(super) fn handle_async_completion(
@@ -10,7 +10,7 @@ impl Realm {
         data: &mut AsyncExecutionData,
         mut result: Result<Completion, Error>,
     ) -> Result<Option<Completion>, Error> {
-        if !matches!(&result, Ok(completion) if completion.kind == CompletionKind::Normal) {
+        if !matches!(&result, Ok(Completion::Normal(_))) {
             while let Some(pattern) = data.assignment_patterns.pop() {
                 while data.expression_classes.len() > pattern.class_depth {
                     let class = data
@@ -35,9 +35,7 @@ impl Realm {
             data.iteration_value = None;
             data.next = None;
         }
-        if data.pattern_binding.is_some()
-            && !matches!(&result, Ok(completion) if completion.kind == CompletionKind::Normal)
-        {
+        if data.pattern_binding.is_some() && !matches!(&result, Ok(Completion::Normal(_))) {
             result = self.close_async_pattern_binding(data, result);
         }
         #[cfg(feature = "annex_b")]
@@ -59,13 +57,14 @@ impl Realm {
                 result => result,
             };
             match data.frames.last_mut() {
-                Some(AsyncStatementFrame::Block(block)) if matches!(&result, Ok(completion) if completion.kind == CompletionKind::Normal) =>
+                Some(AsyncStatementFrame::Block(block))
+                    if matches!(&result, Ok(Completion::Normal(_))) =>
                 {
-                    let Ok(mut completion) = result else {
+                    let Ok(Completion::Normal(value)) = result else {
                         unreachable!("normal statement");
                     };
-                    if completion.value.is_some() {
-                        block.normal = completion.value.take();
+                    if value.is_some() {
+                        block.normal = value;
                     }
                     return Ok(None);
                 }
@@ -123,15 +122,7 @@ impl Realm {
                     else {
                         unreachable!("label source path");
                     };
-                    result = result.map(|mut completion| {
-                        if completion.kind == CompletionKind::Break
-                            && completion.target.as_deref() == Some(label.name.as_str())
-                        {
-                            completion.kind = CompletionKind::Normal;
-                            completion.target = None;
-                        }
-                        completion
-                    });
+                    result = result.map(|completion| completion.consume_break(Some(&label.name)));
                 }
                 Some(AsyncStatementFrame::IterationHead(_)) => {
                     let Some(AsyncStatementFrame::IterationHead(head)) = data.frames.pop() else {
@@ -177,9 +168,9 @@ impl Realm {
                 }
                 None => {
                     return match result {
-                        Ok(mut completion) if completion.kind == CompletionKind::Normal => {
-                            if completion.value.is_some() {
-                                data.normal = completion.value.take();
+                        Ok(Completion::Normal(value)) => {
+                            if value.is_some() {
+                                data.normal = value;
                             }
                             Ok(None)
                         }

@@ -30,7 +30,7 @@ impl Realm {
             let Some(AsyncStatementFrame::ForIn(cursor)) = data.frames.pop() else {
                 unreachable!("exhausted for-in frame")
             };
-            return Ok(Step::Complete(Completion::normal(Some(cursor.value))));
+            return Ok(Step::Complete(Completion::Normal(Some(cursor.value))));
         };
         data.next = body;
         self.initialize_async_iteration(data, Value::String(key), span)
@@ -44,13 +44,13 @@ impl Realm {
         let Some(AsyncStatementFrame::ForIn(mut cursor)) = data.frames.pop() else {
             unreachable!("for-in completion frame")
         };
-        let mut completion = match result {
+        let completion = match result {
             Err(error) => return FrameStep::Complete(Err(error)),
             Ok(completion) => completion
                 .update_empty(Some(std::mem::replace(&mut cursor.value, Value::Undefined))),
         };
         if super::labelled::loop_continues(data, &completion) {
-            cursor.value = completion.value.take().expect("nonempty for-in value");
+            cursor.value = completion.into_value().expect("nonempty for-in value");
             data.frames.push(AsyncStatementFrame::ForIn(cursor));
             FrameStep::Continue
         } else {

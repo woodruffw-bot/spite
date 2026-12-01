@@ -49,7 +49,7 @@ impl Realm {
                 let Some(AsyncStatementFrame::Block(block)) = data.frames.pop() else {
                     unreachable!("active block");
                 };
-                let completion = self.finish_async_block(block, Ok(Completion::normal(None)))?;
+                let completion = self.finish_async_block(block, Ok(Completion::Normal(None)))?;
                 return Ok(Step::Complete(completion));
             }
             let location = child_location(
@@ -67,7 +67,7 @@ impl Realm {
                 unreachable!("block body");
             };
             if data.index == body.statements().len() {
-                return Ok(Step::Finish(Completion::normal(data.normal.take())));
+                return Ok(Step::Finish(Completion::Normal(data.normal.take())));
             }
             let location = StatementLocation {
                 root: data.index,
@@ -92,7 +92,7 @@ impl Realm {
         if body.is_empty() {
             // 14.2.2's empty production needs neither a scope nor a cursor.
             data.statement = None;
-            return Ok(Step::Complete(Completion::normal(None)));
+            return Ok(Step::Complete(Completion::Normal(None)));
         }
         data.frames
             .try_reserve(1)

@@ -66,7 +66,7 @@ pub use spite_heap::{Collection, Handle as ObjectHandle};
 pub use spite_time_zone::{TimeZone, TimeZoneError};
 pub use value::{ConversionError, Value};
 
-use completion::{Completion, CompletionKind};
+use completion::Completion;
 use environment::BindingState;
 use realm_object::Hint;
 use reference::Reference;

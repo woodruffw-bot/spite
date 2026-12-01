@@ -2,7 +2,7 @@
 
 use super::{AsyncAwaitAction, AsyncExecutionData, SourceResume, Step};
 use crate::object::async_expression::DelegationOperation;
-use crate::{Completion, CompletionKind, Error, ExceptionKind, Realm, Value};
+use crate::{Completion, Error, ExceptionKind, Realm, Value};
 use spite_core::JsString;
 
 impl Realm {
@@ -66,12 +66,7 @@ impl Realm {
                             span,
                         ));
                     }
-                    return Ok(Step::Complete(Completion {
-                        tail_call: None,
-                        kind: CompletionKind::Return,
-                        value: Some(value),
-                        target: None,
-                    }));
+                    return Ok(Step::Complete(Completion::Return(value)));
                 };
                 (method, vec![value], DelegationOperation::Return)
             }
@@ -120,12 +115,7 @@ impl Realm {
         if self.to_boolean(&done) {
             let value = self.get_property(object, &JsString::from("value"), span)?;
             if matches!(operation, DelegationOperation::Return) {
-                return Ok(Step::Complete(Completion {
-                    tail_call: None,
-                    kind: CompletionKind::Return,
-                    value: Some(value),
-                    target: None,
-                }));
+                return Ok(Step::Complete(Completion::Return(value)));
             }
             return Ok(Step::ResumeExpression(value));
         }

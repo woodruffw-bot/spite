@@ -125,7 +125,7 @@ impl Realm {
         }
         let frame = if matches!(statement.kind, StatementKind::ForIn { .. }) {
             let Some(iterator) = self.get_for_in_iterator(value, span)? else {
-                return Ok(Step::Complete(Completion::normal(Some(Value::Undefined))));
+                return Ok(Step::Complete(Completion::Normal(Some(Value::Undefined))));
             };
             AsyncStatementFrame::ForIn(AsyncForInCursor {
                 location: head.location,

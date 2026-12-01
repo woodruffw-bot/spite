@@ -104,7 +104,7 @@ impl Realm {
         }
         let source = self.iteration_source(binding, expression, span)?;
         let Some(mut iterator) = self.get_for_in_iterator(source, span)? else {
-            return Ok(Completion::normal(Some(Value::Undefined)));
+            return Ok(Completion::Normal(Some(Value::Undefined)));
         };
         let mut value = Value::Undefined;
         while let Some(key) = self.for_in_next(&mut iterator, span)? {
@@ -117,8 +117,10 @@ impl Realm {
                 // The internal for-in iterator has no observable return hook.
                 return Ok(result.consume_unlabelled_break());
             }
-            value = result.value.expect("loop UpdateEmpty supplies a value");
+            value = result
+                .into_value()
+                .expect("loop UpdateEmpty supplies a value");
         }
-        Ok(Completion::normal(Some(value)))
+        Ok(Completion::Normal(Some(value)))
     }
 }

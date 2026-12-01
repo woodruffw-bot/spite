@@ -8,7 +8,7 @@ use crate::object::async_execution::{
     AsyncLoopCursor, AsyncLoopPhase, AsyncStatementFrame, StatementChild,
 };
 use crate::object::async_expression::ExprRoot;
-use crate::{Completion, CompletionKind, Error, Realm, Value};
+use crate::{Completion, Error, Realm, Value};
 use spite_core::Span;
 use spite_parser::ast::StatementKind;
 
@@ -76,7 +76,7 @@ impl Realm {
             unreachable!("loop condition frame");
         };
         if !self.to_boolean(&value) {
-            return Ok(Step::Complete(Completion::normal(Some(cursor.value))));
+            return Ok(Step::Complete(Completion::Normal(Some(cursor.value))));
         }
         let span = active_statement(&data.body, Some(&cursor.location)).span;
         let body = child_location(&cursor.location, StatementChild::LoopBody, span)?;
@@ -94,22 +94,19 @@ impl Realm {
         let Some(AsyncStatementFrame::Loop(mut cursor)) = data.frames.pop() else {
             unreachable!("loop body frame");
         };
-        let mut completion = match result {
+        let completion = match result {
             Ok(completion) => completion
                 .update_empty(Some(std::mem::replace(&mut cursor.value, Value::Undefined))),
             Err(error) => return FrameStep::Complete(Err(error)),
         };
         debug_assert!(matches!(cursor.phase, AsyncLoopPhase::Body));
         if super::labelled::loop_continues(data, &completion) {
-            cursor.value = completion.value.take().expect("nonempty loop value");
+            cursor.value = completion.into_value().expect("nonempty loop value");
             cursor.phase = AsyncLoopPhase::Test;
             data.frames.push(AsyncStatementFrame::Loop(cursor));
             FrameStep::Continue
         } else {
-            if completion.kind == CompletionKind::Break && completion.target.is_none() {
-                completion.kind = CompletionKind::Normal;
-            }
-            FrameStep::Complete(Ok(completion))
+            FrameStep::Complete(Ok(completion.consume_unlabelled_break()))
         }
     }
 }

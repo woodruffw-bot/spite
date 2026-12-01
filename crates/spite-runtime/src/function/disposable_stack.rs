@@ -395,7 +395,7 @@ impl Realm {
         let resources = self.object_work(span, |objects, budget| {
             objects.take_disposable_resources(stack, budget)
         })?;
-        self.dispose_resource_list(resources, Ok(crate::Completion::normal(None)), span)?;
+        self.dispose_resource_list(resources, Ok(crate::Completion::Normal(None)), span)?;
         Ok(Value::Undefined)
     }
 

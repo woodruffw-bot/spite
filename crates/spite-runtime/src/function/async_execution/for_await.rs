@@ -86,7 +86,7 @@ impl Realm {
             let Some(AsyncStatementFrame::ForAwait(cursor)) = data.frames.pop() else {
                 unreachable!("exhausted async iterator cursor")
             };
-            return Ok(Step::Complete(Completion::normal(Some(cursor.value))));
+            return Ok(Step::Complete(Completion::Normal(Some(cursor.value))));
         }
         // Async iterator values are raw. Only the sync adapter unwraps values.
         let value = self.get_property(&result, &JsString::from("value"), span)?;
@@ -122,9 +122,9 @@ impl Realm {
                     completion
                         .update_empty(Some(std::mem::replace(&mut cursor.value, Value::Undefined)))
                 });
-                if let Ok(mut completion) = result {
+                if let Ok(completion) = result {
                     if super::labelled::loop_continues(data, &completion) {
-                        cursor.value = completion.value.take().expect("async loop value");
+                        cursor.value = completion.into_value().expect("async loop value");
                         cursor.phase = AsyncForAwaitPhase::Next;
                     } else {
                         cursor.phase = AsyncForAwaitPhase::Close;

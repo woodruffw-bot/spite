@@ -1,6 +1,6 @@
 //! Shared TryStatement completion frames (14.15.3).
 
-use crate::{Completion, CompletionKind, Error, Realm, Value};
+use crate::{Completion, Error, Realm, Value};
 use spite_parser::ast::{CatchClause, Statement};
 
 #[derive(Debug)]
@@ -38,7 +38,7 @@ impl TryFrame {
             },
             Self::Finally(protected) => {
                 let result = match result {
-                    Ok(completion) if completion.kind == CompletionKind::Normal => protected,
+                    Ok(Completion::Normal(_)) => protected,
                     result => result,
                 };
                 return Self::complete(result);
@@ -54,7 +54,7 @@ impl TryFrame {
 
     pub(crate) fn retained_value(&self) -> Option<&Value> {
         match self {
-            Self::Finally(Ok(completion)) => completion.value.as_ref(),
+            Self::Finally(Ok(completion)) => completion.value(),
             Self::Finally(Err(Error::Thrown(value))) => Some(value),
             _ => None,
         }

@@ -3,7 +3,7 @@
 use crate::agent::Agent;
 use crate::execution_context::{CodeContext, ExecutionContext};
 use crate::realm_record;
-use crate::{CompletionKind, Error, Limits, Value};
+use crate::{Error, Limits, Value};
 use spite_parser::ast::Script;
 
 /// An isolated execution realm with persistent global lexical bindings.
@@ -110,8 +110,8 @@ impl Realm {
             self.instantiate_global(script)?;
             let completion = self.statements(script.statements())?;
             // Validated Scripts cannot leave an unhandled control transfer.
-            debug_assert_eq!(completion.kind, CompletionKind::Normal);
-            Ok(completion.value.unwrap_or(Value::Undefined))
+            debug_assert!(completion.is_normal());
+            Ok(completion.into_value().unwrap_or(Value::Undefined))
         })();
         if !self.agent.job_active {
             caller.variable_environment = self.execution.code.variable_environment.take();

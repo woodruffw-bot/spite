@@ -1,56 +1,79 @@
 //! Statement completion records and control transfers.
 
 use crate::Value;
-use crate::function;
-
-// Implemented statement completions. Throws already carry a non-empty value in
-// Error::Thrown; host failures remain separate from these control transfers.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) enum CompletionKind {
-    Normal,
-    Break,
-    Continue,
-    Return,
-}
+use crate::function::TailCall;
 
 #[derive(Debug)]
-pub(crate) struct Completion {
-    pub(crate) kind: CompletionKind,
+pub(crate) enum Completion {
     // None is empty, distinct from Some(Value::Undefined).
-    pub(crate) value: Option<Value>,
-    pub(crate) target: Option<String>,
-    // Synchronous source returns only. Suspended drivers never create transfers.
-    pub(crate) tail_call: Option<Box<function::TailCall>>,
+    Normal(Option<Value>),
+    Break {
+        target: Option<String>,
+        value: Option<Value>,
+    },
+    Continue {
+        target: Option<String>,
+        value: Option<Value>,
+    },
+    Return(Value),
+    // Only ordinary function execution can produce a tail transfer.
+    TailCall(Box<TailCall>),
 }
 
 impl Completion {
-    pub(crate) fn normal(value: Option<Value>) -> Self {
-        Self {
-            kind: CompletionKind::Normal,
-            value,
-            target: None,
-            tail_call: None,
+    pub(crate) fn is_normal(&self) -> bool {
+        matches!(self, Self::Normal(_))
+    }
+
+    pub(crate) fn value(&self) -> Option<&Value> {
+        match self {
+            Self::Normal(value) | Self::Break { value, .. } | Self::Continue { value, .. } => {
+                value.as_ref()
+            }
+            Self::Return(value) => Some(value),
+            Self::TailCall(_) => None,
+        }
+    }
+
+    pub(crate) fn into_value(self) -> Option<Value> {
+        match self {
+            Self::Normal(value) | Self::Break { value, .. } | Self::Continue { value, .. } => value,
+            Self::Return(value) => Some(value),
+            Self::TailCall(_) => None,
         }
     }
 
     // ECMA-262 14.7.1.1 LoopContinues.
     pub(crate) fn loop_continues(&self, has_label: impl FnOnce(&str) -> bool) -> bool {
-        self.kind == CompletionKind::Normal
-            || (self.kind == CompletionKind::Continue
-                && self.target.as_deref().is_none_or(has_label))
+        match self {
+            Self::Normal(_) => true,
+            Self::Continue { target, .. } => target.as_deref().is_none_or(has_label),
+            _ => false,
+        }
     }
 
     // ECMA-262 14.13.4: loops and switches consume only unlabelled breaks.
-    pub(crate) fn consume_unlabelled_break(mut self) -> Self {
-        if self.kind == CompletionKind::Break && self.target.is_none() {
-            self.kind = CompletionKind::Normal;
+    pub(crate) fn consume_unlabelled_break(self) -> Self {
+        self.consume_break(None)
+    }
+
+    pub(crate) fn consume_break(self, label: Option<&str>) -> Self {
+        match self {
+            Self::Break { target, value } if target.as_deref() == label => Self::Normal(value),
+            completion => completion,
         }
-        self
     }
 
     // ECMA-262 6.2.4.4 UpdateEmpty preserves the completion's kind.
-    pub(crate) fn update_empty(mut self, value: Option<Value>) -> Self {
-        self.value = self.value.or(value);
+    pub(crate) fn update_empty(mut self, fallback: Option<Value>) -> Self {
+        match &mut self {
+            Self::Normal(value) | Self::Break { value, .. } | Self::Continue { value, .. } => {
+                if value.is_none() {
+                    *value = fallback;
+                }
+            }
+            Self::Return(_) | Self::TailCall(_) => {}
+        }
         self
     }
 }
