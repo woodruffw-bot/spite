@@ -10,7 +10,7 @@ use spite_core::{JsString, Span};
 /// each receiving Realm creates its own branded wrapper and intrinsic graph.
 #[derive(Clone, Debug)]
 pub struct SharedBuffer {
-    data: object::SharedArrayBufferData,
+    pub(crate) data: object::SharedArrayBufferData,
 }
 
 impl Realm {
@@ -48,17 +48,7 @@ impl Realm {
         let span = Span::new(0, 0);
         let name = name.into();
         self.check_string(&Value::String(name.clone()), span)?;
-        let prototype = self
-            .record
-            .intrinsics
-            .as_ref()
-            .expect("initialized")
-            .global_metadata
-            .shared_array_buffer_prototype
-            .clone();
-        let wrapper = self.object_work(span, |objects, budget| {
-            objects.create_shared_array_buffer_from_data(&prototype, buffer.data.clone(), budget)
-        })?;
+        let wrapper = self.create_shared_buffer_wrapper(buffer, span)?;
         self.define_property_or_throw(
             &self.global_object(),
             name,
@@ -72,6 +62,23 @@ impl Realm {
             span,
         )?;
         Ok(wrapper)
+    }
+    pub(crate) fn create_shared_buffer_wrapper(
+        &mut self,
+        buffer: &SharedBuffer,
+        span: Span,
+    ) -> Result<ObjectHandle, Error> {
+        let prototype = self
+            .record
+            .intrinsics
+            .as_ref()
+            .expect("initialized")
+            .global_metadata
+            .shared_array_buffer_prototype
+            .clone();
+        self.object_work(span, |objects, budget| {
+            objects.create_shared_array_buffer_from_data(&prototype, buffer.data.clone(), budget)
+        })
     }
 }
 

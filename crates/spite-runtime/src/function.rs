@@ -70,11 +70,10 @@ mod set;
 mod spread;
 mod string;
 pub(crate) use string::StringBuiltin;
+pub mod host;
 mod symbol;
 mod template;
-mod test262_host;
 pub(crate) use host_gc::GcRequest;
-pub(crate) use test262_host::AgentContext;
 #[cfg(feature = "annex_b")]
 mod annex_b;
 mod typed_array;
@@ -98,12 +97,11 @@ pub(crate) use bound::BoundFunction;
 pub(crate) enum Builtin {
     DetachArrayBuffer,
     EvalScript,
-    CreateRealm,
     RequestGc,
-    Test262Agent(test262_host::agent::Method),
+    NativeHost(host::NativeFunction),
     UnavailableHost(&'static str),
     #[cfg(feature = "annex_b")]
-    Test262HtmlDda,
+    HtmlDda,
     DisposableStack(crate::object::DisposableStackKind),
     DisposableStackMember(crate::object::DisposableStackKind, disposable_stack::Member),
     GlobalMetadataConstructor(global_metadata::Constructor),
@@ -314,12 +312,11 @@ impl Builtin {
             Self::Reflect(builtin) => builtin.name(),
             Self::DetachArrayBuffer => "detachArrayBuffer",
             Self::EvalScript => "evalScript",
-            Self::CreateRealm => "createRealm",
             Self::RequestGc => "gc",
-            Self::Test262Agent(method) => method.name(),
+            Self::NativeHost(function) => function.name,
             Self::UnavailableHost(name) => name,
             #[cfg(feature = "annex_b")]
-            Self::Test262HtmlDda => "IsHTMLDDA",
+            Self::HtmlDda => "IsHTMLDDA",
             Self::GlobalMetadataConstructor(constructor) => constructor.name(),
             Self::GlobalMetadataMember(member) => member.name(),
             Self::Function => "Function",
@@ -526,12 +523,11 @@ impl Builtin {
             Self::Reflect(builtin) => builtin.length(),
             Self::DetachArrayBuffer => 1.0,
             Self::EvalScript => 1.0,
-            Self::CreateRealm => 0.0,
             Self::RequestGc => 0.0,
-            Self::Test262Agent(method) => method.length(),
+            Self::NativeHost(function) => function.length,
             Self::UnavailableHost(_) => 0.0,
             #[cfg(feature = "annex_b")]
-            Self::Test262HtmlDda => 0.0,
+            Self::HtmlDda => 0.0,
             Self::GlobalMetadataConstructor(constructor) => constructor.length(),
             Self::GlobalMetadataMember(member) => member.length(),
             #[cfg(feature = "annex_b")]

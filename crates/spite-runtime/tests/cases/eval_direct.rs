@@ -484,7 +484,7 @@ fn eval_block_function_write_checks_the_live_global_property() {
 #[cfg(feature = "annex_b")]
 fn legacy_global_writes_use_lexical_bindings_added_by_reentrant_scripts() {
     let mut realm = Realm::default();
-    realm.install_test262_host().unwrap();
+    spite_test262::install_host(&mut realm).unwrap();
     common::assert_true_in(
         &mut realm,
         r#"

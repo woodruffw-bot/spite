@@ -1,6 +1,7 @@
 //! Owned native agent termination without sharing an interpreter or its heap.
 
-use crate::{Realm, object};
+use crate::{Error, Realm, object};
+use spite_core::Span;
 use std::sync::Arc;
 
 /// A thread-safe host control containing only native agent state.
@@ -15,6 +16,16 @@ pub struct AgentControl {
 }
 
 impl AgentControl {
+    pub(crate) fn new() -> Self {
+        Self {
+            owner: Arc::new(object::WaitOwner::default()),
+        }
+    }
+
+    pub(crate) fn owner(&self) -> &Arc<object::WaitOwner> {
+        &self.owner
+    }
+
     /// Requests permanent termination, waking any synchronous atomic wait.
     ///
     /// Repeated requests have the same effect. Termination is a host failure
@@ -31,6 +42,17 @@ impl AgentControl {
 }
 
 impl Realm {
+    pub(crate) fn agent_termination(&self, span: Span) -> Error {
+        self.agent
+            .host
+            .as_ref()
+            .and_then(|host| host.termination_error(span))
+            .unwrap_or_else(|| Error::Host {
+                span,
+                message: "agent terminated by host".into(),
+            })
+    }
+
     /// Returns an owned host control for this agent without initializing it.
     ///
     /// The handle can cross native threads while this Realm stays with its

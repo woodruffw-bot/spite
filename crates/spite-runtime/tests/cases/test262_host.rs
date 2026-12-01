@@ -5,7 +5,7 @@ use spite_runtime::{Error, ExceptionKind, Limits, PromiseJobOutcome, Realm, Valu
 
 fn host() -> Realm {
     let mut realm = Realm::default();
-    realm.install_test262_host().unwrap();
+    spite_test262::install_host(&mut realm).unwrap();
     realm
 }
 
@@ -162,7 +162,7 @@ fn proxy_errors_distinguish_operation_realms_from_foreign_trap_realms() {
 fn host_installation_is_explicit_with_the_current_global_and_native_method_metadata() {
     let mut realm = Realm::default();
     assert_true_in(&mut realm, "typeof $262==='undefined'");
-    realm.install_test262_host().unwrap();
+    spite_test262::install_host(&mut realm).unwrap();
     assert_true_in(
         &mut realm,
         r#"
@@ -307,7 +307,7 @@ fn installing_over_a_restricted_global_returns_a_language_error() {
     realm
         .eval("Object.defineProperty(globalThis,'$262',{value:7})")
         .unwrap();
-    let error = realm.install_test262_host().unwrap_err();
+    let error = spite_test262::install_host(&mut realm).unwrap_err();
     assert!(
         matches!(
             error,
@@ -386,7 +386,7 @@ fn script_source_preserves_utf16_and_requires_a_string_without_coercion() {
         max_source_bytes: Some(4),
         ..Limits::default()
     });
-    limited.install_test262_host().unwrap();
+    spite_test262::install_host(&mut limited).unwrap();
     let large =
         spite_parser::parse_script(r#"$262.evalScript('"'+String.fromCharCode(0xd800)+'"')"#)
             .unwrap();
@@ -485,7 +485,7 @@ fn nested_script_calls_share_the_current_work_allowance() {
         max_steps: Some(10_000),
         ..Limits::default()
     });
-    realm.install_test262_host().unwrap();
+    spite_test262::install_host(&mut realm).unwrap();
     realm
         .eval("let entered=false,caught=0,finalized=0")
         .unwrap();
@@ -568,7 +568,7 @@ fn isolated_workers_report_lossless_strings_and_run_gc_and_promise_jobs() {
     assert_eq!(reports[3], JsString::from("inner"));
     assert_eq!(reports[4], JsString::from("outer"));
     assert_eq!(reports[5], JsString::from("jobs"));
-    realm.finish_test262_agents().unwrap();
+    spite_test262::finish_agents(&mut realm).unwrap();
     assert_true_in(
         &mut realm,
         "parentOnly===11&&Object.prototype.parentMarker===99&&$262.agent.getReport()===null",
@@ -591,8 +591,8 @@ fn worker_retirement_stops_program_loops_sleeps_and_infinite_waits() {
     for _ in 0..3 {
         assert_eq!(next_agent_report(&mut realm).unwrap(), "ready".into());
     }
-    realm.finish_test262_agents().unwrap();
-    realm.finish_test262_agents().unwrap();
+    spite_test262::finish_agents(&mut realm).unwrap();
+    spite_test262::finish_agents(&mut realm).unwrap();
     assert_true_in(
         &mut realm,
         r#"
@@ -628,7 +628,7 @@ fn worker_failures_keep_host_unsupported_and_limit_categories() {
         ),
     ] {
         let mut realm = Realm::new(limits);
-        realm.install_test262_host().unwrap();
+        spite_test262::install_host(&mut realm).unwrap();
         let error = match realm.eval(&format!("$262.agent.start({source:?})")) {
             Ok(_) => next_agent_report(&mut realm).unwrap_err(),
             Err(error) => error,
@@ -640,7 +640,7 @@ fn worker_failures_keep_host_unsupported_and_limit_categories() {
             _ => panic!("unexpected worker error: {error}"),
         };
         assert_eq!(kind, expected, "{source}");
-        assert!(realm.finish_test262_agents().is_err());
+        assert!(spite_test262::finish_agents(&mut realm).is_err());
     }
 }
 
@@ -680,7 +680,7 @@ fn broadcasts_share_live_backing_with_receiving_intrinsics_and_full_bigint_value
             "1208925819614629174706183:16".into()
         );
     }
-    realm.finish_test262_agents().unwrap();
+    spite_test262::finish_agents(&mut realm).unwrap();
     assert_true_in(&mut realm, "buffer.byteLength===16&&a[0]===2");
 }
 
@@ -710,7 +710,7 @@ fn broadcast_retrieval_acknowledges_before_callbacks_and_preserves_repeated_deli
         .unwrap();
     assert_eq!(next_agent_report(&mut realm).unwrap(), "first:1".into());
     assert_eq!(next_agent_report(&mut realm).unwrap(), "second:-2".into());
-    realm.finish_test262_agents().unwrap();
+    spite_test262::finish_agents(&mut realm).unwrap();
     assert_true_in(&mut realm, "a[0]===37");
 }
 
@@ -761,7 +761,7 @@ fn broadcast_validation_precedes_value_hooks_and_rejects_proxy_brands() {
             same && $262.agent.broadcast(buffer) === undefined
         "#,
     );
-    realm.finish_test262_agents().unwrap();
+    spite_test262::finish_agents(&mut realm).unwrap();
 }
 
 #[test]
@@ -788,7 +788,7 @@ fn broadcast_workers_keep_gc_roots_and_resume_foreign_async_notifications() {
     assert_eq!(next_agent_report(&mut realm).unwrap(), "waiting".into());
     assert_eq!(realm.eval("Atomics.notify(a,0)"), Ok(Value::Number(1.0)));
     assert_eq!(next_agent_report(&mut realm).unwrap(), "ok".into());
-    realm.finish_test262_agents().unwrap();
+    spite_test262::finish_agents(&mut realm).unwrap();
     assert_true_in(&mut realm, "Atomics.notify(a,0)===0");
 }
 
@@ -951,7 +951,7 @@ fn child_bootstrap_heap_failure_restores_parent_and_bypasses_language_cleanup() 
         max_heap_entries: Some(baseline + 64),
         ..Limits::default()
     });
-    realm.install_test262_host().unwrap();
+    spite_test262::install_host(&mut realm).unwrap();
     assert!(matches!(realm.eval("let caught=0,finalized=0;try{$262.createRealm();}catch(e){caught++;}finally{finalized++;}"),Err(Error::Limit{..})));
     assert!(matches!(
         realm.run_next_promise_job().unwrap(),
@@ -1006,5 +1006,5 @@ fn suspending_workers_create_child_realms_on_the_same_agent() {
         next_agent_report(&mut realm).unwrap(),
         spite_core::JsString::from("child")
     );
-    realm.finish_test262_agents().unwrap();
+    spite_test262::finish_agents(&mut realm).unwrap();
 }

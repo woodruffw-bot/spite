@@ -16,7 +16,7 @@ pub(crate) struct Agent {
     pub gc_requests: VecDeque<function::GcRequest>,
     pub atomic_waits: Option<function::WaitRegistry>,
     pub can_suspend: bool,
-    pub test262_agents: Option<function::AgentContext>,
+    pub host: Option<Box<dyn function::host::AgentState>>,
     // Retained until the embedding ends its synchronous sequence (9.11).
     pub kept_alive: Vec<RootedValue>,
     // Native execution accounting spans calls into other Realms.
@@ -38,7 +38,7 @@ impl Agent {
             gc_requests: VecDeque::new(),
             atomic_waits: None,
             can_suspend: false,
-            test262_agents: None,
+            host: None,
             kept_alive: Vec::new(),
             call_depth: 0,
             evaluation_depth: 0,

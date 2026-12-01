@@ -280,7 +280,7 @@ impl Runner {
         } else {
             Realm::new_suspending(self.limits)
         };
-        if let Err(error) = realm.install_test262_host() {
+        if let Err(error) = crate::install_host(&mut realm) {
             return host_failure(&error, Stage::Harness)
                 .unwrap_or_else(|| Outcome::SetupFailure(format!("Test262 host: {error}")));
         }
@@ -525,7 +525,7 @@ impl Runner {
             }
             outcome
         })();
-        if let Err(error) = realm.finish_test262_agents() {
+        if let Err(error) = crate::finish_agents(&mut realm) {
             return host_failure(&error, Stage::Runtime).unwrap_or_else(|| {
                 failed(Stage::Runtime, format!("Test262 worker shutdown: {error}"))
             });

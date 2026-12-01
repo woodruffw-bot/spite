@@ -7,7 +7,7 @@ use spite_runtime::{Error, PromiseJobOutcome, Realm};
 #[test]
 fn internal_disposer_wrappers_keep_registration_realms_across_borrowed_disposal_methods() {
     let mut realm = Realm::default();
-    realm.install_test262_host().unwrap();
+    spite_test262::install_host(&mut realm).unwrap();
     realm.eval(r#"
         const globals = [globalThis, $262.createRealm().global],
             jobs = [];
@@ -79,7 +79,7 @@ fn internal_disposer_wrappers_keep_registration_realms_across_borrowed_disposal_
 #[test]
 fn sync_fallback_promise_uses_the_registration_realm_before_awaiting() {
     let mut realm = Realm::default();
-    realm.install_test262_host().unwrap();
+    spite_test262::install_host(&mut realm).unwrap();
     realm
         .eval(
             r#"
@@ -105,7 +105,7 @@ fn internal_disposer_wrappers_retain_then_release_their_unreachable_registration
         ("AsyncDisposableStack", "use", "[{[Symbol.dispose](){}}]"),
     ] {
         let mut realm = Realm::default();
-        realm.install_test262_host().unwrap();
+        spite_test262::install_host(&mut realm).unwrap();
         let delay = if constructor == "DisposableStack" {
             ""
         } else {

@@ -448,6 +448,7 @@ dependencies = [
  "spite-heap",
  "spite-parser",
  "spite-regexp",
+ "spite-test262",
  "spite-time-zone",
  "test-case",
 ]
@@ -461,6 +462,7 @@ name = "spite-test262"
 version = "0.1.0"
 dependencies = [
  "insta",
+ "spite-bigint",
  "spite-core",
  "spite-parser",
  "spite-runtime",

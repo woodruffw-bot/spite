@@ -77,8 +77,9 @@ The host supplies module sources and identities. The runtime links live
 bindings, resolves cycles, and caches evaluation promises. Static and dynamic
 imports use the same graph machinery.
 
-Independent agents have separate heaps. Test262 agents communicate through
-host messages and shared buffers.
+Independent agents have separate heaps. The `spite-test262` crate installs
+`$262` and runs its workers using the runtime’s native host hooks. Test262
+agents communicate through host messages and shared buffers.
 
 ## Regular expressions
 

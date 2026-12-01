@@ -55,6 +55,8 @@ mod with;
 pub use agent_control::AgentControl;
 pub use error::{Error, ExceptionKind};
 pub use function::PromiseJobOutcome;
+#[doc(hidden)]
+pub use function::host;
 pub use limits::Limits;
 pub use module::{ModuleHandle, ModuleImportRequest};
 pub use object::PromiseState;

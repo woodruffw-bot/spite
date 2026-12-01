@@ -18,7 +18,7 @@ impl Realm {
     ) -> Result<Value, Error> {
         match builtin {
             #[cfg(feature = "annex_b")]
-            Builtin::Test262HtmlDda => Ok(match arguments.next() {
+            Builtin::HtmlDda => Ok(match arguments.next() {
                 None => Value::Null,
                 Some(Value::String(text)) if text.is_empty() => Value::Null,
                 _ => Value::Undefined,
@@ -35,10 +35,9 @@ impl Realm {
             Builtin::EvalScript => {
                 unreachable!("Script evaluation dispatched without a native-algorithm frame")
             }
-            Builtin::CreateRealm => self.host_create_realm(span),
             Builtin::DetachArrayBuffer => self.host_detach_array_buffer(arguments, span),
             Builtin::RequestGc => self.request_host_gc(span),
-            Builtin::Test262Agent(method) => self.test262_agent_method(method, arguments, span),
+            Builtin::NativeHost(_) => unreachable!("host callback dispatched by Call"),
             Builtin::UnavailableHost(name) => Err(Self::unsupported(
                 span,
                 format!("{name} is not implemented"),

@@ -53,7 +53,7 @@ fn compile_replaces_regexp_slots_before_exec_reads_them() {
         "#,
     );
     let mut realm = Realm::default();
-    realm.install_test262_host().unwrap();
+    spite_test262::install_host(&mut realm).unwrap();
     assert_eq!(
         realm.eval(
             r#"

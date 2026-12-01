@@ -1,8 +1,7 @@
 //! Native worker lifetime and string reports, without foreign heap references.
 
-use crate::function::WaitRegistry;
-use crate::{AgentControl, Error, Limits, Realm, object};
 use spite_core::{DiagnosticKind, JsString, Span};
+use spite_runtime::{AgentControl, Error, Limits, SharedBuffer, host, object};
 use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::JoinHandle;
@@ -16,7 +15,7 @@ pub(super) enum BroadcastValue {
 
 #[derive(Debug)]
 pub(super) struct Broadcast {
-    pub(super) data: object::SharedArrayBufferData,
+    pub(super) data: SharedBuffer,
     pub(super) value: BroadcastValue,
     generation: usize,
 }
@@ -44,7 +43,10 @@ impl Failure {
 
     fn error(&self, span: Span) -> Error {
         match self {
-            Self::Unsupported(message) => Realm::unsupported(span, message.clone()),
+            Self::Unsupported(message) => Error::Unsupported {
+                span,
+                message: message.clone(),
+            },
             Self::Limit(message) => Error::Limit {
                 span,
                 message: message.clone(),
@@ -83,7 +85,7 @@ pub(super) struct Hub {
 
 #[derive(Debug)]
 struct RunningWorker {
-    owner: Arc<object::WaitOwner>,
+    owner: AgentControl,
     thread: JoinHandle<()>,
 }
 
@@ -130,16 +132,15 @@ impl AgentContext {
     ) -> Result<(), Error> {
         self.threads.try_reserve(1).map_err(|_| capacity(span))?;
         let id = self.hub.add_worker(span)?;
-        let owner = Arc::new(object::WaitOwner::default());
-        let worker_owner = Arc::clone(&owner);
+        let owner = host::new_control();
+        let worker_owner = owner.clone();
         let hub = Arc::clone(&self.hub);
         let (ready, started) = std::sync::mpsc::channel();
         let thread = std::thread::Builder::new()
             .stack_size(2 * 1024 * 1024)
             .spawn(move || {
-                let mut realm = Realm::new_suspending(limits);
-                realm.agent.atomic_waits = Some(WaitRegistry::with_owner(worker_owner));
-                let control = realm.agent_control();
+                let mut realm = host::new_suspending_realm(limits, &worker_owner);
+                let control = worker_owner;
                 {
                     let Ok(mut state) = hub.lock(span) else {
                         hub.parent.terminate();
@@ -147,17 +148,19 @@ impl AgentContext {
                     };
                     state.workers[id].control = Some(control.clone());
                 }
-                realm.agent.test262_agents = Some(AgentContext {
-                    hub: Arc::clone(&hub),
-                    worker: Some(id),
-                    threads: Vec::new(),
-                });
-                if let Err(error) = realm.install_test262_host() {
+                host::set_state(
+                    &mut realm,
+                    AgentContext {
+                        hub: Arc::clone(&hub),
+                        worker: Some(id),
+                        threads: Vec::new(),
+                    },
+                );
+                if let Err(error) = super::super::install_host(&mut realm) {
                     hub.fail(Failure::from_error(&error));
                     return;
                 }
-                realm.agent.remaining_steps = realm.agent.limits.max_steps;
-                let script = match realm.prepare_host_script(&source, Span::new(0, 0)) {
+                let script = match host::prepare_script_job(&mut realm, &source, Span::new(0, 0)) {
                     Ok(script) => script,
                     Err(error) => {
                         hub.fail(Failure::from_error(&error));
@@ -206,6 +209,12 @@ impl AgentContext {
                     .fail(Failure::Host("Test262 worker panicked".into()));
             }
         }
+    }
+}
+
+impl host::AgentState for AgentContext {
+    fn termination_error(&self, span: Span) -> Option<Error> {
+        self.failure(span)
     }
 }
 
@@ -258,7 +267,7 @@ impl Hub {
     ) -> Result<(), Error> {
         let state = self.lock(span)?;
         let work = state.workers.len() + thread_count + 2;
-        charge(budget, work, span)
+        host::charge(budget, work, span)
     }
 
     fn add_worker(&self, span: Span) -> Result<usize, Error> {
@@ -287,7 +296,7 @@ impl Hub {
         span: Span,
     ) -> Result<(), Error> {
         let mut state = self.lock(span)?;
-        charge(
+        host::charge(
             budget,
             if state.reports.len() == state.reports.capacity() {
                 state.reports.len() + 1
@@ -306,13 +315,13 @@ impl Hub {
         budget: &mut object::Budget,
         span: Span,
     ) -> Result<Option<JsString>, Error> {
-        charge(budget, 1, span)?;
+        host::charge(budget, 1, span)?;
         Ok(self.lock(span)?.reports.pop_front())
     }
 
     pub(super) fn broadcast(
         &self,
-        data: object::SharedArrayBufferData,
+        data: SharedBuffer,
         value: BroadcastValue,
         budget: &mut object::Budget,
         span: Span,
@@ -324,7 +333,7 @@ impl Hub {
         if state.closed {
             return Err(terminated(span));
         }
-        charge(budget, state.workers.len() + 1, span)?;
+        host::charge(budget, state.workers.len() + 1, span)?;
         let mut selected = Vec::new();
         selected
             .try_reserve_exact(state.workers.len())
@@ -367,7 +376,7 @@ impl Hub {
             if state.closed || self.parent.is_terminated() {
                 return Err(terminated(span));
             }
-            charge(budget, selected.len() + 1, span)?;
+            host::charge(budget, selected.len() + 1, span)?;
             if selected
                 .iter()
                 .all(|id| state.workers[*id].retrieved == generation)
@@ -407,7 +416,7 @@ impl Hub {
             if state.closed || control.is_terminated() {
                 return Err(terminated(span));
             }
-            charge(budget, 1, span)?;
+            host::charge(budget, 1, span)?;
             if let Some(message) = state.workers[id].inbox.take() {
                 state.workers[id].retrieved = message.generation;
                 self.wake.notify_all();
@@ -442,18 +451,11 @@ fn capacity(span: Span) -> Error {
     }
 }
 
-fn charge(budget: &mut object::Budget, amount: usize, span: Span) -> Result<(), Error> {
-    budget.charge(amount).map_err(|error| Error::Limit {
-        span,
-        message: error.to_string(),
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::AgentContext;
-    use crate::{Error, Limits, Realm};
     use spite_core::{JsString, Span};
+    use spite_runtime::{Error, Limits, Realm};
 
     #[test]
     fn poisoned_message_state_still_allows_worker_shutdown() {

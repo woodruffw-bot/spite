@@ -19,6 +19,7 @@ spite-parser = { path = "crates/spite-parser", default-features = false }
 spite-regexp = { path = "crates/spite-regexp", default-features = false }
 spite-regexp-syntax = { path = "crates/spite-regexp-syntax", default-features = false }
 spite-runtime = { path = "crates/spite-runtime", default-features = false }
+spite-test262 = { path = "crates/spite-test262", default-features = false }
 spite-time-zone = { path = "crates/spite-time-zone" }
 spite-source = { path = "crates/spite-source" }
 spite-unicode = { path = "crates/spite-unicode" }

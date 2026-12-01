@@ -103,7 +103,7 @@ fn annex_b_initializer_skips_get_after_global_binding_disappears() {
 #[cfg(feature = "annex_b")]
 fn annex_b_initializer_reads_lexical_binding_added_during_resolution() {
     let mut realm = Realm::default();
-    realm.install_test262_host().unwrap();
+    spite_test262::install_host(&mut realm).unwrap();
     crate::common::assert_true_in(
         &mut realm,
         r#"

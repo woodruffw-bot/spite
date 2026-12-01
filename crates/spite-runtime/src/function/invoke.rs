@@ -280,6 +280,7 @@ impl Realm {
                 EvalMode::Indirect,
                 span,
             ),
+            Builtin::NativeHost(function) => (function.call)(self, this, arguments, span),
             Builtin::EvalScript => {
                 self.host_eval_script(arguments.next().unwrap_or(Value::Undefined), span)
             }

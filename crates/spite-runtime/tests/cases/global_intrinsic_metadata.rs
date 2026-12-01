@@ -531,7 +531,7 @@ fn declarations_remain_separate_and_keep_ordinary_global_descriptors() {
 #[test]
 fn delete_identifier_uses_a_global_lexical_binding_added_during_resolution() {
     let mut realm = Realm::default();
-    realm.install_test262_host().unwrap();
+    spite_test262::install_host(&mut realm).unwrap();
     crate::common::assert_true_in(
         &mut realm,
         r#"

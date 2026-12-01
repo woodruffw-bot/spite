@@ -19,10 +19,7 @@ impl Realm {
         // B.3.6. Only the Test262 host can create this branded callable.
         if let Value::Object(object) = value {
             return self.agent.objects.inspect(object).is_ok_and(|object| {
-                matches!(
-                    object.callable(),
-                    Some(Callable::Builtin(Builtin::Test262HtmlDda))
-                )
+                matches!(object.callable(), Some(Callable::Builtin(Builtin::HtmlDda)))
             });
         }
         false

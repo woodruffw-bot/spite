@@ -6,7 +6,7 @@ use spite_runtime::{Error, FinalizationCleanupOutcome, PromiseJobOutcome, Realm,
 
 fn host() -> Realm {
     let mut realm = Realm::default();
-    realm.install_test262_host().unwrap();
+    spite_test262::install_host(&mut realm).unwrap();
     realm
 }
 

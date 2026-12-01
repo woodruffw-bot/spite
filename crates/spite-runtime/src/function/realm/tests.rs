@@ -2525,7 +2525,7 @@ fn foreign_finalization_preflight_refusals_and_started_host_aborts_restore_the_c
 #[test]
 fn child_bootstrap_failure_restores_owned_source_context_job_flags_and_allowance() {
     let mut realm = Realm::default();
-    realm.install_test262_host().unwrap();
+    realm.initialize_realm().unwrap();
     let span = Span::new(0, 0);
     let parent = realm.record.identity.clone().unwrap();
     realm
@@ -2544,7 +2544,6 @@ fn child_bootstrap_failure_restores_owned_source_context_job_flags_and_allowance
         .unsupported_host_globals
         .insert("console".into());
     let result = realm.with_new_realm::<()>(span, |child| {
-        child.install_test262_host()?;
         let global = child.global_object();
         assert!(matches!(
             child.get_property(&global, &spite_core::JsString::from("console"), span),
@@ -2582,14 +2581,28 @@ fn child_bootstrap_failure_restores_owned_source_context_job_flags_and_allowance
 #[test]
 fn repeated_public_child_creation_cannot_reset_script_or_job_work_allowances() {
     let mut realm = Realm::default();
-    realm.install_test262_host().unwrap();
+    let span = Span::new(0, 0);
+    crate::host::prepare_installation(&mut realm).unwrap();
+    let create = crate::host::create_function(
+        &mut realm,
+        crate::host::Function::Native(crate::host::NativeFunction {
+            name: "createRealm",
+            length: 0.0,
+            call: |realm, _, _, span| {
+                crate::host::with_new_realm(realm, span, |_| Ok(Value::Undefined))
+            },
+        }),
+        span,
+    )
+    .unwrap();
+    expose(&mut realm, "createRealm", Value::Object(create));
     realm
         .eval(
             r#"
                 var controller=(function(create){let count=0;return {
                     run(){while(count<256){create();count++;}},
                     read(){return count;},reset(){count=0;}
-                };})($262.createRealm);
+                };})(createRealm);
             "#,
         )
         .unwrap();
