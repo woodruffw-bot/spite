@@ -230,16 +230,18 @@ impl Realm {
             .clone();
         self.execution.code.variable_environment = Some(environment.clone());
         if let Some(body) = body {
-            let functions = body.function_declarations();
-            let function_names: std::collections::BTreeSet<_> = functions
-                .iter()
-                .map(|f| f.name.as_ref().expect("named declaration").name.as_str())
-                .collect();
-            let variables = body.var_declarations();
-            let declarations = variables
-                .iter()
+            let functions = body.declared_functions();
+            let function_names: BTreeSet<_> = if separate {
+                body.declared_functions()
+                    .map(|f| f.name.as_ref().expect("named declaration").name.as_str())
+                    .collect()
+            } else {
+                BTreeSet::new()
+            };
+            let declarations = body
+                .declared_var_names()
                 .map(|binding| (binding.name, binding.span))
-                .chain(functions.iter().map(|function| {
+                .chain(functions.map(|function| {
                     let name = function.name.as_ref().expect("named declaration");
                     (name.name.as_str(), name.span)
                 }));
@@ -255,7 +257,7 @@ impl Realm {
                 {
                     continue;
                 }
-                let value = if function_names.contains(name) {
+                let value = if !separate || function_names.contains(name) {
                     Value::Undefined
                 } else {
                     self.object_work(span, |objects, budget| {
@@ -327,9 +329,8 @@ impl Realm {
             .last()
             .expect("var environment")
             .clone();
-        if !self.execution.code.strict
-            && crate::declaration::needs_lexical_environment(body.statements().iter(), false)
-        {
+        let has_lexical_declarations = body.has_lexical_declarations();
+        if !self.execution.code.strict && has_lexical_declarations {
             self.push_scope(BTreeMap::new(), span)?;
         }
         for statement in body.statements() {
@@ -345,11 +346,10 @@ impl Realm {
                 }
             }
         }
-        self.instantiate(body.statements().iter(), false, false)?;
-        self.initialize_functions(
-            body.function_declarations().into_iter(),
-            Some(&var_environment),
-        )?;
+        if has_lexical_declarations {
+            self.instantiate(body.statements().iter(), false, false)?;
+        }
+        self.initialize_functions(body.declared_functions(), Some(&var_environment))?;
         Ok(self
             .execution
             .scopes

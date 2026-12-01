@@ -118,8 +118,8 @@ impl Realm {
         if self.execution.code.strict {
             return Ok(());
         }
-        let candidates = body.annex_b_function_aliases();
-        if candidates.is_empty() {
+        let candidates = body.annex_b_alias_candidates();
+        if candidates.len() == 0 {
             return Ok(());
         }
         let parameters: BTreeSet<_> = parameters

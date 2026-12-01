@@ -420,23 +420,46 @@ impl FunctionBody {
     /// Returns direct function declarations, excluding nested blocks/functions.
     #[must_use]
     pub fn function_declarations(&self) -> Vec<&Function> {
-        functions_in(&self.statements)
+        self.declared_functions().collect()
     }
+
+    /// Iterates over direct function declarations in source order.
+    pub fn declared_functions(
+        &self,
+    ) -> impl DoubleEndedIterator<Item = &Function> + ExactSizeIterator {
+        self.statements.declarations().functions(self.statements())
+    }
+
     /// Returns function-scoped var names, excluding nested functions.
     #[must_use]
     pub fn var_declarations(&self) -> Vec<BoundName<'_>> {
-        let mut declarations = Vec::new();
-        for statement in self.statements.iter() {
-            statement.collect_var_declarations(&mut declarations);
-        }
-        declarations
+        self.declared_var_names().collect()
+    }
+
+    /// Iterates over function-scoped var names in source order.
+    pub fn declared_var_names(&self) -> impl ExactSizeIterator<Item = BoundName<'_>> {
+        self.statements.declarations().variables()
+    }
+
+    /// Whether the body contains a direct lexical declaration.
+    #[must_use]
+    pub fn has_lexical_declarations(&self) -> bool {
+        self.statements.declarations().has_lexical_declarations
     }
 
     /// Returns Annex B.3.2 candidates before checking formal parameter names.
     #[cfg(feature = "annex_b")]
     #[must_use]
     pub fn annex_b_function_aliases(&self) -> Vec<BoundName<'_>> {
-        annex_b::function_aliases(self.statements())
+        self.annex_b_alias_candidates().collect()
+    }
+
+    /// Iterates over Annex B.3.2 candidates before checking formal parameters.
+    #[cfg(feature = "annex_b")]
+    pub fn annex_b_alias_candidates(&self) -> impl ExactSizeIterator<Item = BoundName<'_>> {
+        self.statements
+            .declarations()
+            .annex_b_aliases(self.statements())
     }
 }
 

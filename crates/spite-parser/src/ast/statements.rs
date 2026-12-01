@@ -1,6 +1,8 @@
 //! Statement IDs scoped to one immutable source body.
 
-use super::{Statement, StatementKind};
+use super::{BoundName, Function, Statement, StatementKind};
+use spite_source::Span;
+use std::cell::OnceCell;
 use std::collections::{HashMap, TryReserveError};
 use std::fmt;
 use std::ops::Deref;
@@ -70,6 +72,81 @@ pub(crate) struct StatementList(Rc<StatementListData>);
 struct StatementListData {
     statements: Box<[Statement]>,
     index: Mutex<Option<StatementIndex>>,
+    declarations: OnceCell<Box<DeclarationIndex>>,
+}
+
+// Retain owned names and statement indices so the cache can live beside the
+// syntax without borrowing from it.
+pub(super) struct DeclarationIndex {
+    variables: Vec<(Box<str>, Span)>,
+    functions: Vec<usize>,
+    pub(super) has_lexical_declarations: bool,
+    #[cfg(feature = "annex_b")]
+    annex_b_aliases: OnceCell<Vec<(Box<str>, Span)>>,
+}
+
+impl DeclarationIndex {
+    fn new(statements: &[Statement]) -> Self {
+        let mut names = Vec::new();
+        let mut functions = Vec::new();
+        let mut has_lexical_declarations = false;
+        for (index, statement) in statements.iter().enumerate() {
+            statement.collect_var_declarations(&mut names);
+            if statement.top_level_function_declaration().is_some() {
+                functions.push(index);
+            }
+            has_lexical_declarations |= matches!(
+                statement.kind,
+                StatementKind::Lexical { .. } | StatementKind::Using(_) | StatementKind::Class(_)
+            );
+        }
+        Self {
+            variables: names.into_iter().map(own_name).collect(),
+            functions,
+            has_lexical_declarations,
+            #[cfg(feature = "annex_b")]
+            annex_b_aliases: OnceCell::new(),
+        }
+    }
+
+    pub(super) fn variables(&self) -> impl ExactSizeIterator<Item = BoundName<'_>> {
+        self.variables.iter().map(borrow_name)
+    }
+
+    pub(super) fn functions<'a>(
+        &'a self,
+        statements: &'a [Statement],
+    ) -> impl DoubleEndedIterator<Item = &'a Function> + ExactSizeIterator {
+        self.functions.iter().map(|&index| {
+            statements[index]
+                .top_level_function_declaration()
+                .expect("indexed function declaration")
+        })
+    }
+
+    #[cfg(feature = "annex_b")]
+    pub(super) fn annex_b_aliases(
+        &self,
+        statements: &[Statement],
+    ) -> impl ExactSizeIterator<Item = BoundName<'_>> {
+        self.annex_b_aliases
+            .get_or_init(|| {
+                super::annex_b::function_aliases(statements)
+                    .into_iter()
+                    .map(own_name)
+                    .collect()
+            })
+            .iter()
+            .map(borrow_name)
+    }
+}
+
+fn own_name(name: BoundName<'_>) -> (Box<str>, Span) {
+    (name.name.into(), name.span)
+}
+
+fn borrow_name((name, span): &(Box<str>, Span)) -> BoundName<'_> {
+    BoundName { name, span: *span }
 }
 
 #[derive(Default)]
@@ -94,6 +171,12 @@ impl StatementPath {
 }
 
 impl StatementList {
+    pub(super) fn declarations(&self) -> &DeclarationIndex {
+        self.0
+            .declarations
+            .get_or_init(|| Box::new(DeclarationIndex::new(self)))
+    }
+
     pub(super) fn root_id(&self, index: usize) -> Option<StatementId> {
         (index < self.len()).then_some(StatementId(index))
     }
@@ -149,6 +232,7 @@ impl From<Vec<Statement>> for StatementList {
         Self(Rc::new(StatementListData {
             statements: statements.into_boxed_slice(),
             index: Mutex::default(),
+            declarations: OnceCell::new(),
         }))
     }
 }
