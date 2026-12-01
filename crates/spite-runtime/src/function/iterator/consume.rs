@@ -215,10 +215,9 @@ impl Realm {
     ) -> Result<T, Error> {
         // Iterator and RegExp mathematical counters produce Numbers, not BigInt values;
         // the host BigInt-value magnitude quota does not apply to this storage.
-        let mut budget = Budget::with_limits(None, self.agent.remaining_steps);
-        let result = work(&mut budget);
-        self.agent.remaining_steps = budget.remaining_work();
-        result.map_err(|error| Self::integer_error(error, span))
+        self.agent
+            .with_integer_budget(None, |_, budget| work(budget))
+            .map_err(|error| Self::integer_error(error, span))
     }
 
     pub(crate) fn iterator_to_array(

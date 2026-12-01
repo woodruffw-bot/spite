@@ -421,10 +421,9 @@ impl Realm {
     ) -> Result<f64, Error> {
         // Date Number arithmetic may use wide native integers internally;
         // a JavaScript BigInt value quota does not apply to those intermediates.
-        let mut budget = spite_bigint::Budget::with_limits(None, self.agent.remaining_steps);
-        let day = date::make_day(year, month, date, &mut budget);
-        self.agent.remaining_steps = budget.remaining_work();
-        day.map_err(|error| Self::integer_error(error, span))
+        self.agent
+            .with_integer_budget(None, |_, budget| date::make_day(year, month, date, budget))
+            .map_err(|error| Self::integer_error(error, span))
     }
 
     fn this_date_value(&mut self, value: &Value, span: Span) -> Result<f64, Error> {

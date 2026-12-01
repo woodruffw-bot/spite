@@ -4,7 +4,6 @@ use super::operations::IteratorRecord;
 use crate::iterator_count::Counter;
 use crate::object::{IteratorWrapper, LimitKind};
 use crate::{Error, ExceptionKind, ObjectHandle, Realm, Value};
-use spite_bigint::Budget;
 use spite_core::Span;
 
 impl Realm {
@@ -116,22 +115,17 @@ impl Realm {
         span: Span,
     ) -> Result<bool, Error> {
         self.tick(span)?;
-        let state = self
-            .agent
-            .objects
-            .limit_mut(helper)
-            .expect("validated executing limit helper");
-        let mut budget = Budget::with_limits(None, self.agent.remaining_steps);
-        let result = if let Some(remaining) = &mut state.remaining {
-            if remaining.is_zero() {
-                Ok(false)
-            } else {
-                remaining.decrement(&mut budget).map(|()| true)
-            }
-        } else {
-            Ok(true)
-        };
-        self.agent.remaining_steps = budget.remaining_work();
-        result.map_err(|error| Self::integer_error(error, span))
+        self.agent
+            .with_integer_budget(None, |objects, budget| {
+                let state = objects
+                    .limit_mut(helper)
+                    .expect("validated executing limit helper");
+                match &mut state.remaining {
+                    Some(remaining) if remaining.is_zero() => Ok(false),
+                    Some(remaining) => remaining.decrement(budget).map(|()| true),
+                    None => Ok(true),
+                }
+            })
+            .map_err(|error| Self::integer_error(error, span))
     }
 }

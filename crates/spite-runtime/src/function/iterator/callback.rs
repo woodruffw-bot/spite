@@ -138,15 +138,14 @@ impl Realm {
         // Native state stays traced in the heap while executing. JavaScript
         // cannot modify its brand/captures, and collection only occurs between
         // host operations, so this executing helper remains valid here.
-        let state = self
-            .agent
-            .objects
-            .callback_mut(helper)
-            .expect("validated executing callback helper");
-        let mut budget = Budget::with_limits(None, self.agent.remaining_steps);
-        let result = work(state, &mut budget);
-        self.agent.remaining_steps = budget.remaining_work();
-        result.map_err(|error| Self::integer_error(error, span))
+        self.agent
+            .with_integer_budget(None, |objects, budget| {
+                let state = objects
+                    .callback_mut(helper)
+                    .expect("validated executing callback helper");
+                work(state, budget)
+            })
+            .map_err(|error| Self::integer_error(error, span))
     }
 }
 

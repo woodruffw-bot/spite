@@ -1,6 +1,7 @@
 //! State shared by the Realms on one agent (9.7).
 
 use crate::{Limits, ModuleImportRequest, RootedValue, function, object};
+use spite_bigint::Budget;
 use std::collections::VecDeque;
 
 #[derive(Debug)]
@@ -43,5 +44,18 @@ impl Agent {
             evaluation_depth: 0,
             tail_scope: None,
         }
+    }
+
+    /// Applies the current work allowance to integer operations and records
+    /// the remaining work even when the operation fails.
+    pub(crate) fn with_integer_budget<T>(
+        &mut self,
+        max_bits: Option<usize>,
+        work: impl FnOnce(&mut object::Objects, &mut Budget) -> T,
+    ) -> T {
+        let mut budget = Budget::with_limits(max_bits, self.remaining_steps);
+        let result = work(&mut self.objects, &mut budget);
+        self.remaining_steps = budget.remaining_work();
+        result
     }
 }

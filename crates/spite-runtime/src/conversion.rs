@@ -77,13 +77,9 @@ impl Realm {
         span: Span,
         work: impl FnOnce(&mut Budget) -> Result<T, IntegerError>,
     ) -> Result<T, Error> {
-        let mut budget = Budget::with_limits(
-            self.agent.limits.max_bigint_bits,
-            self.agent.remaining_steps,
-        );
-        let result = work(&mut budget);
-        self.agent.remaining_steps = budget.remaining_work();
-        result.map_err(|error| Self::integer_error(error, span))
+        self.agent
+            .with_integer_budget(self.agent.limits.max_bigint_bits, |_, budget| work(budget))
+            .map_err(|error| Self::integer_error(error, span))
     }
 
     pub(crate) fn integer_error(error: IntegerError, span: Span) -> Error {
@@ -106,13 +102,9 @@ impl Realm {
         span: Span,
         work: impl FnOnce(&mut Budget) -> Result<T, ConversionError>,
     ) -> Result<T, Error> {
-        let mut budget = Budget::with_limits(
-            self.agent.limits.max_bigint_bits,
-            self.agent.remaining_steps,
-        );
-        let result = work(&mut budget);
-        self.agent.remaining_steps = budget.remaining_work();
-        result.map_err(|error| Self::conversion_error(error, span))
+        self.agent
+            .with_integer_budget(self.agent.limits.max_bigint_bits, |_, budget| work(budget))
+            .map_err(|error| Self::conversion_error(error, span))
     }
 
     pub(crate) fn conversion_error(error: ConversionError, span: Span) -> Error {
