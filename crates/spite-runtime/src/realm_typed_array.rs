@@ -1,9 +1,20 @@
-//! TypedArray element coercion outside object-store borrows (10.4.5.18).
+//! Indexed TypedArray access and coercion outside object-store borrows (10.4.5).
 
 use crate::{Error, ObjectHandle, Realm, Value};
 use spite_core::Span;
 
 impl Realm {
+    pub(crate) fn get_typed_array_element(
+        &mut self,
+        target: &ObjectHandle,
+        index: u64,
+        span: Span,
+    ) -> Result<Value, Error> {
+        self.object_work(span, |objects, budget| {
+            objects.typed_array_get_element(target, index as f64, budget)
+        })
+    }
+
     pub(crate) fn set_typed_array_element(
         &mut self,
         target: &ObjectHandle,

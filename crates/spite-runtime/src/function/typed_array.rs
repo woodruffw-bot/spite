@@ -387,12 +387,7 @@ impl Realm {
                     &this_arg,
                     span,
                 )?;
-                self.set_property_or_throw(
-                    &result,
-                    JsString::from_index(index as u64),
-                    value,
-                    span,
-                )?;
+                self.set_typed_array_element(&result, index as f64, value, span)?;
             }
             result
         } else {
@@ -412,7 +407,7 @@ impl Realm {
                     &this_arg,
                     span,
                 )?;
-                self.set_property_or_throw(&result, key, value, span)?;
+                self.set_typed_array_element(&result, index as f64, value, span)?;
             }
             result
         };
@@ -430,7 +425,7 @@ impl Realm {
         let result = self.typed_array_factory_result(receiver, length, span)?;
         for (index, value) in arguments.enumerate() {
             self.tick(span)?;
-            self.set_property_or_throw(&result, JsString::from_index(index as u64), value, span)?;
+            self.set_typed_array_element(&result, index as f64, value, span)?;
         }
         Ok(Value::Object(result))
     }

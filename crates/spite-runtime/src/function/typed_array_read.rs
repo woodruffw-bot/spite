@@ -92,7 +92,7 @@ impl Realm {
             return Ok(Value::Undefined);
         }
         // The witness bounds finite integral indices below 2^53 - 1.
-        self.get_property(object, &JsString::from_index(index as u64), span)
+        self.get_typed_array_element(object, index as u64, span)
     }
 
     fn typed_array_read_reduce(
@@ -124,7 +124,7 @@ impl Realm {
             };
             // TypedArray reduction never performs HasProperty, including after
             // a callback has detached the buffer or shrunk the view out of bounds.
-            let value = self.get_property(object, &JsString::from_index(index), span)?;
+            let value = self.get_typed_array_element(object, index, span)?;
             accumulator = Some(match accumulator {
                 None => value,
                 Some(previous) => self.call(
@@ -164,7 +164,7 @@ impl Realm {
             if index > 0 {
                 self.append_budgeted_string(&mut result, separator, span)?;
             }
-            let element = self.get_property(object, &JsString::from_index(index), span)?;
+            let element = self.get_typed_array_element(object, index, span)?;
             if matches!(element, Value::Undefined) || (locale && matches!(element, Value::Null)) {
                 continue;
             }

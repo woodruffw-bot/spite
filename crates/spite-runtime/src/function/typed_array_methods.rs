@@ -251,10 +251,9 @@ impl Realm {
             } else {
                 offset
             };
-            let key = JsString::from_index(index);
             // No HasProperty or additional ValidateTypedArray: callbacks still
             // visit captured indices after source shrinkage or detachment.
-            let value = self.get_property(&witness.object, &key, span)?;
+            let value = self.get_typed_array_element(&witness.object, index, span)?;
             let retained = if retain_value {
                 self.object_work(span, |_, budget| budget.value(&value))?;
                 Some(value.clone())
@@ -281,9 +280,9 @@ impl Realm {
                 Method::FindIndex | Method::FindLastIndex if self.to_boolean(&result) => {
                     return Ok(Value::Number(index as f64));
                 }
-                Method::Map => self.set_property_or_throw(
+                Method::Map => self.set_typed_array_element(
                     output.as_ref().expect("map output"),
-                    key,
+                    index as f64,
                     result,
                     span,
                 )?,
@@ -324,12 +323,7 @@ impl Realm {
                 )?;
                 for (index, value) in kept.into_iter().enumerate() {
                     self.tick(span)?;
-                    self.set_property_or_throw(
-                        &output,
-                        JsString::from_index(index as u64),
-                        value,
-                        span,
-                    )?;
+                    self.set_typed_array_element(&output, index as f64, value, span)?;
                 }
                 Value::Object(output)
             }
