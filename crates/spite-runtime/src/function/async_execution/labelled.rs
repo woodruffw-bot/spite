@@ -2,22 +2,17 @@
 
 use super::{AsyncExecutionData, Step, active_statement, child_location};
 use crate::object::async_execution::{AsyncStatementFrame, StatementChild};
-use crate::{Completion, CompletionKind, Error, Realm};
+use crate::{Completion, Error, Realm};
 use spite_core::Span;
 use spite_parser::ast::StatementKind;
 
 // Only a direct chain of labels belongs to an iteration statement. The caller
 // has popped its loop cursor, leaving those label frames immediately below it.
 pub(super) fn loop_continues(data: &AsyncExecutionData, completion: &Completion) -> bool {
-    if completion.kind == CompletionKind::Normal {
-        return true;
-    }
-    if completion.kind != CompletionKind::Continue {
-        return false;
-    }
-    let Some(target) = completion.target.as_deref() else {
-        return true;
-    };
+    completion.loop_continues(|target| has_loop_label(data, target))
+}
+
+pub(super) fn has_loop_label(data: &AsyncExecutionData, target: &str) -> bool {
     for frame in data.frames.iter().rev() {
         let AsyncStatementFrame::Label(location) = frame else {
             break;

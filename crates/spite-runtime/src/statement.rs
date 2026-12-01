@@ -187,7 +187,7 @@ impl Realm {
                 let mut value = Value::Undefined;
                 while self.expression_is_truthy(test)? {
                     let result = self.statement(body)?.update_empty(Some(value));
-                    if !result.loop_continues(labels) {
+                    if !result.loop_continues(|target| labels.contains(&target)) {
                         return Ok(result.consume_unlabelled_break());
                     }
                     value = result.value.expect("loop UpdateEmpty supplies a value");
@@ -199,7 +199,7 @@ impl Realm {
                 let mut value = Value::Undefined;
                 loop {
                     let result = self.statement(body)?.update_empty(Some(value));
-                    if !result.loop_continues(labels) {
+                    if !result.loop_continues(|target| labels.contains(&target)) {
                         return Ok(result.consume_unlabelled_break());
                     }
                     value = result.value.expect("loop UpdateEmpty supplies a value");
@@ -373,7 +373,7 @@ impl Realm {
             }
             // Statement evaluation consumes host budget even for `for (;;) ;`.
             let result = self.statement(body)?.update_empty(Some(value));
-            if !result.loop_continues(labels) {
+            if !result.loop_continues(|target| labels.contains(&target)) {
                 return Ok(result.consume_unlabelled_break());
             }
             value = result.value.expect("loop UpdateEmpty supplies a value");

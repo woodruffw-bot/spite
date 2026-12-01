@@ -53,8 +53,8 @@ and restore the caller's state on return or failure.
 
 Ordinary and exotic object operations share property descriptor validation.
 The evaluator tracks normal and abrupt completions separately from host
-failures. Ordinary and resumable execution use the same frame for catch and
-finally completion rules.
+failures. Ordinary and resumable execution share frames for `try` completions
+and synchronous iterator loops.
 
 ## Memory and resource accounting
 

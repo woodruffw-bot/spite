@@ -113,7 +113,7 @@ impl Realm {
             let result = self
                 .iteration_body(binding, Value::String(key), body, span)?
                 .update_empty(Some(value));
-            if !result.loop_continues(labels) {
+            if !result.loop_continues(|target| labels.contains(&target)) {
                 // The internal for-in iterator has no observable return hook.
                 return Ok(result.consume_unlabelled_break());
             }

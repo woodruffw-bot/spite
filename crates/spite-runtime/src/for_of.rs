@@ -1,9 +1,26 @@
-//! Synchronous ForIn/OfHeadEvaluation and ForIn/OfBodyEvaluation (14.7.5.6–7).
+//! ForIn/Of head evaluation and shared synchronous iterator frames (14.7.5.6–7).
 
 use crate::environment::EnvironmentHandle;
+use crate::function::IteratorRecord;
 use crate::{Completion, Error, ExceptionKind, Realm, Value};
 use spite_core::{Span, WellKnownSymbol};
 use spite_parser::ast::{Expr, ForBinding, Statement};
+
+#[derive(Debug)]
+pub(crate) struct ForOfFrame {
+    pub iterator: IteratorRecord,
+    value: Value,
+}
+
+impl ForOfFrame {
+    pub(crate) fn value(&self) -> &Value {
+        &self.value
+    }
+
+    pub(crate) fn exhausted(self) -> Completion {
+        Completion::normal(Some(self.value))
+    }
+}
 
 impl Realm {
     pub(super) fn for_of(
@@ -15,6 +32,21 @@ impl Realm {
         span: Span,
     ) -> Result<Completion, Error> {
         let source = self.iteration_source(binding, iterable, span)?;
+        let mut frame = self.start_for_of(source, span)?;
+        while let Some(next) = self.step_for_of(&mut frame, span)? {
+            #[cfg(feature = "annex_b")]
+            self.reject_legacy_iteration_target(binding)?;
+            let result = self.iteration_body(binding, next, body, span);
+            if let Some(completion) =
+                self.advance_for_of(&mut frame, result, |target| labels.contains(&target), span)?
+            {
+                return Ok(completion);
+            }
+        }
+        Ok(frame.exhausted())
+    }
+
+    pub(crate) fn start_for_of(&mut self, source: Value, span: Span) -> Result<ForOfFrame, Error> {
         let method = self
             .get_method(&source, &WellKnownSymbol::Iterator.symbol(), span)?
             .ok_or_else(|| {
@@ -24,26 +56,49 @@ impl Realm {
                     "for-of value is not iterable",
                 )
             })?;
-        let mut iterator = self.get_iterator_from_method(source, method, span)?;
-        let mut value = Value::Undefined;
-        loop {
-            self.tick(span)?;
-            // Step/done/value failures do not run return (14.7.5.7).
-            let Some(next) = self.iterator_step_value(&mut iterator, span)? else {
-                return Ok(Completion::normal(Some(value)));
-            };
-            #[cfg(feature = "annex_b")]
-            self.reject_legacy_iteration_target(binding)?;
-            let result = self.iteration_body(binding, next, body, span);
-            let result = match result {
-                Ok(result) => result.update_empty(Some(value)),
-                Err(error) => return Err(self.iterator_close_error(&iterator, error, span)),
-            };
-            if !result.loop_continues(labels) {
-                self.iterator_close(&iterator, span)?;
-                return Ok(result.consume_unlabelled_break());
+        let iterator = self.get_iterator_from_method(source, method, span)?;
+        Ok(ForOfFrame {
+            iterator,
+            value: Value::Undefined,
+        })
+    }
+
+    pub(crate) fn step_for_of(
+        &mut self,
+        frame: &mut ForOfFrame,
+        span: Span,
+    ) -> Result<Option<Value>, Error> {
+        self.tick(span)?;
+        // IteratorStepValue marks the record done on step, done, and value
+        // failures, which bypass IteratorClose (14.7.5.7).
+        self.iterator_step_value(&mut frame.iterator, span)
+    }
+
+    /// Carries the last value forward or closes on an abrupt body completion.
+    /// `None` advances the loop to its next iteration.
+    pub(crate) fn advance_for_of(
+        &mut self,
+        frame: &mut ForOfFrame,
+        result: Result<Completion, Error>,
+        has_label: impl FnOnce(&str) -> bool,
+        span: Span,
+    ) -> Result<Option<Completion>, Error> {
+        let mut completion = match result {
+            Ok(completion) => {
+                completion.update_empty(Some(std::mem::replace(&mut frame.value, Value::Undefined)))
             }
-            value = result.value.expect("loop UpdateEmpty supplies a value");
+            Err(error) if frame.iterator.is_done() => return Err(error),
+            Err(error) => return Err(self.iterator_close_error(&frame.iterator, error, span)),
+        };
+        if completion.loop_continues(has_label) {
+            frame.value = completion
+                .value
+                .take()
+                .expect("loop UpdateEmpty supplies a value");
+            Ok(None)
+        } else {
+            self.iterator_close(&frame.iterator, span)?;
+            Ok(Some(completion.consume_unlabelled_break()))
         }
     }
 

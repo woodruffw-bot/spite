@@ -2,7 +2,7 @@
 
 use super::{AsyncExecutionData, FrameStep, Step, active_statement, child_location};
 use crate::object::async_execution::{AsyncStatementFrame, StatementChild};
-use crate::{Completion, CompletionKind, Error, Realm, Value};
+use crate::{Completion, Error, Realm};
 
 impl Realm {
     pub(super) fn async_for_of_step(
@@ -14,10 +14,7 @@ impl Realm {
                 unreachable!("for-of iterator frame");
             };
             let span = active_statement(&data.body, Some(&cursor.location)).span;
-            self.tick(span)?;
-            // IteratorStepValue marks the record done on every step failure,
-            // preventing IteratorClose for next/done/value errors.
-            let next = self.iterator_step_value(&mut cursor.iterator, span)?;
+            let next = self.step_for_of(&mut cursor.frame, span)?;
             let body = if next.is_some() {
                 Some(child_location(
                     &cursor.location,
@@ -33,7 +30,7 @@ impl Realm {
             let Some(AsyncStatementFrame::ForOf(cursor)) = data.frames.pop() else {
                 unreachable!("exhausted for-of frame");
             };
-            return Ok(Step::Complete(Completion::normal(Some(cursor.value))));
+            return Ok(Step::Complete(cursor.frame.exhausted()));
         };
         data.next = body;
         self.initialize_async_iteration(data, value, span)
@@ -48,29 +45,18 @@ impl Realm {
             unreachable!("for-of completion frame");
         };
         let span = active_statement(&data.body, Some(&cursor.location)).span;
-        let mut completion = match result {
-            Err(error) => {
-                return FrameStep::Complete(Err(if cursor.iterator.is_done() {
-                    error
-                } else {
-                    self.iterator_close_error(&cursor.iterator, error, span)
-                }));
+        match self.advance_for_of(
+            &mut cursor.frame,
+            result,
+            |target| super::labelled::has_loop_label(data, target),
+            span,
+        ) {
+            Ok(None) => {
+                data.frames.push(AsyncStatementFrame::ForOf(cursor));
+                FrameStep::Continue
             }
-            Ok(completion) => completion
-                .update_empty(Some(std::mem::replace(&mut cursor.value, Value::Undefined))),
-        };
-        if super::labelled::loop_continues(data, &completion) {
-            cursor.value = completion.value.take().expect("nonempty for-of value");
-            data.frames.push(AsyncStatementFrame::ForOf(cursor));
-            FrameStep::Continue
-        } else {
-            if let Err(error) = self.iterator_close(&cursor.iterator, span) {
-                return FrameStep::Complete(Err(error));
-            }
-            if completion.kind == CompletionKind::Break && completion.target.is_none() {
-                completion.kind = CompletionKind::Normal;
-            }
-            FrameStep::Complete(Ok(completion))
+            Ok(Some(completion)) => FrameStep::Complete(Ok(completion)),
+            Err(error) => FrameStep::Complete(Err(error)),
         }
     }
 }

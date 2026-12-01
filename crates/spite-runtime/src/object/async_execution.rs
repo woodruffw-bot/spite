@@ -3,6 +3,7 @@
 use super::{Budget, Error, Objects};
 use crate::environment::EnvironmentHandle;
 use crate::execution_context::ExecutionContext;
+use crate::for_of::ForOfFrame;
 use crate::function::{IteratorRecord, PromiseCapability};
 use crate::try_statement::TryFrame;
 use crate::{Completion, Reference, Value};
@@ -114,8 +115,7 @@ pub(crate) struct AsyncIterationHead {
 #[derive(Debug)]
 pub(crate) struct AsyncForOfCursor {
     pub location: StatementLocation,
-    pub iterator: IteratorRecord,
-    pub value: Value,
+    pub frame: ForOfFrame,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -207,13 +207,13 @@ impl AsyncStatementFrame {
             Self::Loop(cursor) => Some(&cursor.value),
             Self::For(cursor) => Some(&cursor.value),
             Self::IterationHead(_) => None,
-            Self::ForOf(cursor) => Some(&cursor.value),
+            Self::ForOf(cursor) => Some(cursor.frame.value()),
             Self::ForAwait(cursor) => Some(&cursor.value),
             Self::ForIn(cursor) => Some(&cursor.value),
             Self::Label(_) => None,
         };
         let next = match self {
-            Self::ForOf(cursor) => Some(cursor.iterator.next_value()),
+            Self::ForOf(cursor) => Some(cursor.frame.iterator.next_value()),
             Self::ForAwait(cursor) => Some(cursor.iterator.next_value()),
             Self::Switch(cursor) => cursor.input.as_ref(),
             _ => None,
@@ -231,7 +231,7 @@ impl AsyncStatementFrame {
 
     fn object(&self) -> Option<&Handle> {
         match self {
-            Self::ForOf(cursor) => Some(cursor.iterator.iterator_handle()),
+            Self::ForOf(cursor) => Some(cursor.frame.iterator.iterator_handle()),
             Self::ForAwait(cursor) => Some(cursor.iterator.iterator_handle()),
             Self::ForIn(cursor) => cursor.iterator.object_handle(),
             Self::Block(_)

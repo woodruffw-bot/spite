@@ -6,8 +6,8 @@ use crate::object::async_execution::{
     AsyncIterationHead, AsyncStatementFrame,
 };
 use crate::object::async_expression::ExprRoot;
-use crate::{Completion, Error, ExceptionKind, Realm, Value};
-use spite_core::{Span, WellKnownSymbol};
+use crate::{Completion, Error, Realm, Value};
+use spite_core::Span;
 use spite_parser::ast::{ArrowBody, Expr, ForBinding, StatementKind};
 
 pub(super) fn iteration_binding<'a>(
@@ -142,20 +142,9 @@ impl Realm {
                 pending: None,
             })
         } else {
-            let method = self
-                .get_method(&value, &WellKnownSymbol::Iterator.symbol(), span)?
-                .ok_or_else(|| {
-                    Self::exception(
-                        ExceptionKind::TypeError,
-                        span,
-                        "for-of value is not iterable",
-                    )
-                })?;
-            let iterator = self.get_iterator_from_method(value, method, span)?;
             AsyncStatementFrame::ForOf(AsyncForOfCursor {
                 location: head.location,
-                iterator,
-                value: Value::Undefined,
+                frame: self.start_for_of(value, span)?,
             })
         };
         // Popping the head reserved this slot before acquiring either iterator.

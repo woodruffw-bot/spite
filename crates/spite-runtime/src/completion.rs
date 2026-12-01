@@ -34,13 +34,10 @@ impl Completion {
     }
 
     // ECMA-262 14.7.1.1 LoopContinues.
-    pub(crate) fn loop_continues(&self, labels: &[&str]) -> bool {
+    pub(crate) fn loop_continues(&self, has_label: impl FnOnce(&str) -> bool) -> bool {
         self.kind == CompletionKind::Normal
             || (self.kind == CompletionKind::Continue
-                && self
-                    .target
-                    .as_deref()
-                    .is_none_or(|target| labels.contains(&target)))
+                && self.target.as_deref().is_none_or(has_label))
     }
 
     // ECMA-262 14.13.4: loops and switches consume only unlabelled breaks.
