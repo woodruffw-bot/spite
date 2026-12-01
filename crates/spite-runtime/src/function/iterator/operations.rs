@@ -201,9 +201,10 @@ impl Realm {
         // IteratorClose preserves an incoming throw over GetMethod/Call errors
         // and over non-object return results. Engine failures are not language
         // completions: never execute return after one, nor hide one while closing.
-        if !error.is_language_exception() {
-            return error;
-        }
+        let exception = match error.into_language_exception() {
+            Ok(exception) => exception,
+            Err(failure) => return failure,
+        };
         let receiver = Value::Object(record.iterator.clone());
         let close = self
             .get_method(&receiver, &JsString::from("return"), span)
@@ -215,7 +216,7 @@ impl Realm {
             });
         match close {
             Err(close_error) if !close_error.is_language_exception() => close_error,
-            _ => error,
+            _ => exception.into_error(),
         }
     }
 

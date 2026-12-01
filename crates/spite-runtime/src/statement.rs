@@ -2,6 +2,7 @@
 
 use crate::declaration;
 use crate::environment::{BindingState, EnvironmentHandle};
+use crate::error::LanguageException;
 use crate::{Completion, Error, Realm, Value};
 use spite_parser::ast::{
     Argument, BinaryOp, BindingElement, BindingPatternKind, CatchClause, Expr, ExprKind,
@@ -629,7 +630,7 @@ impl Realm {
     pub(crate) fn catch_clause(
         &mut self,
         handler: &CatchClause,
-        error: Error,
+        error: LanguageException,
     ) -> Result<Completion, Error> {
         let Some((environment, value)) = self.prepare_catch_clause(handler, error)? else {
             return self.statement(&handler.body);
@@ -645,20 +646,12 @@ impl Realm {
     pub(crate) fn prepare_catch_clause(
         &mut self,
         handler: &CatchClause,
-        error: Error,
+        error: LanguageException,
     ) -> Result<Option<(EnvironmentHandle, Value)>, Error> {
         let Some(parameter) = &handler.parameter else {
             return Ok(None);
         };
-        let value = match error {
-            Error::Thrown(value) => value,
-            Error::Exception {
-                kind,
-                span,
-                message,
-            } => self.materialize_exception(kind, message, span)?,
-            _ => unreachable!("only language throws enter a catch clause"),
-        };
+        let value = self.materialize_language_exception(error)?;
         let mut bindings = BTreeMap::new();
         for (name, span) in parameter.bound_names() {
             self.object_work(span, |_, budget| budget.charge(name.len() + 1))?;

@@ -2,6 +2,7 @@
 
 use super::{Budget, Error, Objects};
 use crate::environment::EnvironmentHandle;
+use crate::error::LanguageException;
 use crate::execution_context::ExecutionContext;
 use crate::for_of::ForOfFrame;
 use crate::function::{IteratorRecord, PromiseCapability};
@@ -118,11 +119,21 @@ pub(crate) struct AsyncForOfCursor {
     pub frame: ForOfFrame,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Debug)]
 pub(crate) enum AsyncForAwaitPhase {
     Next,
     Body,
-    Close,
+    Close(Result<Completion, LanguageException>),
+}
+
+impl AsyncForAwaitPhase {
+    fn retained_value(&self) -> Option<&Value> {
+        match self {
+            Self::Close(Ok(completion)) => completion.value(),
+            Self::Close(Err(exception)) => exception.value(),
+            Self::Next | Self::Body => None,
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -131,7 +142,6 @@ pub(crate) struct AsyncForAwaitCursor {
     pub iterator: IteratorRecord,
     pub value: Value,
     pub phase: AsyncForAwaitPhase,
-    pub pending: Option<Result<Completion, crate::Error>>,
 }
 
 #[derive(Debug)]
@@ -219,11 +229,7 @@ impl AsyncStatementFrame {
             _ => None,
         };
         let pending = match self {
-            Self::ForAwait(cursor) => match cursor.pending.as_ref() {
-                Some(Ok(completion)) => completion.value(),
-                Some(Err(crate::Error::Thrown(value))) => Some(value),
-                _ => None,
-            },
+            Self::ForAwait(cursor) => cursor.phase.retained_value(),
             _ => None,
         };
         value.into_iter().chain(next).chain(pending)

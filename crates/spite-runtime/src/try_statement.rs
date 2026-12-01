@@ -1,5 +1,6 @@
 //! Shared TryStatement completion frames (14.15.3).
 
+use crate::error::{LanguageException, language_result};
 use crate::{Completion, Error, Realm, Value};
 use spite_parser::ast::{CatchClause, Statement};
 
@@ -7,12 +8,12 @@ use spite_parser::ast::{CatchClause, Statement};
 pub(crate) enum TryFrame {
     Body,
     Catch,
-    Finally(Result<Completion, Error>),
+    Finally(Result<Completion, LanguageException>),
 }
 
 pub(crate) enum TryStep {
-    Catch(Error),
-    Finally(Result<Completion, Error>),
+    Catch(LanguageException),
+    Finally(Result<Completion, LanguageException>),
     Complete(Result<Completion, Error>),
 }
 
@@ -25,12 +26,10 @@ impl TryFrame {
     ) -> TryStep {
         // Host failures bypass JavaScript catch and finally (14.15.3 applies
         // to language completions).
-        if result
-            .as_ref()
-            .is_err_and(|error| !error.is_language_exception())
-        {
-            return TryStep::Complete(result);
-        }
+        let result = match language_result(result) {
+            Ok(result) => result,
+            Err(failure) => return TryStep::Complete(Err(failure)),
+        };
         let result = match self {
             Self::Body if has_catch => match result {
                 Err(error) => return TryStep::Catch(error),
@@ -55,13 +54,17 @@ impl TryFrame {
     pub(crate) fn retained_value(&self) -> Option<&Value> {
         match self {
             Self::Finally(Ok(completion)) => completion.value(),
-            Self::Finally(Err(Error::Thrown(value))) => Some(value),
+            Self::Finally(Err(exception)) => exception.value(),
             _ => None,
         }
     }
 
-    fn complete(result: Result<Completion, Error>) -> TryStep {
-        TryStep::Complete(result.map(|completion| completion.update_empty(Some(Value::Undefined))))
+    fn complete(result: Result<Completion, LanguageException>) -> TryStep {
+        TryStep::Complete(
+            result
+                .map(|completion| completion.update_empty(Some(Value::Undefined)))
+                .map_err(LanguageException::into_error),
+        )
     }
 }
 

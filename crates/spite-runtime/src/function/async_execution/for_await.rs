@@ -3,6 +3,7 @@
 use super::{
     AsyncAwaitAction, AsyncExecutionData, FrameStep, Step, active_statement, child_location,
 };
+use crate::error::{LanguageException, language_result};
 use crate::function::IteratorRecord;
 use crate::object::async_execution::{AsyncForAwaitPhase, AsyncStatementFrame, StatementChild};
 use crate::{Completion, Error, ExceptionKind, Realm, Value};
@@ -42,13 +43,13 @@ impl Realm {
         let span = active_statement(&data.body, Some(&cursor.location)).span;
         self.tick(span)?;
         let iterator = Value::Object(cursor.iterator.iterator_handle().clone());
-        match cursor.phase {
+        match &cursor.phase {
             AsyncForAwaitPhase::Next => {
                 let next = cursor.iterator.next_value().clone();
                 let result = self.call(next, iterator, Vec::new(), span)?;
                 Ok(Step::Await(result, AsyncAwaitAction::ForAwaitNext, span))
             }
-            AsyncForAwaitPhase::Close => {
+            AsyncForAwaitPhase::Close(_) => {
                 let Some(method) = self.get_method(&iterator, &JsString::from("return"), span)?
                 else {
                     return self
@@ -110,31 +111,36 @@ impl Realm {
         };
         match cursor.phase {
             AsyncForAwaitPhase::Next => FrameStep::Complete(result),
-            AsyncForAwaitPhase::Close => {
-                data.frames.push(AsyncStatementFrame::ForAwait(cursor));
+            AsyncForAwaitPhase::Close(pending) => {
                 let Err(error) = result else {
                     unreachable!("close synchronous errors")
                 };
-                FrameStep::Complete(self.finish_async_for_await_close(data, Some(Err(error))))
+                let span = active_statement(&data.body, Some(&cursor.location)).span;
+                FrameStep::Complete(self.complete_async_iterator_close(
+                    pending,
+                    Some(Err(error)),
+                    span,
+                ))
             }
             AsyncForAwaitPhase::Body => {
+                let result = match language_result(result) {
+                    Ok(result) => result,
+                    Err(error) => return FrameStep::Complete(Err(error)),
+                };
                 let result = result.map(|completion| {
                     completion
                         .update_empty(Some(std::mem::replace(&mut cursor.value, Value::Undefined)))
                 });
-                if let Ok(completion) = result {
-                    if super::labelled::loop_continues(data, &completion) {
+                cursor.phase = match result {
+                    Ok(completion) if super::labelled::loop_continues(data, &completion) => {
                         cursor.value = completion.into_value().expect("async loop value");
-                        cursor.phase = AsyncForAwaitPhase::Next;
-                    } else {
-                        cursor.phase = AsyncForAwaitPhase::Close;
-                        cursor.pending = Some(Ok(completion));
+                        AsyncForAwaitPhase::Next
                     }
-                } else {
-                    cursor.value = Value::Undefined;
-                    cursor.phase = AsyncForAwaitPhase::Close;
-                    cursor.pending = Some(result);
-                }
+                    result => {
+                        cursor.value = Value::Undefined;
+                        AsyncForAwaitPhase::Close(result)
+                    }
+                };
                 data.frames.push(AsyncStatementFrame::ForAwait(cursor));
                 FrameStep::Continue
             }
@@ -146,20 +152,28 @@ impl Realm {
         data: &mut AsyncExecutionData,
         result: Option<Result<Value, Error>>,
     ) -> Result<Completion, Error> {
-        let Some(AsyncStatementFrame::ForAwait(mut cursor)) = data.frames.pop() else {
+        let Some(AsyncStatementFrame::ForAwait(cursor)) = data.frames.pop() else {
             unreachable!("async iterator close cursor")
         };
         let span = active_statement(&data.body, Some(&cursor.location)).span;
-        let pending = cursor
-            .pending
-            .take()
-            .expect("pending async iterator completion");
+        let AsyncForAwaitPhase::Close(pending) = cursor.phase else {
+            unreachable!("pending async iterator completion");
+        };
+        self.complete_async_iterator_close(pending, result, span)
+    }
+
+    fn complete_async_iterator_close(
+        &mut self,
+        pending: Result<Completion, LanguageException>,
+        result: Option<Result<Value, Error>>,
+        span: Span,
+    ) -> Result<Completion, Error> {
         let result = match result {
             Some(Err(error)) if !error.is_language_exception() => return Err(error),
             result => result,
         };
         // Original throws dominate closing language failures, including getters.
-        let pending = pending?;
+        let pending = pending.map_err(LanguageException::into_error)?;
         if let Some(result) = result
             && !matches!(result?, Value::Object(_))
         {

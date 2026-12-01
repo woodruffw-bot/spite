@@ -139,7 +139,6 @@ impl Realm {
                 iterator,
                 value: Value::Undefined,
                 phase: AsyncForAwaitPhase::Next,
-                pending: None,
             })
         } else {
             AsyncStatementFrame::ForOf(AsyncForOfCursor {

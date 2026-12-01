@@ -1,6 +1,7 @@
 //! Synchronous lexical resource registration and DisposeResources completions.
 
 use crate::environment::EnvironmentHandle;
+use crate::error::{LanguageException, language_result};
 use crate::object::{DisposableResource, DisposableStackKind, DisposalHint};
 use crate::{Completion, Error, Realm, Value};
 use spite_core::{JsString, Span};
@@ -63,30 +64,25 @@ impl Realm {
     pub(super) fn dispose_resource_list(
         &mut self,
         resources: Vec<DisposableResource>,
-        mut completion: Result<Completion, Error>,
+        completion: Result<Completion, Error>,
         span: Span,
     ) -> Result<Completion, Error> {
-        if completion
-            .as_ref()
-            .is_err_and(|error| !error.is_language_exception())
-        {
-            return completion;
-        }
+        let mut completion = language_result(completion)?;
         for resource in resources.into_iter().rev() {
             debug_assert_eq!(resource.hint, DisposalHint::Sync);
             if let Err(error) = self.call_disposable_resource(resource, span) {
-                if !error.is_language_exception() {
-                    return Err(error);
-                }
+                let error = error.into_language_exception()?;
                 completion = Err(if let Err(previous) = completion {
-                    let error = self.language_exception_value(error)?;
-                    let suppressed = self.language_exception_value(previous)?;
-                    Error::Thrown(self.create_intrinsic_suppressed_error(error, suppressed, span)?)
+                    let error = self.materialize_language_exception(error)?;
+                    let suppressed = self.materialize_language_exception(previous)?;
+                    LanguageException::Thrown(
+                        self.create_intrinsic_suppressed_error(error, suppressed, span)?,
+                    )
                 } else {
                     error
                 });
             }
         }
-        completion
+        completion.map_err(LanguageException::into_error)
     }
 }

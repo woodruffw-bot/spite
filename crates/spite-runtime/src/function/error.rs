@@ -1,6 +1,7 @@
 //! Standard Error objects, native constructors, and methods (20.5).
 
 use super::Builtin;
+use crate::error::LanguageException;
 use crate::object::DataDescriptor;
 use crate::{Error, ExceptionKind, ObjectHandle, Realm, Value};
 use spite_core::{JsString, Span};
@@ -152,14 +153,20 @@ impl Realm {
     // Convert a language throw without resetting the active Script/job allowance.
     // Host failures retain their handler-bypassing completion.
     pub(crate) fn language_exception_value(&mut self, error: Error) -> Result<Value, Error> {
-        match error {
-            Error::Thrown(value) => Ok(value),
-            Error::Exception {
+        self.materialize_language_exception(error.into_language_exception()?)
+    }
+
+    pub(crate) fn materialize_language_exception(
+        &mut self,
+        exception: LanguageException,
+    ) -> Result<Value, Error> {
+        match exception {
+            LanguageException::Thrown(value) => Ok(value),
+            LanguageException::Builtin {
                 kind,
                 span,
                 message,
             } => self.materialize_exception(kind, message, span),
-            error => Err(error),
         }
     }
 

@@ -61,7 +61,67 @@ pub enum Error {
     },
 }
 
+// The exceptions carried by language cleanup and handler frames.
+#[derive(Debug)]
+pub(crate) enum LanguageException {
+    Thrown(Value),
+    Builtin {
+        kind: ExceptionKind,
+        span: Span,
+        message: String,
+    },
+}
+
+impl LanguageException {
+    pub(crate) fn value(&self) -> Option<&Value> {
+        match self {
+            Self::Thrown(value) => Some(value),
+            Self::Builtin { .. } => None,
+        }
+    }
+
+    pub(crate) fn into_error(self) -> Error {
+        match self {
+            Self::Thrown(value) => Error::Thrown(value),
+            Self::Builtin {
+                kind,
+                span,
+                message,
+            } => Error::Exception {
+                kind,
+                span,
+                message,
+            },
+        }
+    }
+}
+
+pub(crate) fn language_result<T>(
+    result: Result<T, Error>,
+) -> Result<Result<T, LanguageException>, Error> {
+    match result {
+        Ok(value) => Ok(Ok(value)),
+        Err(error) => error.into_language_exception().map(Err),
+    }
+}
+
 impl Error {
+    pub(crate) fn into_language_exception(self) -> Result<LanguageException, Self> {
+        match self {
+            Self::Thrown(value) => Ok(LanguageException::Thrown(value)),
+            Self::Exception {
+                kind,
+                span,
+                message,
+            } => Ok(LanguageException::Builtin {
+                kind,
+                span,
+                message,
+            }),
+            failure => Err(failure),
+        }
+    }
+
     pub(crate) fn is_language_exception(&self) -> bool {
         match self {
             Self::Thrown(_) | Self::Exception { .. } => true,
