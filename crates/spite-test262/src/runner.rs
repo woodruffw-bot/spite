@@ -2,7 +2,7 @@ use crate::{Metadata, MetadataError, Mode, Negative, Phase};
 use spite_core::{Diagnostic, DiagnosticKind, JsString, Span};
 use spite_parser::ast::{Module, Script};
 use spite_runtime::object::PromiseState;
-use spite_runtime::{Error, FinalizationCleanupOutcome, Limits, PromiseJobOutcome, Realm, Value};
+use spite_runtime::{AtomicsWaitStatus, Error, Limits, Realm, Value};
 
 enum ParsedSource {
     Script(Script),
@@ -377,18 +377,10 @@ impl Runner {
                         result = Err(error);
                         break;
                     }
-                    match realm.run_next_atomics_wait_job() {
+                    match crate::jobs::run_maintenance_job(&mut realm) {
                         Ok(true) => continue,
                         Ok(false) => (),
                         Err(error) => {
-                            result = Err(error);
-                            break;
-                        }
-                    }
-                    match realm.run_finalization_cleanup_job() {
-                        Ok(FinalizationCleanupOutcome::NoJob) => (),
-                        Ok(FinalizationCleanupOutcome::Completed) => continue,
-                        Ok(FinalizationCleanupOutcome::Reported(error)) | Err(error) => {
                             result = Err(error);
                             break;
                         }
@@ -403,9 +395,10 @@ impl Runner {
                             )
                         });
                     }
-                    match realm.run_next_promise_job() {
-                        Ok(PromiseJobOutcome::NoJob) => {
-                            let Some(delay) = realm.next_atomics_wait_delay() else {
+                    match crate::jobs::run_promise_job(&mut realm) {
+                        Ok(false) => {
+                            let AtomicsWaitStatus::PollAfter(delay) = realm.atomics_wait_status()
+                            else {
                                 break;
                             };
                             let completion_pending = if let Some(completion) = completion.as_ref() {
@@ -433,8 +426,8 @@ impl Runner {
                             }
                             std::thread::sleep(delay.min(std::time::Duration::from_millis(10)));
                         }
-                        Ok(PromiseJobOutcome::Completed) => {}
-                        Ok(PromiseJobOutcome::Reported(error)) | Err(error) => {
+                        Ok(true) => {}
+                        Err(error) => {
                             result = Err(error);
                             break;
                         }

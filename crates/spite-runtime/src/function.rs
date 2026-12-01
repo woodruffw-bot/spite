@@ -15,6 +15,7 @@ mod async_generator;
 mod async_iterator;
 pub(crate) mod async_native;
 mod atomics;
+pub use atomics::AtomicsWaitStatus;
 pub(crate) use atomics::WaitRegistry;
 mod bigint;
 mod boolean;

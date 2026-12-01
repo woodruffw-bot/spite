@@ -10,4 +10,5 @@ mod corpus;
 pub use corpus::{CorpusReport, CorpusTest, run_corpus, run_corpus_with_workers};
 
 mod host;
+mod jobs;
 pub use host::{finish_agents, install_host};

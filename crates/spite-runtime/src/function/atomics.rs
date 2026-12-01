@@ -7,6 +7,7 @@ use crate::{Error, ExceptionKind, Realm, Value};
 use spite_core::Span;
 
 mod wait_queue;
+pub use wait_queue::AtomicsWaitStatus;
 pub(crate) use wait_queue::WaitRegistry;
 
 impl Realm {

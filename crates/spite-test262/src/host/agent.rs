@@ -3,8 +3,7 @@
 use spite_core::Span;
 use spite_runtime::host::{self, Function, NativeFunction};
 use spite_runtime::{
-    AgentControl, Error, ExceptionKind, FinalizationCleanupOutcome, ObjectHandle,
-    PromiseJobOutcome, Realm, Value,
+    AgentControl, AtomicsWaitStatus, Error, ExceptionKind, ObjectHandle, Realm, Value,
 };
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
@@ -256,25 +255,17 @@ fn run_worker(
         if control.is_terminated() {
             return Err(host::termination_error(realm, Span::new(0, 0)));
         }
-        if realm.run_requested_gc(usize::MAX)? || realm.run_next_atomics_wait_job()? {
+        if realm.run_requested_gc(usize::MAX)?
+            || crate::jobs::run_maintenance_job(realm)?
+            || crate::jobs::run_promise_job(realm)?
+        {
             continue;
         }
-        match realm.run_finalization_cleanup_job()? {
-            FinalizationCleanupOutcome::NoJob => (),
-            FinalizationCleanupOutcome::Completed => continue,
-            FinalizationCleanupOutcome::Reported(error) => return Err(error),
-        }
-        match realm.run_next_promise_job()? {
-            PromiseJobOutcome::Completed => continue,
-            PromiseJobOutcome::Reported(error) => return Err(error),
-            PromiseJobOutcome::NoJob => (),
-        }
-        if !host::has_pending_wait(realm) {
-            return Ok(());
-        }
-        let delay = realm
-            .next_atomics_wait_delay()
-            .unwrap_or(Duration::from_millis(10));
+        let delay = match realm.atomics_wait_status() {
+            AtomicsWaitStatus::Idle => return Ok(()),
+            AtomicsWaitStatus::WaitingForNotification => Duration::from_millis(10),
+            AtomicsWaitStatus::PollAfter(delay) => delay,
+        };
         std::thread::sleep(delay.min(Duration::from_millis(10)));
     }
 }

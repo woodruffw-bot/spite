@@ -84,7 +84,8 @@ pub use spite_parser::{
     parse_script_utf16_with_source_limit, parse_script_with_source_limit,
 };
 pub use spite_runtime::{
-    AgentControl, Collection, ConversionError, Error, ExceptionKind, FinalizationCleanupOutcome,
-    Limits, ModuleHandle, ModuleImportRequest, ObjectHandle, PromiseJobOutcome, PromiseState,
-    Realm, RootedValue, SharedBuffer, TimeZone, TimeZoneError, Value,
+    AgentControl, AtomicsWaitStatus, Collection, ConversionError, Error, ExceptionKind,
+    FinalizationCleanupOutcome, Limits, ModuleHandle, ModuleImportRequest, ObjectHandle,
+    PromiseJobOutcome, PromiseState, Realm, RootedValue, SharedBuffer, TimeZone, TimeZoneError,
+    Value,
 };

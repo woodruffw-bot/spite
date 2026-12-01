@@ -9,6 +9,17 @@ use std::time::{Duration, Instant};
 mod blocking;
 use object::WaitTimeout;
 
+/// Host scheduling information for outstanding asynchronous Atomics waits.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AtomicsWaitStatus {
+    /// No waits are pending.
+    Idle,
+    /// A notification is needed and there is no timeout to schedule.
+    WaitingForNotification,
+    /// Poll again after this delay. A ready delivery has a zero delay.
+    PollAfter(Duration),
+}
+
 #[derive(Debug)]
 struct PendingWait {
     id: usize,
@@ -173,21 +184,40 @@ impl Realm {
 
     /// Returns a scheduling hint for the next asynchronous wait job.
     ///
-    /// Queued notifications return zero; unnotified infinite waits have no deadline.
-    /// This query does not initialize a Realm
-    /// or run JavaScript; evaluation never sleeps or starts background timers.
+    /// Returns the next delay, with zero for queued deliveries and expired waits.
+    ///
+    /// Use [`Self::atomics_wait_status`] to distinguish no work from a wait
+    /// without a deadline.
     #[must_use]
     pub fn next_atomics_wait_delay(&self) -> Option<Duration> {
-        let now = Instant::now();
-        let waits = self.agent.atomic_waits.as_ref()?;
-        if waits.owner.has_ready() {
-            return Some(Duration::ZERO);
+        match self.atomics_wait_status() {
+            AtomicsWaitStatus::PollAfter(delay) => Some(delay),
+            AtomicsWaitStatus::Idle | AtomicsWaitStatus::WaitingForNotification => None,
         }
+    }
+
+    /// Inspects asynchronous wait readiness without initializing the realm or running a job.
+    #[must_use]
+    pub fn atomics_wait_status(&self) -> AtomicsWaitStatus {
+        let Some(waits) = &self.agent.atomic_waits else {
+            return AtomicsWaitStatus::Idle;
+        };
+        if waits.owner.has_ready() {
+            return AtomicsWaitStatus::PollAfter(Duration::ZERO);
+        }
+        if !waits.has_pending() {
+            return AtomicsWaitStatus::Idle;
+        }
+        let now = Instant::now();
         waits
             .pending
             .iter()
             .filter_map(|wait| wait.timeout.map(|timeout| timeout.remaining(now)))
             .min()
+            .map_or(
+                AtomicsWaitStatus::WaitingForNotification,
+                AtomicsWaitStatus::PollAfter,
+            )
     }
 
     /// Services one foreign notification or expired wait as an idle host job.
@@ -275,6 +305,7 @@ mod tests {
             max_steps: Some(0),
             ..crate::Limits::default()
         });
+        assert_eq!(realm.atomics_wait_status(), AtomicsWaitStatus::Idle);
         assert!(realm.next_atomics_wait_delay().is_none());
         assert!(!realm.run_next_atomics_wait_job().unwrap());
         assert!(realm.record.intrinsics.is_none());
@@ -343,11 +374,19 @@ mod tests {
         std::thread::sleep(Duration::from_millis(2));
         assert!(realm.run_next_atomics_wait_job().unwrap());
         assert!(realm.next_atomics_wait_delay().is_none());
+        assert_eq!(
+            realm.atomics_wait_status(),
+            AtomicsWaitStatus::WaitingForNotification
+        );
         assert_eq!(realm.agent.atomic_waits.as_ref().unwrap().pending.len(), 1);
         assert_eq!(realm.eval("result===''"), Ok(Value::Boolean(true)));
         owner
             .enqueue(id, &mut object::Budget::with_work_limit(None))
             .unwrap();
+        assert_eq!(
+            realm.atomics_wait_status(),
+            AtomicsWaitStatus::PollAfter(Duration::ZERO)
+        );
         assert!(realm.run_next_atomics_wait_job().unwrap());
         realm.run_next_promise_job().unwrap();
         assert_eq!(realm.eval("result==='ok'"), Ok(Value::Boolean(true)));

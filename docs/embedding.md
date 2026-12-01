@@ -161,3 +161,5 @@ to select UTC, a fixed offset, or a named zone.
 
 Hosts that support blocking can use `Realm::new_suspending` to permit
 `Atomics.wait`.
+Use `Realm::atomics_wait_status` to distinguish no pending waits, a timeout delay,
+and a wait for external notification.
