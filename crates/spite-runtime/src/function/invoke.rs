@@ -1,7 +1,8 @@
 //! Dispatch one invocation before the outer loop performs any tail transfer.
 
 use super::{
-    Builtin, CallOutcome, Callable, TailCall, async_native, iterator, method, ordinary, proxy,
+    Builtin, CallOutcome, Callable, ReflectBuiltin, TailCall, async_native, iterator, method,
+    ordinary, proxy,
 };
 use crate::environment::FunctionContext;
 use crate::eval::EvalMode;
@@ -10,7 +11,7 @@ use spite_core::Span;
 use spite_parser::ast::FunctionKind;
 
 impl Realm {
-    fn forward_call(
+    pub(super) fn forward_call(
         &self,
         function: Value,
         this: Value,
@@ -341,25 +342,13 @@ impl Realm {
                 };
                 return Ok(self.forward_call(this, this_argument, values, span));
             }
-            Builtin::ReflectApply => {
-                // 28.1.1: check the target before CreateListFromArrayLike.
-                // Transfer to Call as a tail call, as for Function.apply.
-                let target = arguments.next().unwrap_or(Value::Undefined);
-                if !self.is_callable(&target, span)? {
-                    return Err(Self::exception(
-                        ExceptionKind::TypeError,
-                        span,
-                        "Reflect.apply requires a callable target",
-                    ));
-                }
-                let receiver = arguments.next().unwrap_or(Value::Undefined);
-                let list = arguments.next().unwrap_or(Value::Undefined);
-                let values = self.argument_list_from_array_like(list, span)?;
-                return Ok(self.forward_call(target, receiver, values, span));
-            }
             Builtin::Array(builtin) => self.call_array_builtin(builtin, this, arguments, span),
             Builtin::Math(builtin) => self.call_math_builtin(builtin, arguments, span),
             Builtin::String(builtin) => self.call_string_builtin(builtin, this, arguments, span),
+            Builtin::Reflect(ReflectBuiltin::Apply) => {
+                return self.reflect_apply(arguments, span);
+            }
+            Builtin::Reflect(builtin) => self.call_reflect_builtin(builtin, arguments, span),
             builtin => self.call_builtin(builtin, this, arguments, span),
         }?;
         self.check_string(&result, span)?;

@@ -64,6 +64,7 @@ pub(crate) use promise::{PromiseAggregateKind, PromiseCapability, PromiseFinally
 mod host_gc;
 mod proxy;
 mod reflect;
+pub(crate) use reflect::ReflectBuiltin;
 mod regexp;
 mod set;
 mod spread;
@@ -127,19 +128,6 @@ pub(crate) enum Builtin {
     FunctionPrototype,
     FunctionCall,
     FunctionApply,
-    ReflectApply,
-    ReflectConstruct,
-    ReflectDefineProperty,
-    ReflectDeleteProperty,
-    ReflectGet,
-    ReflectGetOwnPropertyDescriptor,
-    ReflectHas,
-    ReflectGetPrototypeOf,
-    ReflectSetPrototypeOf,
-    ReflectIsExtensible,
-    ReflectOwnKeys,
-    ReflectSet,
-    ReflectPreventExtensions,
     FunctionBind,
     FunctionHasInstance,
     FunctionToString,
@@ -201,6 +189,7 @@ pub(crate) enum Builtin {
     Array(ArrayBuiltin),
     Math(math::MathBuiltin),
     String(StringBuiltin),
+    Reflect(ReflectBuiltin),
 
     ArrayBuffer,
     ArrayBufferIsView,
@@ -322,6 +311,7 @@ impl Builtin {
             Self::Array(builtin) => builtin.name(),
             Self::Math(builtin) => builtin.name(),
             Self::String(builtin) => builtin.name(),
+            Self::Reflect(builtin) => builtin.name(),
             Self::DetachArrayBuffer => "detachArrayBuffer",
             Self::EvalScript => "evalScript",
             Self::CreateRealm => "createRealm",
@@ -345,19 +335,6 @@ impl Builtin {
             Self::FunctionPrototype | Self::ThrowTypeError => "",
             Self::FunctionCall => "call",
             Self::FunctionApply => "apply",
-            Self::ReflectApply => "apply",
-            Self::ReflectConstruct => "construct",
-            Self::ReflectDefineProperty => "defineProperty",
-            Self::ReflectDeleteProperty => "deleteProperty",
-            Self::ReflectGet => "get",
-            Self::ReflectGetOwnPropertyDescriptor => "getOwnPropertyDescriptor",
-            Self::ReflectHas => "has",
-            Self::ReflectGetPrototypeOf => "getPrototypeOf",
-            Self::ReflectSetPrototypeOf => "setPrototypeOf",
-            Self::ReflectIsExtensible => "isExtensible",
-            Self::ReflectOwnKeys => "ownKeys",
-            Self::ReflectSet => "set",
-            Self::ReflectPreventExtensions => "preventExtensions",
             Self::FunctionBind => "bind",
             Self::FunctionHasInstance => "[Symbol.hasInstance]",
             Self::FunctionToString
@@ -546,6 +523,7 @@ impl Builtin {
             Self::Array(builtin) => builtin.length(),
             Self::Math(builtin) => builtin.length(),
             Self::String(builtin) => builtin.length(),
+            Self::Reflect(builtin) => builtin.length(),
             Self::DetachArrayBuffer => 1.0,
             Self::EvalScript => 1.0,
             Self::CreateRealm => 0.0,
@@ -637,10 +615,6 @@ impl Builtin {
             | Self::ObjectPropertyIsEnumerable
             | Self::ObjectIsPrototypeOf
             | Self::ObjectGetPrototypeOf
-            | Self::ReflectGetPrototypeOf
-            | Self::ReflectIsExtensible
-            | Self::ReflectOwnKeys
-            | Self::ReflectPreventExtensions
             | Self::ObjectIsExtensible
             | Self::ObjectPreventExtensions
             | Self::ObjectFreeze
@@ -678,12 +652,6 @@ impl Builtin {
             Self::FunctionApply
             | Self::BigIntAsIntN
             | Self::BigIntAsUintN
-            | Self::ReflectConstruct
-            | Self::ReflectDeleteProperty
-            | Self::ReflectGet
-            | Self::ReflectGetOwnPropertyDescriptor
-            | Self::ReflectHas
-            | Self::ReflectSetPrototypeOf
             | Self::ParseInt
             | Self::JsonParse
             | Self::ObjectGetOwnPropertyDescriptor
@@ -694,11 +662,7 @@ impl Builtin {
             | Self::ObjectAssign
             | Self::ObjectGroupBy
             | Self::ObjectIs => 2.0,
-            Self::ObjectDefineProperty
-            | Self::JsonStringify
-            | Self::ReflectApply
-            | Self::ReflectDefineProperty
-            | Self::ReflectSet => 3.0,
+            Self::ObjectDefineProperty | Self::JsonStringify => 3.0,
             _ => 0.0,
         }
     }

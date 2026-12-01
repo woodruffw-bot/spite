@@ -80,7 +80,7 @@ impl Objects {
 mod tests {
     use super::*;
     use crate::Value;
-    use crate::function::{BoundFunction, Builtin};
+    use crate::function::{BoundFunction, Builtin, ReflectBuiltin};
     use crate::object::{
         DataDescriptor, DescriptorKind, GetAction, Property, PropertyDescriptor, SetAction,
         complete_property_descriptor, is_compatible_property_descriptor,
@@ -128,7 +128,7 @@ mod tests {
         let handler = objects.create(None).unwrap();
         let constructor = objects.create_builtin(&prototype, Builtin::Object).unwrap();
         let callable = objects
-            .create_builtin(&prototype, Builtin::ReflectApply)
+            .create_builtin(&prototype, Builtin::Reflect(ReflectBuiltin::Apply))
             .unwrap();
         let array = objects.create_array(None, 0, &mut unlimited()).unwrap();
         for (target, call, construct) in [
@@ -363,7 +363,7 @@ mod tests {
             Err(Error::RequiresRuntime)
         ));
         let setter = objects
-            .create_builtin(&prototype, Builtin::ReflectApply)
+            .create_builtin(&prototype, Builtin::Reflect(ReflectBuiltin::Apply))
             .unwrap();
         objects
             .define(

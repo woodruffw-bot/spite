@@ -1,5 +1,8 @@
 //! Reflect calls, construction, prototypes, and extensibility (28.1).
 
+mod builtin;
+pub(crate) use builtin::ReflectBuiltin;
+
 use super::Builtin;
 use crate::object::DataDescriptor;
 use crate::{Error, ExceptionKind, ObjectHandle, Realm, Value};
@@ -40,24 +43,24 @@ impl Realm {
         })?;
         let mut methods = Vec::new();
         for builtin in [
-            Builtin::ReflectApply,
-            Builtin::ReflectConstruct,
-            Builtin::ReflectDefineProperty,
-            Builtin::ReflectDeleteProperty,
-            Builtin::ReflectGet,
-            Builtin::ReflectGetOwnPropertyDescriptor,
-            Builtin::ReflectGetPrototypeOf,
-            Builtin::ReflectHas,
-            Builtin::ReflectIsExtensible,
-            Builtin::ReflectOwnKeys,
-            Builtin::ReflectPreventExtensions,
-            Builtin::ReflectSet,
-            Builtin::ReflectSetPrototypeOf,
+            ReflectBuiltin::Apply,
+            ReflectBuiltin::Construct,
+            ReflectBuiltin::DefineProperty,
+            ReflectBuiltin::DeleteProperty,
+            ReflectBuiltin::Get,
+            ReflectBuiltin::GetOwnPropertyDescriptor,
+            ReflectBuiltin::GetPrototypeOf,
+            ReflectBuiltin::Has,
+            ReflectBuiltin::IsExtensible,
+            ReflectBuiltin::OwnKeys,
+            ReflectBuiltin::PreventExtensions,
+            ReflectBuiltin::Set,
+            ReflectBuiltin::SetPrototypeOf,
         ] {
-            let method = self.new_builtin(function_prototype, builtin, span)?;
+            let method = self.new_builtin(function_prototype, Builtin::Reflect(builtin), span)?;
             self.define_builtin_property(
                 &object,
-                builtin.initial_name(),
+                builtin.name(),
                 Value::Object(method.clone()),
                 true,
                 span,
@@ -67,7 +70,7 @@ impl Realm {
         Ok(ReflectIntrinsics { object, methods })
     }
 
-    pub(super) fn reflect_construct(
+    fn reflect_construct(
         &mut self,
         target: Value,
         list: Value,
@@ -102,7 +105,7 @@ impl Realm {
         self.construct_with_new_target(target, arguments, new_target, span)
     }
 
-    pub(super) fn reflect_object(target: Value, span: Span) -> Result<ObjectHandle, Error> {
+    fn reflect_object(target: Value, span: Span) -> Result<ObjectHandle, Error> {
         if let Value::Object(object) = target {
             Ok(object)
         } else {
@@ -114,9 +117,9 @@ impl Realm {
         }
     }
 
-    pub(super) fn reflect_property(
+    fn reflect_property(
         &mut self,
-        builtin: Builtin,
+        builtin: ReflectBuiltin,
         target: Value,
         key: Value,
         receiver: Option<Value>,
@@ -127,21 +130,21 @@ impl Realm {
         let target = Self::reflect_object(target, span)?;
         let key = self.property_key(key, span)?;
         match builtin {
-            Builtin::ReflectGet => self.get_property_with_receiver(
+            ReflectBuiltin::Get => self.get_property_with_receiver(
                 &target,
                 &key,
                 receiver.unwrap_or_else(|| Value::Object(target.clone())),
                 span,
             ),
-            Builtin::ReflectHas => self.has_property(&target, &key, span).map(Value::Boolean),
-            Builtin::ReflectDeleteProperty => self
+            ReflectBuiltin::Has => self.has_property(&target, &key, span).map(Value::Boolean),
+            ReflectBuiltin::DeleteProperty => self
                 .delete_property_value(&Value::Object(target), &key, span)
                 .map(Value::Boolean),
             _ => unreachable!("Reflect property operation"),
         }
     }
 
-    pub(super) fn reflect_define_property(
+    fn reflect_define_property(
         &mut self,
         target: Value,
         key: Value,
@@ -157,7 +160,7 @@ impl Realm {
             .map(Value::Boolean)
     }
 
-    pub(super) fn reflect_set(
+    fn reflect_set(
         &mut self,
         target: Value,
         key: Value,
@@ -174,7 +177,7 @@ impl Realm {
             .map(Value::Boolean)
     }
 
-    pub(super) fn reflect_own_keys(&mut self, target: Value, span: Span) -> Result<Value, Error> {
+    fn reflect_own_keys(&mut self, target: Value, span: Span) -> Result<Value, Error> {
         let target = Self::reflect_object(target, span)?;
         let keys = self.own_property_keys(&target, span)?;
         // 28.1.10 / CreateArrayFromList: preserve String/Symbol key order and
@@ -188,7 +191,7 @@ impl Realm {
         )
     }
 
-    pub(super) fn reflect_set_prototype_of(
+    fn reflect_set_prototype_of(
         &mut self,
         target: Value,
         prototype: Value,

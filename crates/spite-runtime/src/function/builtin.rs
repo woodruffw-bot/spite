@@ -252,10 +252,7 @@ impl Realm {
             | Builtin::AsyncGeneratorThrow => {
                 unreachable!("source resumption is handled by callable dispatch")
             }
-            Builtin::FunctionCall
-            | Builtin::FunctionApply
-            | Builtin::FunctionBind
-            | Builtin::ReflectApply => {
+            Builtin::FunctionCall | Builtin::FunctionApply | Builtin::FunctionBind => {
                 unreachable!("tail transfers are handled by callable dispatch")
             }
             Builtin::FunctionToString => {
@@ -293,68 +290,6 @@ impl Realm {
                 }
             }
             Builtin::FunctionPrototype => Ok(Value::Undefined),
-            Builtin::Math(_) => unreachable!("Math has a family dispatcher"),
-            Builtin::ReflectConstruct => self.reflect_construct(
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next(),
-                span,
-            ),
-            Builtin::ReflectGetPrototypeOf => {
-                // [[GetPrototypeOf]] is shared with Object after object validation.
-                let target =
-                    Self::reflect_object(arguments.next().unwrap_or(Value::Undefined), span)?;
-                self.object_get_prototype_of(Value::Object(target), span)
-            }
-            Builtin::ReflectDefineProperty => self.reflect_define_property(
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                span,
-            ),
-            Builtin::ReflectGetOwnPropertyDescriptor => {
-                let target =
-                    Self::reflect_object(arguments.next().unwrap_or(Value::Undefined), span)?;
-                self.object_own_property(
-                    Value::Object(target),
-                    arguments.next().unwrap_or(Value::Undefined),
-                    false,
-                    span,
-                )
-            }
-            Builtin::ReflectOwnKeys => {
-                self.reflect_own_keys(arguments.next().unwrap_or(Value::Undefined), span)
-            }
-            Builtin::ReflectDeleteProperty | Builtin::ReflectGet | Builtin::ReflectHas => self
-                .reflect_property(
-                    builtin,
-                    arguments.next().unwrap_or(Value::Undefined),
-                    arguments.next().unwrap_or(Value::Undefined),
-                    arguments.next(),
-                    span,
-                ),
-            Builtin::ReflectSetPrototypeOf => self.reflect_set_prototype_of(
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                span,
-            ),
-            Builtin::ReflectIsExtensible => {
-                let target =
-                    Self::reflect_object(arguments.next().unwrap_or(Value::Undefined), span)?;
-                self.object_extensibility(Value::Object(target), false, span)
-            }
-            Builtin::ReflectSet => self.reflect_set(
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next(),
-                span,
-            ),
-            Builtin::ReflectPreventExtensions => {
-                let target =
-                    Self::reflect_object(arguments.next().unwrap_or(Value::Undefined), span)?;
-                self.prevent_extensions(&target, span).map(Value::Boolean)
-            }
             Builtin::IteratorIdentity | Builtin::AsyncIteratorIdentity => Ok(this),
             Builtin::AsyncIteratorDisposeFulfilled => Ok(Value::Undefined),
             Builtin::ArrayBuffer => Err(Self::exception(
@@ -635,8 +570,9 @@ impl Realm {
             Builtin::Boolean => Ok(Value::Boolean(
                 self.to_boolean(&arguments.next().unwrap_or(Value::Undefined)),
             )),
-            Builtin::Array(_) => unreachable!("Array has a family dispatcher"),
-            Builtin::String(_) => unreachable!("String has a family dispatcher"),
+            Builtin::Array(_) | Builtin::Math(_) | Builtin::String(_) | Builtin::Reflect(_) => {
+                unreachable!("family built-ins have their own dispatchers")
+            }
             Builtin::BooleanValueOf => Ok(Value::Boolean(self.this_boolean_value(&this, span)?)),
             Builtin::BooleanToString => Ok(Value::String(JsString::from(
                 if self.this_boolean_value(&this, span)? {
