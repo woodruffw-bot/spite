@@ -5,7 +5,7 @@ use crate::object::async_execution::{
     AsyncForAwaitCursor, AsyncForAwaitPhase, AsyncForInCursor, AsyncForOfCursor,
     AsyncIterationHead, AsyncStatementFrame,
 };
-use crate::object::async_expression::ExprRoot;
+use crate::object::async_expression::{ExprRoot, ExpressionCompletion};
 use crate::{Completion, Error, Realm, Value};
 use spite_core::Span;
 use spite_parser::ast::{ArrowBody, Expr, ForBinding, StatementKind};
@@ -162,7 +162,13 @@ impl Realm {
         if let ForBinding::Assignment(target) = binding
             && target.is_legacy_call_target()
         {
-            data.legacy_iteration_target = Some(target.span);
+            let span = target.span;
+            data.frames.try_reserve(1).map_err(|_| Error::Limit {
+                span,
+                message: "async iteration continuation allocation failed".into(),
+            })?;
+            data.frames
+                .push(AsyncStatementFrame::LegacyIterationTarget(span));
             return self.start_async_expression(
                 data,
                 ExprRoot::IterationTarget,
@@ -177,11 +183,10 @@ impl Realm {
         if let ForBinding::Assignment(target) = binding
             && expression::has_supported_await(target)
         {
-            data.iteration_value = Some(value);
-            return self.start_async_expression(
+            return self.start_expression_with_completion(
                 data,
                 ExprRoot::IterationTarget,
-                AsyncAwaitAction::IterationBinding,
+                ExpressionCompletion::IterationAssignment(value),
             );
         }
         let pattern = match binding {

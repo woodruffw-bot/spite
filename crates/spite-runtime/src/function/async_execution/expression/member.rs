@@ -2,7 +2,8 @@
 
 use super::{AsyncExecutionData, child_path, expression_at, push};
 use crate::object::async_expression::{
-    AsyncExpressionData, ExprChild, ExprPath, ExprTask, InvocationTarget, MemberAction,
+    AsyncExpressionData, ExprChild, ExprPath, ExprTask, ExpressionCompletion, InvocationTarget,
+    MemberAction,
 };
 use crate::{Error, Realm, Reference, Value};
 use spite_core::Span;
@@ -123,11 +124,10 @@ impl Realm {
                 )?;
             }
             MemberAction::IterationAssignment => {
-                let value = data
-                    .iteration_value
-                    .as_ref()
-                    .expect("pending iteration value")
-                    .clone();
+                let ExpressionCompletion::IterationAssignment(value) = &mut state.completion else {
+                    unreachable!("pending iteration assignment");
+                };
+                let value = std::mem::replace(value, Value::Undefined);
                 self.put(reference, value, span)?;
                 state.current = Some(Value::Undefined);
             }

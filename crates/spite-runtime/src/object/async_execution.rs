@@ -37,7 +37,6 @@ pub(crate) enum AsyncAwaitAction {
     IterationBinding,
     BindingDefault,
     BindingKey,
-    Binding { element: usize },
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -186,6 +185,8 @@ pub(crate) enum AsyncStatementFrame {
     ForAwait(AsyncForAwaitCursor),
     ForIn(AsyncForInCursor),
     Label(StatementLocation),
+    #[cfg(feature = "annex_b")]
+    LegacyIterationTarget(Span),
 }
 
 impl AsyncStatementFrame {
@@ -203,6 +204,8 @@ impl AsyncStatementFrame {
             Self::IterationHead(head) => head.environment.as_ref(),
             Self::ForOf(_) | Self::ForIn(_) | Self::ForAwait(_) => None,
             Self::Label(_) => None,
+            #[cfg(feature = "annex_b")]
+            Self::LegacyIterationTarget(_) => None,
         }
     }
 
@@ -222,6 +225,8 @@ impl AsyncStatementFrame {
             Self::ForAwait(cursor) => Some(&cursor.value),
             Self::ForIn(cursor) => Some(&cursor.value),
             Self::Label(_) => None,
+            #[cfg(feature = "annex_b")]
+            Self::LegacyIterationTarget(_) => None,
         };
         let next = match self {
             Self::ForOf(cursor) => Some(cursor.frame.iterator.next_value()),
@@ -252,6 +257,8 @@ impl AsyncStatementFrame {
             | Self::For(_)
             | Self::IterationHead(_)
             | Self::Label(_) => None,
+            #[cfg(feature = "annex_b")]
+            Self::LegacyIterationTarget(_) => None,
         }
     }
 }
@@ -321,10 +328,6 @@ pub(crate) struct AsyncExecutionData {
     pub normal: Option<Value>,
     pub pending: AsyncAwaitAction,
     pub root_scope: Option<EnvironmentHandle>,
-    pub var_target: Option<Reference<'static>>,
-    pub iteration_value: Option<Value>,
-    #[cfg(feature = "annex_b")]
-    pub legacy_iteration_target: Option<Span>,
     pub context: Option<ExecutionContext>,
     pub span: Span,
 }
@@ -357,12 +360,6 @@ impl AsyncExecutionData {
                     .flat_map(|state| state.symbol_slots()),
             )
             .chain(
-                self.var_target
-                    .iter()
-                    .flat_map(Reference::symbols)
-                    .map(Some),
-            )
-            .chain(
                 self.pattern_cursors()
                     .flat_map(|cursor| cursor.symbol_slots()),
             )
@@ -374,10 +371,8 @@ impl AsyncExecutionData {
             .into_iter()
             .flat_map(PromiseCapability::values)
             .chain(&self.normal)
-            .chain(&self.iteration_value)
             .chain(self.assignment_patterns.iter().map(|state| &state.original))
             .chain(self.pattern_cursors().flat_map(|cursor| cursor.values()))
-            .chain(self.var_target.iter().flat_map(Reference::values))
             .chain(self.frames.iter().flat_map(AsyncStatementFrame::values))
             .chain(
                 self.expression
@@ -420,12 +415,6 @@ impl AsyncExecutionData {
                     .map(Some),
             )
             .chain(
-                self.var_target
-                    .iter()
-                    .filter_map(Reference::object)
-                    .map(Some),
-            )
-            .chain(
                 self.expression
                     .iter()
                     .flat_map(|expression| expression.objects())
@@ -463,12 +452,6 @@ impl AsyncExecutionData {
             .chain(
                 self.pattern_cursors()
                     .filter_map(|cursor| cursor.reference.as_ref().and_then(Reference::environment))
-                    .map(Some),
-            )
-            .chain(
-                self.var_target
-                    .iter()
-                    .filter_map(Reference::environment)
                     .map(Some),
             )
             .chain(

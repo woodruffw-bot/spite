@@ -416,10 +416,42 @@ pub(crate) struct GeneratorDelegation {
     pub span: Span,
 }
 
+/// What to do with the expression's result after any nested suspension.
+#[derive(Debug)]
+pub(crate) enum ExpressionCompletion {
+    Resume(AsyncAwaitAction),
+    Binding {
+        element: usize,
+        target: Option<Reference<'static>>,
+    },
+    IterationAssignment(Value),
+}
+
+impl ExpressionCompletion {
+    fn binding_target(&self) -> Option<&Reference<'static>> {
+        match self {
+            Self::Binding { target, .. } => target.as_ref(),
+            Self::Resume(_) | Self::IterationAssignment(_) => None,
+        }
+    }
+
+    fn values(&self) -> impl Iterator<Item = &Value> {
+        let iteration = match self {
+            Self::IterationAssignment(value) => Some(value),
+            Self::Resume(_) | Self::Binding { .. } => None,
+        };
+        iteration.into_iter().chain(
+            self.binding_target()
+                .into_iter()
+                .flat_map(Reference::values),
+        )
+    }
+}
+
 #[derive(Debug)]
 pub(crate) struct AsyncExpressionData {
     pub root: ExprRoot,
-    pub action: AsyncAwaitAction,
+    pub completion: ExpressionCompletion,
     pub tasks: Vec<ExprTask>,
     pub current: Option<Value>,
     pub delegation: Option<GeneratorDelegation>,
@@ -430,6 +462,7 @@ impl AsyncExpressionData {
         self.tasks
             .iter()
             .filter_map(ExprTask::reference)
+            .chain(self.completion.binding_target())
             .flat_map(Reference::symbols)
     }
 
@@ -437,6 +470,7 @@ impl AsyncExpressionData {
         self.tasks
             .iter()
             .filter_map(ExprTask::reference)
+            .chain(self.completion.binding_target())
             .filter_map(Reference::environment)
             .chain(
                 self.tasks
@@ -449,6 +483,7 @@ impl AsyncExpressionData {
         self.tasks
             .iter()
             .filter_map(ExprTask::reference)
+            .chain(self.completion.binding_target())
             .filter_map(Reference::object)
             .chain(
                 self.delegation
@@ -460,6 +495,7 @@ impl AsyncExpressionData {
     pub(super) fn values(&self) -> impl Iterator<Item = &Value> {
         self.current
             .iter()
+            .chain(self.completion.values())
             .chain(self.tasks.iter().flat_map(ExprTask::values))
             .chain(
                 self.delegation

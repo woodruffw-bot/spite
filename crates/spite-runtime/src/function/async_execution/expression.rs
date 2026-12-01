@@ -11,7 +11,8 @@ mod template;
 use super::{AsyncAwaitAction, AsyncExecutionData, Step, active_statement};
 use crate::function::CallTarget;
 use crate::object::async_expression::{
-    AsyncExpressionData, ExprChild, ExprPath, ExprRoot, ExprTask, InvocationTarget, MemberAction,
+    AsyncExpressionData, ExprChild, ExprPath, ExprRoot, ExprTask, ExpressionCompletion,
+    InvocationTarget, MemberAction,
 };
 use crate::{Error, Realm, Value, expression};
 use spite_core::{JsString, Span};
@@ -466,7 +467,7 @@ impl Realm {
     ) -> Result<Step, Error> {
         let mut state = AsyncExpressionData {
             root: ExprRoot::IterationPattern,
-            action: AsyncAwaitAction::IterationBinding,
+            completion: ExpressionCompletion::Resume(AsyncAwaitAction::IterationBinding),
             tasks: Vec::new(),
             current: None,
             delegation: None,
@@ -516,18 +517,25 @@ impl Realm {
         root: ExprRoot,
         action: AsyncAwaitAction,
     ) -> Result<Step, Error> {
+        self.start_expression_with_completion(data, root, ExpressionCompletion::Resume(action))
+    }
+
+    pub(super) fn start_expression_with_completion(
+        &mut self,
+        data: &mut AsyncExecutionData,
+        root: ExprRoot,
+        completion: ExpressionCompletion,
+    ) -> Result<Step, Error> {
         let span = root_expression(data, root).span;
+        let capture_iteration_reference =
+            matches!(completion, ExpressionCompletion::IterationAssignment(_));
         let mut state = AsyncExpressionData {
             root,
-            action,
+            completion,
             tasks: Vec::new(),
             current: None,
             delegation: None,
         };
-        let capture_iteration_reference = matches!(root, ExprRoot::IterationTarget);
-        #[cfg(feature = "annex_b")]
-        let capture_iteration_reference =
-            capture_iteration_reference && data.legacy_iteration_target.is_none();
         let task = if capture_iteration_reference {
             ExprTask::IterationTarget(Vec::new())
         } else {
@@ -552,7 +560,12 @@ impl Realm {
                         _ => None,
                     }
                 }
-                ExprRoot::Statement if matches!(action, AsyncAwaitAction::ModuleDefault) => {
+                ExprRoot::Statement
+                    if matches!(
+                        state.completion,
+                        ExpressionCompletion::Resume(AsyncAwaitAction::ModuleDefault)
+                    ) =>
+                {
                     Some("default".into())
                 }
                 _ => None,
@@ -1378,6 +1391,12 @@ impl Realm {
             }
         }
         let value = state.current.expect("completed expression");
-        self.complete_async_value(data, state.action, value)
+        match state.completion {
+            ExpressionCompletion::Resume(action) => self.complete_async_value(data, action, value),
+            ExpressionCompletion::Binding { element, target } => {
+                self.async_binding_step(data, element, Some((value, target)))
+            }
+            ExpressionCompletion::IterationAssignment(_) => Ok(Step::Continue),
+        }
     }
 }

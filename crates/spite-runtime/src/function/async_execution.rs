@@ -87,10 +87,6 @@ fn new_execution_data(
         normal: None,
         pending: AsyncAwaitAction::Discard,
         root_scope,
-        var_target: None,
-        iteration_value: None,
-        #[cfg(feature = "annex_b")]
-        legacy_iteration_target: None,
         context: None,
         span,
     }
@@ -650,14 +646,8 @@ impl Realm {
             AsyncAwaitAction::ForHeader => self.finish_async_for_header(data, value),
             AsyncAwaitAction::BindingDefault => self.resume_async_binding_default(data, value),
             AsyncAwaitAction::BindingKey => self.resume_async_binding_key(data, value),
-            AsyncAwaitAction::IterationBinding => {
-                data.iteration_value = None;
-                Ok(Step::Continue)
-            }
+            AsyncAwaitAction::IterationBinding => Ok(Step::Continue),
             AsyncAwaitAction::IterationSource => self.finish_async_iteration_source(data, value),
-            AsyncAwaitAction::Binding { element } => {
-                self.async_binding_step(data, element, Some(value))
-            }
             AsyncAwaitAction::Expression => self.resume_async_expression(data, Some(value)),
         }
     }

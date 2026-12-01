@@ -31,17 +31,17 @@ impl Realm {
             // An abandoned expression or initializer must not retain operands
             // and target environments through later completion handling.
             data.expression = None;
-            data.var_target = None;
-            data.iteration_value = None;
             data.next = None;
         }
         if data.pattern_binding.is_some() && !matches!(&result, Ok(Completion::Normal(_))) {
             result = self.close_async_pattern_binding(data, result);
         }
         #[cfg(feature = "annex_b")]
-        if let Some(span) = data.legacy_iteration_target.take()
+        if let Some(AsyncStatementFrame::LegacyIterationTarget(span)) = data.frames.last()
             && !matches!(&result, Err(error) if !error.is_language_exception())
         {
+            let span = *span;
+            data.frames.pop();
             let cursor = data.frames.pop().expect("iteration assignment frame");
             debug_assert!(matches!(
                 cursor,
@@ -165,6 +165,10 @@ impl Realm {
                     }
                     let scope = self.execution.scopes.pop().expect("active lexical scope");
                     debug_assert_eq!(scope, environment);
+                }
+                #[cfg(feature = "annex_b")]
+                Some(AsyncStatementFrame::LegacyIterationTarget(_)) => {
+                    unreachable!("legacy iteration target completion handled before unwinding")
                 }
                 None => {
                     return match result {

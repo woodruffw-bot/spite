@@ -1,9 +1,10 @@
 //! Shared source declaration and for-header initializer continuations.
 
-use super::{AsyncAwaitAction, AsyncExecutionData, Step, active_statement, expression};
+use super::{AsyncExecutionData, Step, active_statement, expression};
 use crate::object::async_binding::BindingRoot;
 use crate::object::async_execution::{AsyncForPhase, AsyncStatementFrame, StatementLocation};
 use crate::object::async_expression::ExprRoot;
+use crate::object::async_expression::ExpressionCompletion;
 use crate::{Completion, Error, Realm, Value};
 #[cfg(feature = "annex_b")]
 use spite_parser::ast::ForBinding;
@@ -70,7 +71,7 @@ impl Realm {
         &mut self,
         data: &mut AsyncExecutionData,
         first: usize,
-        mut resumed: Option<Value>,
+        mut resumed: Option<(Value, Option<crate::Reference<'static>>)>,
     ) -> Result<Step, Error> {
         let BindingSource { elements, kind } = binding_source(&data.body, binding_location(data));
         let environment = self
@@ -80,11 +81,11 @@ impl Realm {
             .expect("body lexical scope")
             .clone();
         for (element, binding) in elements.iter().enumerate().skip(first) {
-            if let Some(value) = resumed.take() {
+            if let Some((value, target)) = resumed.take() {
                 match kind {
                     BindingKind::Var => {
                         if let BindingPatternKind::Identifier(_) = &binding.pattern.kind {
-                            let target = data.var_target.take().expect("resolved var target");
+                            let target = target.expect("resolved var target");
                             self.put(target, value, binding.pattern.span)?;
                         } else if super::binding_pattern::has_binding_await(&binding.pattern) {
                             return self.start_async_pattern_binding(
@@ -119,18 +120,20 @@ impl Realm {
                 .is_some_and(expression::has_supported_await)
             {
                 self.tick(binding.pattern.span)?;
-                if matches!(kind, BindingKind::Var)
+                let target = if matches!(kind, BindingKind::Var)
                     && let BindingPatternKind::Identifier(name) = &binding.pattern.kind
                 {
-                    data.var_target = Some(
+                    Some(
                         self.resolve(name, binding.pattern.span)?
                             .into_owned(binding.pattern.span)?,
-                    );
-                }
-                return self.start_async_expression(
+                    )
+                } else {
+                    None
+                };
+                return self.start_expression_with_completion(
                     data,
                     ExprRoot::Binding { element },
-                    AsyncAwaitAction::Binding { element },
+                    ExpressionCompletion::Binding { element, target },
                 );
             } else if !matches!(kind, BindingKind::Using)
                 && super::binding_pattern::has_binding_await(&binding.pattern)

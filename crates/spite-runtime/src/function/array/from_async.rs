@@ -69,7 +69,6 @@ impl Realm {
                 mapper,
                 this_arg,
                 phase: AsyncArrayPhase::Next,
-                error: None,
             };
             let state = self.object_work(span, |objects, budget| {
                 objects.create_array_from_async(data, budget)
@@ -178,23 +177,19 @@ impl Realm {
         span: Span,
     ) -> Result<Step, Error> {
         let phase = self.object_work(span, |objects, _| {
-            Ok(objects.array_from_async_mut(state)?.phase)
+            let data = objects.array_from_async_mut(state)?;
+            Ok(std::mem::replace(&mut data.phase, AsyncArrayPhase::Next))
         })?;
         match phase {
-            AsyncArrayPhase::Close => {
+            AsyncArrayPhase::Close(reason) => {
                 if let Err(error) = completion
                     && !error.is_language_exception()
                 {
                     return Err(error);
                 }
-                let error = self.object_work(span, |objects, _| {
-                    Ok(objects
-                        .array_from_async_mut(state)?
-                        .error
-                        .take()
-                        .expect("closing error"))
-                })?;
-                Err(Error::Thrown(error))
+                // Charge completing the close before reporting the original throw.
+                self.tick(span)?;
+                Err(Error::Thrown(reason))
             }
             AsyncArrayPhase::Next => {
                 let Value::Object(result) = completion? else {
@@ -304,11 +299,7 @@ impl Realm {
             return Err(error);
         };
         let reason = self.language_exception_value(error)?;
-        self.object_work(span, |objects, budget| {
-            budget.value(&reason)?;
-            objects.array_from_async_mut(state)?.error = Some(reason);
-            Ok(())
-        })?;
+        self.object_work(span, |_, budget| budget.value(&reason))?;
         let close = (|| {
             let Some(method) = self.get_method(
                 &Value::Object(source.clone()),
@@ -322,19 +313,13 @@ impl Realm {
                 .map(Some)
         })();
         match close {
-            Ok(Some(value)) => Ok(Step::Await(AsyncArrayPhase::Close, value)),
+            Ok(Some(value)) => Ok(Step::Await(AsyncArrayPhase::Close(reason), value)),
             Err(error) if !error.is_language_exception() => Err(error),
             // With a throw completion, the original reason wins over every
             // language failure from return lookup, invocation, or Await.
             Ok(None) | Err(_) => {
-                let error = self.object_work(span, |objects, _| {
-                    Ok(objects
-                        .array_from_async_mut(state)?
-                        .error
-                        .take()
-                        .expect("closing error"))
-                })?;
-                Err(Error::Thrown(error))
+                self.tick(span)?;
+                Err(Error::Thrown(reason))
             }
         }
     }

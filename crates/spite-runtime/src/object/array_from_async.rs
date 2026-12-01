@@ -11,12 +11,12 @@ pub(crate) enum AsyncArrayInput {
     ArrayLike { object: ObjectHandle, length: u64 },
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Debug)]
 pub(crate) enum AsyncArrayPhase {
     Next,
     Item,
     Map,
-    Close,
+    Close(Value),
 }
 
 #[derive(Debug)]
@@ -28,7 +28,6 @@ pub(crate) struct AsyncArrayData {
     pub mapper: Value,
     pub this_arg: Value,
     pub phase: AsyncArrayPhase,
-    pub error: Option<Value>,
 }
 
 impl AsyncArrayData {
@@ -36,7 +35,10 @@ impl AsyncArrayData {
         self.capability
             .values()
             .chain([&self.mapper, &self.this_arg])
-            .chain(&self.error)
+            .chain(match &self.phase {
+                AsyncArrayPhase::Close(reason) => Some(reason),
+                _ => None,
+            })
             .chain(match &self.input {
                 AsyncArrayInput::Iterator(record) => Some(&record.next),
                 AsyncArrayInput::ArrayLike { .. } => None,
