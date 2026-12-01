@@ -202,7 +202,7 @@ pub fn limits(realm: &Realm) -> Limits {
 
 /// Reports whether a host operation may run outside JavaScript execution.
 pub fn is_idle(realm: &Realm) -> bool {
-    realm.agent.call_depth == 0 && realm.agent.evaluation_depth == 0 && !realm.agent.job_active
+    realm.agent.is_idle()
 }
 
 /// Creates a termination control before the target agent starts.

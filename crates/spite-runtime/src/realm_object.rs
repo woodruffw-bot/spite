@@ -557,7 +557,7 @@ impl Realm {
     /// A host that groups several domains into one synchronous sequence must wait
     /// until the complete sequence finishes before calling their checkpoints.
     pub fn clear_kept_objects(&mut self) -> Result<(), Error> {
-        if self.agent.call_depth != 0 || self.agent.evaluation_depth != 0 || self.agent.job_active {
+        if !self.agent.is_idle() {
             return Err(Error::Host {
                 span: Span::new(0, 0),
                 message: "cannot clear kept objects during active execution".into(),

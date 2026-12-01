@@ -40,7 +40,7 @@ impl Realm {
     /// creation Realm; callbacks enter their own creation Realms.
     pub fn run_finalization_cleanup_job(&mut self) -> Result<FinalizationCleanupOutcome, Error> {
         let span = Span::new(0, 0);
-        if self.agent.call_depth != 0 || self.agent.evaluation_depth != 0 || self.agent.job_active {
+        if !self.agent.is_idle() {
             return Err(Error::Host {
                 span,
                 message: "cannot run a finalization cleanup job during active execution".into(),
@@ -50,10 +50,10 @@ impl Realm {
             return Ok(FinalizationCleanupOutcome::NoJob);
         }
 
-        // Only this entry initializes the job allowance. All early failures
-        // restore the caller's allowance; prepare never removes cells/captures.
-        let caller_work = self.agent.remaining_steps;
-        self.agent.remaining_steps = self.agent.limits.max_steps;
+        self.with_job_budget(|realm| realm.run_finalization_job(span))
+    }
+
+    fn run_finalization_job(&mut self, span: Span) -> Result<FinalizationCleanupOutcome, Error> {
         let prepared = (|| -> Result<_, Error> {
             let job = self
                 .object_work(span, |objects, budget| {
@@ -73,69 +73,52 @@ impl Realm {
                     .expect_err("cleanup preflight failed")),
             }
         })();
-        let (job, transition, mut arguments, mut cell) = match prepared {
-            Ok(prepared) => prepared,
-            Err(error) => {
-                self.agent.remaining_steps = caller_work;
-                return Err(error);
-            }
-        };
+        let (job, transition, mut arguments, mut cell) = prepared?;
 
         // The job's creation Realm is active. Retain its global roots while
         // ordinary Call enters and restores each callback's own context.
-        let global = self
-            .execution
-            .scopes
-            .first()
-            .expect("queued registry has a Realm")
-            .clone();
-        let caller_variable = self.execution.code.variable_environment.replace(global);
-        let caller_strict = std::mem::replace(&mut self.execution.code.strict, false);
-        let caller_scope_depth = self.execution.scopes.len();
-        self.agent.job_active = true;
-        let result = loop {
-            let Some(prepared_cell) = cell else {
-                break Ok(());
-            };
-            // All fallible copying, removal work, root metadata and real
-            // argument capacity precede this commit. The queue roots callback
-            // and registry; commit installs the held-object root before removal.
-            let call = self
-                .agent
-                .objects
-                .commit_finalization_cleanup_cell(prepared_cell);
-            arguments.push(call.held);
-            let result = self.call(
-                Value::Object(call.callback),
-                Value::Undefined,
-                arguments,
-                span,
-            );
-            // Both normal and abrupt calls retain the transient held root until
-            // Call has returned. No object borrow or Symbol gate spans JavaScript.
-            self.agent.objects.finish_finalization_cleanup_argument();
-            if let Err(error) = result {
-                break Err(error);
-            }
-            // Callback mutations can unregister any remaining cell. Re-select
-            // from the current registry; no captured list survives a callback.
-            match self.prepare_finalization_cleanup_call(&job, span) {
-                Ok((next_arguments, next_cell)) => {
-                    arguments = next_arguments;
-                    cell = next_cell;
+
+        let result = self.with_global_job(|realm| {
+            let result = loop {
+                let Some(prepared_cell) = cell else {
+                    break Ok(());
+                };
+                // All fallible copying, removal work, root metadata and real
+                // argument capacity precede this commit. The queue roots callback
+                // and registry; commit installs the held-object root before removal.
+                let call = realm
+                    .agent
+                    .objects
+                    .commit_finalization_cleanup_cell(prepared_cell);
+                arguments.push(call.held);
+                let result = realm.call(
+                    Value::Object(call.callback),
+                    Value::Undefined,
+                    arguments,
+                    span,
+                );
+                // Both normal and abrupt calls retain the transient held root until
+                // Call has returned. No object borrow or Symbol gate spans JavaScript.
+                realm.agent.objects.finish_finalization_cleanup_argument();
+                if let Err(error) = result {
+                    break Err(error);
                 }
-                Err(error) => break Err(error),
-            }
-        };
-        // The pre-reserved capture remains queued when cleared cells remain.
-        // This finish is infallible even after the optional allowance is spent.
-        self.agent.objects.finish_finalization_cleanup_job(job);
-        self.agent.job_active = false;
-        self.execution.code.strict = caller_strict;
-        self.execution.code.variable_environment = caller_variable;
-        debug_assert_eq!(self.execution.scopes.len(), caller_scope_depth);
+                // Callback mutations can unregister any remaining cell. Re-select
+                // from the current registry; no captured list survives a callback.
+                match realm.prepare_finalization_cleanup_call(&job, span) {
+                    Ok((next_arguments, next_cell)) => {
+                        arguments = next_arguments;
+                        cell = next_cell;
+                    }
+                    Err(error) => break Err(error),
+                }
+            };
+            // The pre-reserved capture remains queued when cleared cells remain.
+            // This finish is infallible even after the optional allowance is spent.
+            realm.agent.objects.finish_finalization_cleanup_job(job);
+            result
+        });
         let result = self.leave_function_realm(transition, result);
-        self.agent.remaining_steps = caller_work;
         debug_assert_eq!((self.agent.call_depth, self.agent.evaluation_depth), (0, 0));
         Ok(match result {
             Ok(()) => FinalizationCleanupOutcome::Completed,

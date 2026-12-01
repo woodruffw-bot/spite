@@ -199,7 +199,7 @@ impl Realm {
     /// can leave the Promise unsettled and never become JavaScript rejections.
     pub fn run_next_atomics_wait_job(&mut self) -> Result<bool, Error> {
         let span = Span::new(0, 0);
-        if self.agent.call_depth != 0 || self.agent.evaluation_depth != 0 || self.agent.job_active {
+        if !self.agent.is_idle() {
             return Err(Error::Host {
                 span,
                 message: "cannot service an Atomics wait job during active execution".into(),
@@ -227,45 +227,41 @@ impl Realm {
         let owner = waits.owner.clone();
         let work = waits.pending.len();
         self.clear_kept_objects()?;
-        let caller_work = self.agent.remaining_steps;
-        self.agent.remaining_steps = self.agent.limits.max_steps;
-        self.agent.job_active = true;
-        let result = (|| {
-            self.object_work(span, |_, budget| budget.charge(work + 1))?;
-            match job {
-                WaitJob::Notified(id) => {
-                    self.object_work(span, |_, _| owner.consume(id))?;
-                    self.fulfill_atomic_wait(id, "ok", span)?;
-                }
-                WaitJob::TimedOut(id, backing) => {
-                    let mut batch = self.buffer_storage_work(span, |_, budget| {
-                        backing.take_timed_waiter(id, &owner, budget)
-                    })?;
-                    if batch.take_targets().is_empty() {
-                        // A foreign notification can win after job selection.
-                        // Keep its rooted capability for the queued delivery.
-                        // An earlier aborted host operation may also leave this
-                        // Promise unsettled; neither case invents a timeout.
-                        let wait = self
-                            .agent
-                            .atomic_waits
-                            .as_mut()
-                            .expect("wait registry")
-                            .pending
-                            .iter_mut()
-                            .find(|wait| wait.id == id)
-                            .expect("selected timed waiter");
-                        wait.timeout = None;
-                    } else {
-                        self.fulfill_atomic_wait(id, "timed-out", span)?;
+        self.with_job_budget(|realm| {
+            realm.with_active_job(|realm| {
+                realm.object_work(span, |_, budget| budget.charge(work + 1))?;
+                match job {
+                    WaitJob::Notified(id) => {
+                        realm.object_work(span, |_, _| owner.consume(id))?;
+                        realm.fulfill_atomic_wait(id, "ok", span)?;
+                    }
+                    WaitJob::TimedOut(id, backing) => {
+                        let mut batch = realm.buffer_storage_work(span, |_, budget| {
+                            backing.take_timed_waiter(id, &owner, budget)
+                        })?;
+                        if batch.take_targets().is_empty() {
+                            // A foreign notification can win after job selection.
+                            // Keep its rooted capability for the queued delivery.
+                            // An earlier aborted host operation may also leave this
+                            // Promise unsettled; neither case invents a timeout.
+                            let wait = realm
+                                .agent
+                                .atomic_waits
+                                .as_mut()
+                                .expect("wait registry")
+                                .pending
+                                .iter_mut()
+                                .find(|wait| wait.id == id)
+                                .expect("selected timed waiter");
+                            wait.timeout = None;
+                        } else {
+                            realm.fulfill_atomic_wait(id, "timed-out", span)?;
+                        }
                     }
                 }
-            }
-            Ok(true)
-        })();
-        self.agent.job_active = false;
-        self.agent.remaining_steps = caller_work;
-        result
+                Ok(true)
+            })
+        })
     }
 }
 

@@ -26,6 +26,10 @@ pub(crate) struct Agent {
 }
 
 impl Agent {
+    pub(crate) fn is_idle(&self) -> bool {
+        self.call_depth == 0 && self.evaluation_depth == 0 && !self.job_active
+    }
+
     pub(crate) fn new(limits: Limits) -> Self {
         Self {
             objects: object::Objects::with_limits(limits.max_heap_entries, limits.max_properties),

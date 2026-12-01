@@ -69,7 +69,7 @@ impl Realm {
     /// never become JavaScript rejections. An empty queue returns false.
     pub fn run_requested_gc(&mut self, max_work: usize) -> Result<bool, Error> {
         let span = Span::new(0, 0);
-        if self.agent.call_depth != 0 || self.agent.evaluation_depth != 0 || self.agent.job_active {
+        if !self.agent.is_idle() {
             return Err(Error::Host {
                 span,
                 message: "cannot service collection during active execution".into(),
@@ -79,43 +79,39 @@ impl Realm {
             return Ok(false);
         }
         self.clear_kept_objects()?;
-        let caller_work = self.agent.remaining_steps;
-        self.agent.remaining_steps = self.agent.limits.max_steps;
-        self.agent.job_active = true;
-        let result = (|| {
-            let budget = self
-                .agent
-                .remaining_steps
-                .unwrap_or(usize::MAX)
-                .min(max_work);
-            let collected = self.collect(budget).map_err(|error| match error {
-                spite_heap::Error::Capacity | spite_heap::Error::Limit => Error::Limit {
-                    span,
-                    message: error.to_string(),
-                },
-                _ => Error::Host {
-                    span,
-                    message: error.to_string(),
-                },
-            })?;
-            if let Some(remaining) = &mut self.agent.remaining_steps {
-                *remaining -= collected.work_used;
-            }
-            // Root guards remain live throughout collection and settlement.
-            // Resolving with undefined queues reactions without calling user code.
-            let requests = std::mem::take(&mut self.agent.gc_requests);
-            for request in requests {
-                self.call(
-                    request.capability.resolve,
-                    Value::Undefined,
-                    vec![Value::Undefined],
-                    span,
-                )?;
-            }
-            Ok(true)
-        })();
-        self.agent.job_active = false;
-        self.agent.remaining_steps = caller_work;
-        result
+        self.with_job_budget(|realm| {
+            realm.with_active_job(|realm| {
+                let budget = realm
+                    .agent
+                    .remaining_steps
+                    .unwrap_or(usize::MAX)
+                    .min(max_work);
+                let collected = realm.collect(budget).map_err(|error| match error {
+                    spite_heap::Error::Capacity | spite_heap::Error::Limit => Error::Limit {
+                        span,
+                        message: error.to_string(),
+                    },
+                    _ => Error::Host {
+                        span,
+                        message: error.to_string(),
+                    },
+                })?;
+                if let Some(remaining) = &mut realm.agent.remaining_steps {
+                    *remaining -= collected.work_used;
+                }
+                // Root guards remain live throughout collection and settlement.
+                // Resolving with undefined queues reactions without calling user code.
+                let requests = std::mem::take(&mut realm.agent.gc_requests);
+                for request in requests {
+                    realm.call(
+                        request.capability.resolve,
+                        Value::Undefined,
+                        vec![Value::Undefined],
+                        span,
+                    )?;
+                }
+                Ok(true)
+            })
+        })
     }
 }

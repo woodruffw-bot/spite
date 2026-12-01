@@ -556,7 +556,7 @@ impl Realm {
     /// controls subsequent jobs and explicit collection checkpoints.
     pub fn run_next_promise_job(&mut self) -> Result<PromiseJobOutcome, Error> {
         let span = Span::new(0, 0);
-        if self.agent.call_depth != 0 || self.agent.evaluation_depth != 0 || self.agent.job_active {
+        if !self.agent.is_idle() {
             return Err(Error::Host {
                 span,
                 message: "cannot run a Promise job during active execution".into(),
@@ -565,8 +565,10 @@ impl Realm {
         if self.agent.promise_jobs.is_empty() {
             return Ok(PromiseJobOutcome::NoJob);
         }
-        let caller_work = self.agent.remaining_steps;
-        self.agent.remaining_steps = self.agent.limits.max_steps;
+        self.with_job_budget(|realm| realm.run_promise_job(span))
+    }
+
+    fn run_promise_job(&mut self, span: Span) -> Result<PromiseJobOutcome, Error> {
         // Allocation never collects. Temporarily owning the front job avoids
         // copying arbitrary reaction arguments; rollback cannot allocate.
         let job = self.agent.promise_jobs.pop_front().expect("queued job");
@@ -578,7 +580,6 @@ impl Realm {
                 Ok(transition) => transition,
                 Err(error) => {
                     self.agent.promise_jobs.push_front(job);
-                    self.agent.remaining_steps = caller_work;
                     return Err(error);
                 }
             },
@@ -617,33 +618,23 @@ impl Realm {
                     .leave_function_realm::<()>(transition, Err(error))
                     .expect_err("preflight failed");
                 self.agent.promise_jobs.push_front(job);
-                self.agent.remaining_steps = caller_work;
                 return Err(error);
             }
         };
-        let global = self
-            .execution
-            .scopes
-            .first()
-            .expect("queued Promise has a Realm")
-            .clone();
-        let caller_variable = self.execution.code.variable_environment.replace(global);
-        let caller_strict = std::mem::replace(&mut self.execution.code.strict, false);
-        let caller_scope_depth = self.execution.scopes.len();
         let caller_module =
             std::mem::replace(&mut self.execution.code.module, job.module().cloned());
-        self.agent.job_active = true;
-        let result = (|| -> Result<(), Error> {
+
+        let result = self.with_global_job(|realm| -> Result<(), Error> {
             match job.kind {
                 PromiseJobKind::Thenable { thenable, then, .. } => {
-                    if let Err(error) = self.call(
+                    if let Err(error) = realm.call(
                         Value::Object(then),
                         Value::Object(thenable),
                         arguments,
                         span,
                     ) {
-                        let reason = self.language_exception_value(error)?;
-                        self.call(
+                        let reason = realm.language_exception_value(error)?;
+                        realm.call(
                             reject.expect("thenable reject function"),
                             Value::Undefined,
                             vec![reason],
@@ -661,7 +652,7 @@ impl Realm {
                         }
                     } else {
                         arguments.push(argument);
-                        self.call(reaction.handler, Value::Undefined, arguments, span)
+                        realm.call(reaction.handler, Value::Undefined, arguments, span)
                     };
                     let Some(capability) = reaction.capability else {
                         // Specification-internal handlers consume their own
@@ -670,26 +661,21 @@ impl Realm {
                         if let Err(error) = &completion
                             && !error.is_language_exception()
                         {
-                            self.abort_native_module_reaction(&handler, error)?;
+                            realm.abort_native_module_reaction(&handler, error)?;
                         }
                         return completion.map(|_| ());
                     };
                     let (method, value) = match completion {
                         Ok(value) => (capability.resolve, value),
-                        Err(error) => (capability.reject, self.language_exception_value(error)?),
+                        Err(error) => (capability.reject, realm.language_exception_value(error)?),
                     };
-                    self.call(method, Value::Undefined, vec![value], span)?;
+                    realm.call(method, Value::Undefined, vec![value], span)?;
                 }
             }
             Ok(())
-        })();
+        });
         self.execution.code.module = caller_module;
-        self.agent.job_active = false;
-        self.execution.code.strict = caller_strict;
-        self.execution.code.variable_environment = caller_variable;
-        debug_assert_eq!(self.execution.scopes.len(), caller_scope_depth);
         let result = self.leave_function_realm(transition, result);
-        self.agent.remaining_steps = caller_work;
         debug_assert_eq!((self.agent.call_depth, self.agent.evaluation_depth), (0, 0));
         Ok(match result {
             Ok(()) => PromiseJobOutcome::Completed,
