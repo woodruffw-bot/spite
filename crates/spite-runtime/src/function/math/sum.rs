@@ -7,11 +7,7 @@ use std::cmp::Ordering;
 const MAX_COUNT: u64 = 9_007_199_254_740_991;
 
 impl Realm {
-    pub(in crate::function) fn math_sum_precise(
-        &mut self,
-        items: Value,
-        span: Span,
-    ) -> Result<Value, Error> {
+    pub(super) fn math_sum_precise(&mut self, items: Value, span: Span) -> Result<Value, Error> {
         self.precise_sum(items, 0, span)
     }
 

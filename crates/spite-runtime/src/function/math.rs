@@ -1,5 +1,7 @@
 //! Math object constants and basic numeric operations (21.3.1, 21.3.2).
 
+mod builtin;
+pub(super) use builtin::MathBuiltin;
 mod random;
 mod sum;
 
@@ -70,48 +72,48 @@ impl Realm {
         })?;
         let mut methods = Vec::new();
         for builtin in [
-            Builtin::MathAbs,
-            Builtin::MathAcos,
-            Builtin::MathAcosh,
-            Builtin::MathAsin,
-            Builtin::MathAsinh,
-            Builtin::MathAtan,
-            Builtin::MathAtanh,
-            Builtin::MathAtan2,
-            Builtin::MathCbrt,
-            Builtin::MathCeil,
-            Builtin::MathClz32,
-            Builtin::MathCos,
-            Builtin::MathCosh,
-            Builtin::MathExp,
-            Builtin::MathExpm1,
-            Builtin::MathFloor,
-            Builtin::MathFround,
-            Builtin::MathF16round,
-            Builtin::MathHypot,
-            Builtin::MathImul,
-            Builtin::MathLog,
-            Builtin::MathLog1p,
-            Builtin::MathLog2,
-            Builtin::MathLog10,
-            Builtin::MathMax,
-            Builtin::MathMin,
-            Builtin::MathPow,
-            Builtin::MathRandom,
-            Builtin::MathRound,
-            Builtin::MathSign,
-            Builtin::MathSin,
-            Builtin::MathSinh,
-            Builtin::MathSqrt,
-            Builtin::MathSumPrecise,
-            Builtin::MathTan,
-            Builtin::MathTanh,
-            Builtin::MathTrunc,
+            MathBuiltin::Abs,
+            MathBuiltin::Acos,
+            MathBuiltin::Acosh,
+            MathBuiltin::Asin,
+            MathBuiltin::Asinh,
+            MathBuiltin::Atan,
+            MathBuiltin::Atanh,
+            MathBuiltin::Atan2,
+            MathBuiltin::Cbrt,
+            MathBuiltin::Ceil,
+            MathBuiltin::Clz32,
+            MathBuiltin::Cos,
+            MathBuiltin::Cosh,
+            MathBuiltin::Exp,
+            MathBuiltin::Expm1,
+            MathBuiltin::Floor,
+            MathBuiltin::Fround,
+            MathBuiltin::F16round,
+            MathBuiltin::Hypot,
+            MathBuiltin::Imul,
+            MathBuiltin::Log,
+            MathBuiltin::Log1p,
+            MathBuiltin::Log2,
+            MathBuiltin::Log10,
+            MathBuiltin::Max,
+            MathBuiltin::Min,
+            MathBuiltin::Pow,
+            MathBuiltin::Random,
+            MathBuiltin::Round,
+            MathBuiltin::Sign,
+            MathBuiltin::Sin,
+            MathBuiltin::Sinh,
+            MathBuiltin::Sqrt,
+            MathBuiltin::SumPrecise,
+            MathBuiltin::Tan,
+            MathBuiltin::Tanh,
+            MathBuiltin::Trunc,
         ] {
-            let method = self.new_builtin(function_prototype, builtin, span)?;
+            let method = self.new_builtin(function_prototype, Builtin::Math(builtin), span)?;
             self.define_builtin_property(
                 &object,
-                builtin.initial_name(),
+                builtin.name(),
                 Value::Object(method.clone()),
                 true,
                 span,
@@ -125,31 +127,31 @@ impl Realm {
         })
     }
 
-    pub(super) fn math_unary(
+    fn math_unary(
         &mut self,
-        builtin: Builtin,
+        builtin: MathBuiltin,
         value: Value,
         span: Span,
     ) -> Result<Value, Error> {
         let number = self.number(value, span)?;
         let result = match builtin {
-            Builtin::MathAbs => number.abs(),
-            Builtin::MathAcos
-            | Builtin::MathAcosh
-            | Builtin::MathAsin
-            | Builtin::MathAsinh
-            | Builtin::MathAtan
-            | Builtin::MathAtanh
-            | Builtin::MathCbrt => inverse_unary(number, builtin),
-            Builtin::MathCos
-            | Builtin::MathCosh
-            | Builtin::MathSin
-            | Builtin::MathSinh
-            | Builtin::MathTan
-            | Builtin::MathTanh => trigonometric_unary(number, builtin),
-            Builtin::MathCeil => number.ceil(),
-            Builtin::MathClz32 => f64::from(value::to_uint32(number).leading_zeros()),
-            Builtin::MathExp => {
+            MathBuiltin::Abs => number.abs(),
+            MathBuiltin::Acos
+            | MathBuiltin::Acosh
+            | MathBuiltin::Asin
+            | MathBuiltin::Asinh
+            | MathBuiltin::Atan
+            | MathBuiltin::Atanh
+            | MathBuiltin::Cbrt => inverse_unary(number, builtin),
+            MathBuiltin::Cos
+            | MathBuiltin::Cosh
+            | MathBuiltin::Sin
+            | MathBuiltin::Sinh
+            | MathBuiltin::Tan
+            | MathBuiltin::Tanh => trigonometric_unary(number, builtin),
+            MathBuiltin::Ceil => number.ceil(),
+            MathBuiltin::Clz32 => f64::from(value::to_uint32(number).leading_zeros()),
+            MathBuiltin::Exp => {
                 if number == 0.0 {
                     1.0
                 } else if number == f64::NEG_INFINITY {
@@ -158,7 +160,7 @@ impl Realm {
                     number.exp()
                 }
             }
-            Builtin::MathExpm1 => {
+            MathBuiltin::Expm1 => {
                 if number == 0.0 || number.is_nan() {
                     number
                 } else if number == f64::NEG_INFINITY {
@@ -167,13 +169,13 @@ impl Realm {
                     number.exp_m1()
                 }
             }
-            Builtin::MathFloor => number.floor(),
+            MathBuiltin::Floor => number.floor(),
             // sec-math.fround: Rust's narrowing float cast uses ties to even;
             // widening the binary32 result back to binary64 is exact.
-            Builtin::MathFround => f64::from(number as f32),
-            Builtin::MathF16round => binary16_round(number),
-            Builtin::MathLog | Builtin::MathLog2 | Builtin::MathLog10 => logarithm(number, builtin),
-            Builtin::MathLog1p => {
+            MathBuiltin::Fround => f64::from(number as f32),
+            MathBuiltin::F16round => binary16_round(number),
+            MathBuiltin::Log | MathBuiltin::Log2 | MathBuiltin::Log10 => logarithm(number, builtin),
+            MathBuiltin::Log1p => {
                 if number == 0.0 || number.is_nan() {
                     number
                 } else if number < -1.0 {
@@ -184,24 +186,24 @@ impl Realm {
                     number.ln_1p()
                 }
             }
-            Builtin::MathRound => round(number),
-            Builtin::MathSign => {
+            MathBuiltin::Round => round(number),
+            MathBuiltin::Sign => {
                 if number.is_nan() || number == 0.0 {
                     number
                 } else {
                     number.signum()
                 }
             }
-            Builtin::MathTrunc => number.trunc(),
+            MathBuiltin::Trunc => number.trunc(),
             // sec-math.sqrt requires the nearest binary64 result. Rust's sqrt
             // is the correctly rounded IEEE squareRoot operation, including -0.
-            Builtin::MathSqrt => number.sqrt(),
+            MathBuiltin::Sqrt => number.sqrt(),
             _ => unreachable!("Math unary operation"),
         };
         Ok(Value::Number(result))
     }
 
-    pub(super) fn math_extremum(
+    fn math_extremum(
         &mut self,
         arguments: impl Iterator<Item = Value>,
         maximum: bool,
@@ -233,7 +235,7 @@ impl Realm {
         Ok(Value::Number(if nan { f64::NAN } else { result }))
     }
 
-    pub(super) fn math_hypot(
+    fn math_hypot(
         &mut self,
         arguments: impl Iterator<Item = Value>,
         span: Span,
@@ -283,12 +285,7 @@ impl Realm {
         Ok(Value::Number(result))
     }
 
-    pub(super) fn math_imul(
-        &mut self,
-        left: Value,
-        right: Value,
-        span: Span,
-    ) -> Result<Value, Error> {
+    fn math_imul(&mut self, left: Value, right: Value, span: Span) -> Result<Value, Error> {
         // sec-math.imul: ordered ToUint32, multiplication modulo 2^32, then
         // signed interpretation. Integer zero converts back to positive zero.
         let left = value::to_uint32(self.number(left, span)?);
@@ -296,12 +293,7 @@ impl Realm {
         Ok(Value::Number(f64::from(left.wrapping_mul(right) as i32)))
     }
 
-    pub(super) fn math_pow(
-        &mut self,
-        base: Value,
-        exponent: Value,
-        span: Span,
-    ) -> Result<Value, Error> {
+    fn math_pow(&mut self, base: Value, exponent: Value, span: Span) -> Result<Value, Error> {
         // sec-math.pow: both ordered ToNumber conversions precede Number::
         // exponentiate, including when NaN or a zero exponent decides its result.
         let base = self.number(base, span)?;
@@ -309,7 +301,7 @@ impl Realm {
         Ok(Value::Number(value::exponentiate(base, exponent)))
     }
 
-    pub(super) fn math_atan2(&mut self, y: Value, x: Value, span: Span) -> Result<Value, Error> {
+    fn math_atan2(&mut self, y: Value, x: Value, span: Span) -> Result<Value, Error> {
         // sec-math.atan2: y is converted before x; both conversions precede
         // numeric special cases, even when y is NaN.
         let y = self.number(y, span)?;
@@ -321,9 +313,9 @@ impl Realm {
 // sec-math.cos/cosh/sin/sinh/tan/tanh: required endpoints precede
 // implementation-approximated finite results. In particular, -0 must survive
 // odd functions and either infinity is outside circular functions' domains.
-fn trigonometric_unary(number: f64, builtin: Builtin) -> f64 {
+fn trigonometric_unary(number: f64, builtin: MathBuiltin) -> f64 {
     match builtin {
-        Builtin::MathCos => {
+        MathBuiltin::Cos => {
             if number == 0.0 {
                 1.0
             } else if !number.is_finite() {
@@ -332,25 +324,25 @@ fn trigonometric_unary(number: f64, builtin: Builtin) -> f64 {
                 number.cos()
             }
         }
-        Builtin::MathSin | Builtin::MathTan => {
+        MathBuiltin::Sin | MathBuiltin::Tan => {
             if number == 0.0 || number.is_nan() {
                 number
             } else if number.is_infinite() {
                 f64::NAN
-            } else if matches!(builtin, Builtin::MathSin) {
+            } else if matches!(builtin, MathBuiltin::Sin) {
                 number.sin()
             } else {
                 number.tan()
             }
         }
-        Builtin::MathSinh => {
+        MathBuiltin::Sinh => {
             if number == 0.0 || !number.is_finite() {
                 number
             } else {
                 number.sinh()
             }
         }
-        Builtin::MathCosh => {
+        MathBuiltin::Cosh => {
             if number == 0.0 {
                 1.0
             } else if number.is_infinite() {
@@ -359,7 +351,7 @@ fn trigonometric_unary(number: f64, builtin: Builtin) -> f64 {
                 number.cosh()
             }
         }
-        Builtin::MathTanh => {
+        MathBuiltin::Tanh => {
             if number == 0.0 || number.is_nan() {
                 number
             } else if number.is_infinite() {
@@ -372,12 +364,12 @@ fn trigonometric_unary(number: f64, builtin: Builtin) -> f64 {
     }
 }
 
-fn inverse_unary(number: f64, builtin: Builtin) -> f64 {
+fn inverse_unary(number: f64, builtin: MathBuiltin) -> f64 {
     // sec-math.acos/acosh/asin/asinh/atan/atanh/cbrt: handle required domain
     // and signed endpoint results before platform finite approximations.
     use std::f64::consts::FRAC_PI_2;
     match builtin {
-        Builtin::MathAcos => {
+        MathBuiltin::Acos => {
             if number.abs() > 1.0 {
                 f64::NAN
             } else if number == 1.0 {
@@ -386,7 +378,7 @@ fn inverse_unary(number: f64, builtin: Builtin) -> f64 {
                 number.acos()
             }
         }
-        Builtin::MathAcosh => {
+        MathBuiltin::Acosh => {
             if number < 1.0 {
                 f64::NAN
             } else if number == 1.0 {
@@ -397,7 +389,7 @@ fn inverse_unary(number: f64, builtin: Builtin) -> f64 {
                 number.acosh()
             }
         }
-        Builtin::MathAsin => {
+        MathBuiltin::Asin => {
             if number.abs() > 1.0 {
                 f64::NAN
             } else if number == 0.0 {
@@ -408,7 +400,7 @@ fn inverse_unary(number: f64, builtin: Builtin) -> f64 {
                 number.asin()
             }
         }
-        Builtin::MathAsinh => {
+        MathBuiltin::Asinh => {
             if number == 0.0 || !number.is_finite() {
                 number
             } else if number.abs() > 268_435_456.0 {
@@ -417,14 +409,14 @@ fn inverse_unary(number: f64, builtin: Builtin) -> f64 {
                 number.asinh()
             }
         }
-        Builtin::MathCbrt => {
+        MathBuiltin::Cbrt => {
             if number == 0.0 || !number.is_finite() {
                 number
             } else {
                 number.cbrt()
             }
         }
-        Builtin::MathAtan => {
+        MathBuiltin::Atan => {
             if number == 0.0 || number.is_nan() {
                 number
             } else if number.is_infinite() {
@@ -433,7 +425,7 @@ fn inverse_unary(number: f64, builtin: Builtin) -> f64 {
                 number.atan()
             }
         }
-        Builtin::MathAtanh => {
+        MathBuiltin::Atanh => {
             if number.abs() > 1.0 {
                 f64::NAN
             } else if number == 0.0 || number.is_nan() {
@@ -492,7 +484,7 @@ fn atan2(y: f64, x: f64) -> f64 {
     y.atan2(x)
 }
 
-fn logarithm(number: f64, builtin: Builtin) -> f64 {
+fn logarithm(number: f64, builtin: MathBuiltin) -> f64 {
     // sec-math.log/log2/log10: domain and endpoint results precede the
     // implementation-approximated finite logarithm.
     if number.is_nan() || number < 0.0 {
@@ -508,9 +500,9 @@ fn logarithm(number: f64, builtin: Builtin) -> f64 {
         return number;
     }
     match builtin {
-        Builtin::MathLog => number.ln(),
-        Builtin::MathLog10 => number.log10(),
-        Builtin::MathLog2 => {
+        MathBuiltin::Log => number.ln(),
+        MathBuiltin::Log10 => number.log10(),
+        MathBuiltin::Log2 => {
             // Decode powers of two exactly, including subnormals, independent
             // of the platform logarithm's approximation.
             let bits = number.to_bits();

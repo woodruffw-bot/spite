@@ -140,43 +140,6 @@ pub(crate) enum Builtin {
     ReflectIsExtensible,
     ReflectOwnKeys,
     ReflectSet,
-    MathAbs,
-    MathAcos,
-    MathAcosh,
-    MathAsin,
-    MathAsinh,
-    MathAtan,
-    MathAtanh,
-    MathAtan2,
-    MathCbrt,
-    MathCeil,
-    MathClz32,
-    MathCos,
-    MathCosh,
-    MathExp,
-    MathExpm1,
-    MathFloor,
-    MathFround,
-    MathF16round,
-    MathHypot,
-    MathImul,
-    MathLog,
-    MathLog1p,
-    MathLog2,
-    MathLog10,
-    MathMax,
-    MathMin,
-    MathPow,
-    MathRandom,
-    MathRound,
-    MathSign,
-    MathSin,
-    MathSinh,
-    MathSqrt,
-    MathSumPrecise,
-    MathTan,
-    MathTanh,
-    MathTrunc,
     ReflectPreventExtensions,
     FunctionBind,
     FunctionHasInstance,
@@ -237,6 +200,7 @@ pub(crate) enum Builtin {
     BigIntAsIntN,
     BigIntAsUintN,
     Array(ArrayBuiltin),
+    Math(math::MathBuiltin),
 
     ArrayBuffer,
     ArrayBufferIsView,
@@ -396,6 +360,7 @@ impl Builtin {
     fn initial_name(self) -> &'static str {
         match self {
             Self::Array(builtin) => builtin.name(),
+            Self::Math(builtin) => builtin.name(),
             Self::DetachArrayBuffer => "detachArrayBuffer",
             Self::EvalScript => "evalScript",
             Self::CreateRealm => "createRealm",
@@ -431,43 +396,6 @@ impl Builtin {
             Self::ReflectIsExtensible => "isExtensible",
             Self::ReflectOwnKeys => "ownKeys",
             Self::ReflectSet => "set",
-            Self::MathAbs => "abs",
-            Self::MathAcos => "acos",
-            Self::MathAcosh => "acosh",
-            Self::MathAsin => "asin",
-            Self::MathAsinh => "asinh",
-            Self::MathAtan => "atan",
-            Self::MathAtanh => "atanh",
-            Self::MathAtan2 => "atan2",
-            Self::MathCbrt => "cbrt",
-            Self::MathCeil => "ceil",
-            Self::MathClz32 => "clz32",
-            Self::MathCos => "cos",
-            Self::MathCosh => "cosh",
-            Self::MathExp => "exp",
-            Self::MathExpm1 => "expm1",
-            Self::MathFloor => "floor",
-            Self::MathFround => "fround",
-            Self::MathF16round => "f16round",
-            Self::MathHypot => "hypot",
-            Self::MathImul => "imul",
-            Self::MathLog => "log",
-            Self::MathLog1p => "log1p",
-            Self::MathLog2 => "log2",
-            Self::MathLog10 => "log10",
-            Self::MathMax => "max",
-            Self::MathMin => "min",
-            Self::MathPow => "pow",
-            Self::MathRandom => "random",
-            Self::MathRound => "round",
-            Self::MathSign => "sign",
-            Self::MathSin => "sin",
-            Self::MathSinh => "sinh",
-            Self::MathSqrt => "sqrt",
-            Self::MathSumPrecise => "sumPrecise",
-            Self::MathTan => "tan",
-            Self::MathTanh => "tanh",
-            Self::MathTrunc => "trunc",
             Self::ReflectPreventExtensions => "preventExtensions",
             Self::FunctionBind => "bind",
             Self::FunctionHasInstance => "[Symbol.hasInstance]",
@@ -696,6 +624,7 @@ impl Builtin {
     fn length(self) -> f64 {
         match self {
             Self::Array(builtin) => builtin.length(),
+            Self::Math(builtin) => builtin.length(),
             Self::DetachArrayBuffer => 1.0,
             Self::EvalScript => 1.0,
             Self::CreateRealm => 0.0,
@@ -813,36 +742,6 @@ impl Builtin {
             | Self::ReflectGetPrototypeOf
             | Self::ReflectIsExtensible
             | Self::ReflectOwnKeys
-            | Self::MathAbs
-            | Self::MathAcos
-            | Self::MathAcosh
-            | Self::MathAsin
-            | Self::MathAsinh
-            | Self::MathAtan
-            | Self::MathAtanh
-            | Self::MathCbrt
-            | Self::MathCeil
-            | Self::MathClz32
-            | Self::MathCos
-            | Self::MathCosh
-            | Self::MathExp
-            | Self::MathExpm1
-            | Self::MathFloor
-            | Self::MathFround
-            | Self::MathF16round
-            | Self::MathLog
-            | Self::MathLog1p
-            | Self::MathLog2
-            | Self::MathLog10
-            | Self::MathRound
-            | Self::MathSign
-            | Self::MathSin
-            | Self::MathSinh
-            | Self::MathSqrt
-            | Self::MathSumPrecise
-            | Self::MathTan
-            | Self::MathTanh
-            | Self::MathTrunc
             | Self::ReflectPreventExtensions
             | Self::ObjectIsExtensible
             | Self::ObjectPreventExtensions
@@ -881,12 +780,6 @@ impl Builtin {
             Self::FunctionApply
             | Self::BigIntAsIntN
             | Self::BigIntAsUintN
-            | Self::MathHypot
-            | Self::MathImul
-            | Self::MathMax
-            | Self::MathMin
-            | Self::MathPow
-            | Self::MathAtan2
             | Self::StringSlice
             | Self::StringSubstring
             | Self::StringSplit

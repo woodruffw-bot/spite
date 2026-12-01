@@ -297,59 +297,7 @@ impl Realm {
                 }
             }
             Builtin::FunctionPrototype => Ok(Value::Undefined),
-            Builtin::MathAbs
-            | Builtin::MathAcos
-            | Builtin::MathAcosh
-            | Builtin::MathAsin
-            | Builtin::MathAsinh
-            | Builtin::MathAtan
-            | Builtin::MathAtanh
-            | Builtin::MathCbrt
-            | Builtin::MathCeil
-            | Builtin::MathClz32
-            | Builtin::MathCos
-            | Builtin::MathCosh
-            | Builtin::MathExp
-            | Builtin::MathExpm1
-            | Builtin::MathFloor
-            | Builtin::MathFround
-            | Builtin::MathF16round
-            | Builtin::MathLog
-            | Builtin::MathLog1p
-            | Builtin::MathLog2
-            | Builtin::MathLog10
-            | Builtin::MathRound
-            | Builtin::MathSign
-            | Builtin::MathSin
-            | Builtin::MathSinh
-            | Builtin::MathSqrt
-            | Builtin::MathTan
-            | Builtin::MathTanh
-            | Builtin::MathTrunc => {
-                self.math_unary(builtin, arguments.next().unwrap_or(Value::Undefined), span)
-            }
-            Builtin::MathRandom => Ok(self.math_random()),
-            Builtin::MathSumPrecise => {
-                self.math_sum_precise(arguments.next().unwrap_or(Value::Undefined), span)
-            }
-            Builtin::MathHypot => self.math_hypot(arguments, span),
-            Builtin::MathMax => self.math_extremum(arguments, true, span),
-            Builtin::MathMin => self.math_extremum(arguments, false, span),
-            Builtin::MathImul => self.math_imul(
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                span,
-            ),
-            Builtin::MathPow => self.math_pow(
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                span,
-            ),
-            Builtin::MathAtan2 => self.math_atan2(
-                arguments.next().unwrap_or(Value::Undefined),
-                arguments.next().unwrap_or(Value::Undefined),
-                span,
-            ),
+            Builtin::Math(_) => unreachable!("Math has a family dispatcher"),
             Builtin::ReflectConstruct => self.reflect_construct(
                 arguments.next().unwrap_or(Value::Undefined),
                 arguments.next().unwrap_or(Value::Undefined),

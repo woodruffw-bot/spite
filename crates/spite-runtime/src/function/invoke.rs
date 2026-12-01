@@ -358,6 +358,7 @@ impl Realm {
                 return Ok(self.forward_call(target, receiver, values, span));
             }
             Builtin::Array(builtin) => self.call_array_builtin(builtin, this, arguments, span),
+            Builtin::Math(builtin) => self.call_math_builtin(builtin, arguments, span),
             builtin => self.call_builtin(builtin, this, arguments, span),
         }?;
         self.check_string(&result, span)?;
