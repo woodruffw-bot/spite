@@ -9,6 +9,7 @@ use crate::Value;
 use crate::environment::{Bindings, Environment, EnvironmentHandle};
 use crate::function::{ArrayBuiltin, StringBuiltin};
 use crate::function::{BoundFunction, Builtin, Callable, MethodFunction, ScriptFunction};
+use crate::module::ModuleBinding;
 use crate::realm_record::{RealmHandle, RealmRecord};
 use spite_bigint::BigInt;
 use spite_core::{JsString, JsSymbol, PropertyKey, PropertyKeyRef};
@@ -187,6 +188,13 @@ pub enum GetAction {
     Value(Value),
     /// Call this getter with the original receiver and no arguments.
     Call(Handle),
+}
+
+pub(crate) enum GetStep {
+    Complete(GetAction),
+    Proxy,
+    Namespace(Option<ModuleBinding>),
+    Prototype(Option<Handle>),
 }
 
 /// A property write result or continuation outside storage borrows.
@@ -1247,7 +1255,7 @@ impl Objects {
             } = &descriptor.kind
         {
             let value = self
-                .mapped_value(object, &key, budget)?
+                .mapped_value(record, &key, budget)?
                 .expect("existing mapping");
             budget.value(value)?;
             descriptor.kind = DescriptorKind::Data {
@@ -1384,24 +1392,104 @@ impl Objects {
         }
         budget.lookup(record, key)?;
         match record.own_property(key) {
-            Some(Property::Data(data)) => {
-                let value = self
-                    .mapped_value(object, key, budget)?
-                    .unwrap_or(&data.value);
-                budget.value(value)?;
-                Ok(Some(Property::Data(super::DataProperty {
-                    value: value.clone(),
-                    writable: data.writable,
-                    enumerable: data.enumerable,
-                    configurable: data.configurable,
-                })))
-            }
+            Some(Property::Data(data)) => Ok(Some(Property::Data(super::DataProperty {
+                value: self.get_data_value(record, key, data, budget)?,
+                writable: data.writable,
+                enumerable: data.enumerable,
+                configurable: data.configurable,
+            }))),
             Some(property) => {
                 budget.charge(2)?;
                 Ok(Some(property.clone()))
             }
             None => Ok(None),
         }
+    }
+
+    fn get_data_value(
+        &self,
+        record: &OrdinaryObject,
+        key: PropertyKeyRef<'_>,
+        data: &DataProperty,
+        budget: &mut Budget,
+    ) -> Result<Value, Error> {
+        let value = self
+            .mapped_value(record, key, budget)?
+            .unwrap_or(&data.value);
+        budget.value(value)?;
+        Ok(value.clone())
+    }
+
+    pub(crate) fn get_step(
+        &self,
+        object: &Handle,
+        key: PropertyKeyRef<'_>,
+        budget: &mut Budget,
+    ) -> Result<GetStep, Error> {
+        let record = self.inspect(object)?;
+        if record.is_module_namespace() {
+            return Ok(GetStep::Namespace(
+                self.namespace_binding(object, key, budget)?,
+            ));
+        }
+        if record.is_proxy() {
+            self.proxy_state(object, budget)?;
+            return Ok(GetStep::Proxy);
+        }
+        if record.typed_array_data().is_none() {
+            return self.get_stored_property_step(record, key, budget);
+        }
+        if let Some(index) = self.typed_array_numeric_index(object, key, budget)? {
+            let value = self.typed_array_get_element(object, index, budget)?;
+            if matches!(value, Value::Undefined) && budget.remaining_work().is_some() {
+                // Keep the work formerly charged by the terminal-miss check.
+                self.typed_array_numeric_index(object, key, budget)?;
+            }
+            return Ok(GetStep::Complete(GetAction::Value(value)));
+        }
+        let step = self.get_stored_property_step(record, key, budget)?;
+        if matches!(step, GetStep::Prototype(_)) && budget.remaining_work().is_some() {
+            self.typed_array_numeric_index(object, key, budget)?;
+        }
+        Ok(step)
+    }
+
+    pub(crate) fn get_namespace_property_step(
+        &self,
+        object: &Handle,
+        key: PropertyKeyRef<'_>,
+        budget: &mut Budget,
+    ) -> Result<GetStep, Error> {
+        let record = self.inspect(object)?;
+        if record.namespace_has_export(key, budget)? {
+            return Err(Error::RequiresRuntime);
+        }
+        self.get_stored_property_step(record, key, budget)
+    }
+
+    fn get_stored_property_step(
+        &self,
+        record: &OrdinaryObject,
+        key: PropertyKeyRef<'_>,
+        budget: &mut Budget,
+    ) -> Result<GetStep, Error> {
+        budget.lookup(record, key)?;
+        let action = match record.own_property(key) {
+            Some(Property::Data(data)) => {
+                GetAction::Value(self.get_data_value(record, key, data, budget)?)
+            }
+            Some(Property::Accessor(accessor)) => {
+                budget.charge(2)?;
+                accessor
+                    .get
+                    .as_ref()
+                    .map_or(GetAction::Value(Value::Undefined), |getter| {
+                        GetAction::Call(getter.clone())
+                    })
+            }
+            None => return Ok(GetStep::Prototype(record.prototype().cloned())),
+        };
+        Ok(GetStep::Complete(action))
     }
 
     /// Finds a data result or getter call, searching prototypes iteratively.
@@ -1416,13 +1504,9 @@ impl Objects {
             Some(FoundProperty::Element(owner, index)) => self
                 .typed_array_get_element(&owner, index, budget)
                 .map(GetAction::Value),
-            Some(FoundProperty::Stored(owner, Property::Data(property))) => {
-                let value = self
-                    .mapped_value(&owner, key, budget)?
-                    .unwrap_or(&property.value);
-                budget.value(value)?;
-                Ok(GetAction::Value(value.clone()))
-            }
+            Some(FoundProperty::Stored(owner, Property::Data(property))) => self
+                .get_data_value(self.inspect(&owner)?, key, property, budget)
+                .map(GetAction::Value),
             Some(FoundProperty::Stored(_, Property::Accessor(property))) => {
                 budget.charge(1)?;
                 Ok(match &property.get {

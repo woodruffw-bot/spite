@@ -86,6 +86,7 @@ mod weak_set;
 pub use descriptor::{
     AccessorProperty, DataDescriptor, DataProperty, DescriptorKind, Property, PropertyDescriptor,
 };
+pub(crate) use store::GetStep;
 pub use store::{Budget, Error, GetAction, Objects, Root, SetAction};
 
 /// The host-configured property capacity was exhausted.

@@ -1,7 +1,8 @@
 //! Realm ownership and collection outside active evaluation.
 
 use crate::object::{
-    self, DataDescriptor, DescriptorKind, OrdinaryObject, Property, PropertyDescriptor,
+    self, DataDescriptor, DescriptorKind, GetAction, GetStep, OrdinaryObject, Property,
+    PropertyDescriptor,
 };
 use crate::{Collection, Error, ExceptionKind, ObjectHandle, Realm, Value};
 use spite_bigint::BigInt;
@@ -440,15 +441,20 @@ impl Realm {
         let key = key.into();
         let mut next = Some(object.clone());
         while let Some(handle) = next {
-            if let Some(Property::Data(property)) =
-                self.namespace_export_property(&handle, key, span)?
-            {
-                return Ok(property.value);
+            let step = self.object_work(span, |objects, budget| {
+                objects.get_step(&handle, key, budget)
+            })?;
+            let step = match step {
+                GetStep::Namespace(Some(binding)) => {
+                    return self.read_module_binding(&binding, span);
+                }
+                GetStep::Namespace(None) => self.object_work(span, |objects, budget| {
+                    objects.get_namespace_property_step(&handle, key, budget)
+                })?,
+                step => step,
             };
-            match self.lookup_own_property(&handle, key, span, |objects, budget| {
-                objects.get_own(&handle, key, budget)
-            })? {
-                OwnPropertyLookup::Proxy => {
+            match step {
+                GetStep::Proxy => {
                     return self.proxy_get_property(
                         &handle,
                         crate::realm_proxy::owned_key(key),
@@ -456,29 +462,23 @@ impl Realm {
                         span,
                     );
                 }
-                OwnPropertyLookup::Present(Property::Data(data)) => return Ok(data.value),
-                OwnPropertyLookup::Present(Property::Accessor(accessor)) => {
-                    return match accessor.get {
-                        Some(getter) => {
-                            self.call(Value::Object(getter), receiver, Vec::new(), span)
-                        }
-                        None => Ok(Value::Undefined),
-                    };
+                GetStep::Complete(GetAction::Value(value)) => return Ok(value),
+                GetStep::Complete(GetAction::Call(getter)) => {
+                    return self.call(Value::Object(getter), receiver, Vec::new(), span);
                 }
-                OwnPropertyLookup::TypedArrayMiss => return Ok(Value::Undefined),
-                OwnPropertyLookup::Absent => {}
+                GetStep::Prototype(prototype) => {
+                    if self.missing_intrinsic_property(&handle, key, span)? {
+                        return Err(Self::unsupported(
+                            span,
+                            "intrinsic prototype property is not implemented",
+                        ));
+                    }
+                    // Preserve the work and termination check for the prototype hop.
+                    self.tick(span)?;
+                    next = prototype;
+                }
+                GetStep::Namespace(_) => unreachable!("namespace handled above"),
             }
-            // Missing standard methods must not appear to be absent. Until
-            // callable intrinsics are implemented, accessing one is a host gap.
-            if self.missing_intrinsic_property(&handle, key, span)? {
-                return Err(Self::unsupported(
-                    span,
-                    "intrinsic prototype property is not implemented",
-                ));
-            }
-            next = self.object_work(span, |objects, _| {
-                Ok(objects.inspect(&handle)?.prototype().cloned())
-            })?;
         }
         Ok(Value::Undefined)
     }

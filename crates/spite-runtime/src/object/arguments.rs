@@ -1,6 +1,6 @@
 //! Mapped-argument aliases into checked environment cells (10.4.4).
 
-use super::{Budget, Error, Objects, array_index};
+use super::{Budget, Error, Objects, OrdinaryObject, array_index};
 use crate::Value;
 use crate::environment::EnvironmentHandle;
 use spite_core::{JsString, PropertyKeyRef};
@@ -45,11 +45,11 @@ impl Objects {
 
     pub(super) fn mapped_value<'key>(
         &self,
-        object: &Handle,
+        record: &OrdinaryObject,
         key: impl Into<PropertyKeyRef<'key>>,
         budget: &mut Budget,
     ) -> Result<Option<&Value>, Error> {
-        let Some(map) = &self.inspect(object)?.parameter_map else {
+        let Some(map) = &record.parameter_map else {
             return Ok(None);
         };
         budget.charge(map.names.len() + 1)?;
