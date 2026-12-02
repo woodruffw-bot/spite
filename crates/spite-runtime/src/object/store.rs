@@ -194,7 +194,10 @@ pub(crate) enum GetStep {
     Complete(GetAction),
     Proxy,
     Namespace(Option<ModuleBinding>),
-    Prototype(Option<Handle>),
+    Prototype {
+        target: Option<Handle>,
+        is_global: bool,
+    },
 }
 
 /// A property write result or continuation outside storage borrows.
@@ -1448,7 +1451,7 @@ impl Objects {
             return Ok(GetStep::Complete(GetAction::Value(value)));
         }
         let step = self.get_stored_property_step(record, key, budget)?;
-        if matches!(step, GetStep::Prototype(_)) && budget.remaining_work().is_some() {
+        if matches!(step, GetStep::Prototype { .. }) && budget.remaining_work().is_some() {
             self.typed_array_numeric_index(object, key, budget)?;
         }
         Ok(step)
@@ -1487,7 +1490,12 @@ impl Objects {
                         GetAction::Call(getter.clone())
                     })
             }
-            None => return Ok(GetStep::Prototype(record.prototype().cloned())),
+            None => {
+                return Ok(GetStep::Prototype {
+                    target: record.prototype().cloned(),
+                    is_global: record.global_realm().is_some(),
+                });
+            }
         };
         Ok(GetStep::Complete(action))
     }

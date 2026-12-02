@@ -466,8 +466,8 @@ impl Realm {
                 GetStep::Complete(GetAction::Call(getter)) => {
                     return self.call(Value::Object(getter), receiver, Vec::new(), span);
                 }
-                GetStep::Prototype(prototype) => {
-                    if self.missing_intrinsic_property(&handle, key, span)? {
+                GetStep::Prototype { target, is_global } => {
+                    if is_global && self.missing_intrinsic_property(&handle, key, span)? {
                         return Err(Self::unsupported(
                             span,
                             "intrinsic prototype property is not implemented",
@@ -475,7 +475,7 @@ impl Realm {
                     }
                     // Preserve the work and termination check for the prototype hop.
                     self.tick(span)?;
-                    next = prototype;
+                    next = target;
                 }
                 GetStep::Namespace(_) => unreachable!("namespace handled above"),
             }
