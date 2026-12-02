@@ -497,7 +497,19 @@ impl Realm {
                         | BinaryOp::Less
                         | BinaryOp::LessEqual
                         | BinaryOp::Greater
-                        | BinaryOp::GreaterEqual,
+                        | BinaryOp::GreaterEqual
+                        | BinaryOp::Add
+                        | BinaryOp::Subtract
+                        | BinaryOp::Multiply
+                        | BinaryOp::Divide
+                        | BinaryOp::Remainder
+                        | BinaryOp::Exponentiate
+                        | BinaryOp::BitAnd
+                        | BinaryOp::BitOr
+                        | BinaryOp::BitXor
+                        | BinaryOp::LeftShift
+                        | BinaryOp::RightShift
+                        | BinaryOp::UnsignedRightShift,
                         left,
                         right,
                     ) => {
@@ -572,7 +584,7 @@ impl Realm {
         let mut next = Bindings::default();
         for (name, span) in bindings
             .iter()
-            .flat_map(|binding| binding.pattern.bound_names())
+            .flat_map(|binding| binding.pattern.iter_bound_names())
         {
             self.tick(span)?;
             let handle = self

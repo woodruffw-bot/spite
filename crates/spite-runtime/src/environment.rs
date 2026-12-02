@@ -524,6 +524,7 @@ mod tests {
             }",
             "for (let i = 2; 0 <= i; i--) box[(i)] = (i);",
             "for (let i = 0; i < 2; i++) visit(i);",
+            "for (let i = 0; i < 2; i++) sum = (sum + i) | 0;",
         ] {
             assert!(eligible(&mut realm, source, Value::Number(0.0)), "{source}");
         }
@@ -539,10 +540,12 @@ mod tests {
         for source in [
             "for (let i = 0; i < 2; i++) i += 1;",
             "for (let i = 0; i < 2; i++) i = next;",
+            "for (let i = 0; i < 2; i++) i = i + next;",
             "for (let i = 0; i < 2; i++) (i) = next;",
             "for (let i = 0; i < 2; i++) (i)++;",
             "for (let i = 0; i < 2; i++) box[i = next] = 0;",
             "for (let i = 0; i < 2; i++) visit(() => i);",
+            "for (let i = 0; i < 2; i++) sum = (() => i) + i;",
             "for (let i = 0; i < 2; i++) if (false) box.run(() => i);",
             "for (let i = box.run(() => i); i < 2; i++) ;",
             "for (let i = 0; eval('i < 2'); i++) ;",
